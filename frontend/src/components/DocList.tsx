@@ -40,11 +40,27 @@ export type DocListProps = {
 
 type Row = { name: string; docstatus?: number; status?: string; [key: string]: unknown };
 
-function statusClass(status?: string): string {
+export function statusClass(status?: string): string {
   if (!status) return "p-flat";
-  if (status === "Draft" || status === "Open" || status === "To Deliver and Bill") return "p-open";
-  if (status === "Paid" || status === "Completed" || status === "Closed" || status === "Submitted") return "p-done";
-  if (status === "Cancelled" || status === "Overdue" || status === "Unpaid") return "p-cxl";
+  const s = status.toLowerCase();
+  if ([
+    "active", "paid", "completed", "closed", "submitted", "approved", "present",
+    "accepted", "generated", "validated", "sent to bank", "enabled", "yes",
+  ].includes(s)) {
+    return "p-done";
+  }
+  if ([
+    "draft", "open", "to deliver and bill", "suspended", "on leave", "half day",
+    "partly paid", "partly paid and discounted", "queued",
+  ].includes(s)) {
+    return "p-open";
+  }
+  if ([
+    "cancelled", "overdue", "unpaid", "left", "inactive", "rejected", "failed", "absent",
+    "disabled", "no",
+  ].includes(s)) {
+    return "p-cxl";
+  }
   return "p-flat";
 }
 

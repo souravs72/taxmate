@@ -54,10 +54,10 @@ export function useDocLayout(doctype: string | undefined) {
   );
   const layout = data?.message;
   const tabs = layout?.tabs ?? [];
-  const [active, setActive] = useState<string>("__details");
+  const [active, setActive] = useState<string>("");
 
   const resolvedActive = useMemo(() => {
-    if (tabs.some((t) => t.id === active)) return active;
+    if (active && tabs.some((t) => t.id === active)) return active;
     return tabs[0]?.id ?? "__details";
   }, [tabs, active]);
 
@@ -70,7 +70,7 @@ export function useDocLayout(doctype: string | undefined) {
     setActive,
     activeTab,
     isConnections: !!activeTab?.is_connections,
-    isDetails: !activeTab || activeTab.id === "__details",
+    isDetails: !activeTab || activeTab.id === "__details" || activeTab.id === tabs[0]?.id,
     error,
     isLoading,
     fieldSet: new Set(activeTab?.fields ?? []),

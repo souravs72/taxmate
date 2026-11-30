@@ -213,22 +213,27 @@ import BillingSuccess from "./screens/billing/BillingSuccess";
 import WorkflowDetail from "./screens/workflow/WorkflowDetail";
 import PrintPreview from "./screens/print/PrintPreview";
 import EmployeeList from "./screens/employee/EmployeeList";
-import EmployeeDetail from "./screens/employee/EmployeeDetail";
 import EmployeeForm from "./screens/employee/EmployeeForm";
 import DepartmentList from "./screens/department/DepartmentList";
 import DesignationList from "./screens/designation/DesignationList";
 import BranchList from "./screens/branch/BranchList";
 import LeaveApplicationList from "./screens/leave-application/LeaveApplicationList";
+import LeaveApplicationForm from "./screens/leave-application/LeaveApplicationForm";
 import AttendanceList from "./screens/attendance/AttendanceList";
+import AttendanceForm from "./screens/attendance/AttendanceForm";
 import PayrollEntryList from "./screens/payroll-entry/PayrollEntryList";
+import PayrollEntryForm from "./screens/payroll-entry/PayrollEntryForm";
 import SalarySlipList from "./screens/salary-slip/SalarySlipList";
+import SalarySlipForm from "./screens/salary-slip/SalarySlipForm";
 import SalaryStructureList from "./screens/salary-structure/SalaryStructureList";
+import SalaryStructureForm from "./screens/salary-structure/SalaryStructureForm";
 import SalaryComponentList from "./screens/salary-component/SalaryComponentList";
 import SalaryComponentForm from "./screens/salary-component/SalaryComponentForm";
 import WPSSalaryFileList from "./screens/wps-salary-file/WPSSalaryFileList";
 import WPSSalaryFileDetail from "./screens/wps-salary-file/WPSSalaryFileDetail";
 import WPSAgentList from "./screens/wps-agent/WPSAgentList";
 import WPSRefundRequestList from "./screens/wps-refund-request/WPSRefundRequestList";
+import WPSRefundRequestForm from "./screens/wps-refund-request/WPSRefundRequestForm";
 import MasterDetail from "./screens/masters/MasterDetail";
 
 export default function App() {
@@ -545,35 +550,57 @@ export default function App() {
           <Route path="/employees" element={<EmployeeList />} />
           <Route path="/employees/new" element={<EmployeeForm />} />
           <Route path="/employees/:name/edit" element={<EmployeeForm />} />
-          <Route path="/employees/:name" element={<EmployeeDetail />} />
+          <Route path="/employees/:name" element={<EmployeeForm />} />
           <Route path="/departments" element={<DepartmentList />} />
+          <Route path="/departments/new" element={<MasterDetail doctype={DT.department} routeBase="/departments" title="Departments" />} />
+          <Route path="/departments/:name/edit" element={<MasterDetail doctype={DT.department} routeBase="/departments" title="Departments" />} />
           <Route path="/departments/:name" element={<MasterDetail doctype={DT.department} routeBase="/departments" title="Departments" />} />
           <Route path="/designations" element={<DesignationList />} />
+          <Route path="/designations/new" element={<MasterDetail doctype={DT.designation} routeBase="/designations" title="Designations" />} />
+          <Route path="/designations/:name/edit" element={<MasterDetail doctype={DT.designation} routeBase="/designations" title="Designations" />} />
           <Route path="/designations/:name" element={<MasterDetail doctype={DT.designation} routeBase="/designations" title="Designations" />} />
           <Route path="/branches" element={<BranchList />} />
+          <Route path="/branches/new" element={<MasterDetail doctype={DT.branch} routeBase="/branches" title="Branches" />} />
+          <Route path="/branches/:name/edit" element={<MasterDetail doctype={DT.branch} routeBase="/branches" title="Branches" />} />
           <Route path="/branches/:name" element={<MasterDetail doctype={DT.branch} routeBase="/branches" title="Branches" />} />
           <Route path="/leave-applications" element={<LeaveApplicationList />} />
-          <Route path="/leave-applications/:name" element={<MasterDetail doctype={DT.leaveApplication} routeBase="/leave-applications" title="Leave Applications" />} />
+          <Route path="/leave-applications/new" element={<LeaveApplicationForm />} />
+          <Route path="/leave-applications/:name/edit" element={<LeaveApplicationForm />} />
+          <Route path="/leave-applications/:name" element={<LeaveApplicationForm />} />
           <Route path="/attendances" element={<AttendanceList />} />
-          <Route path="/attendances/:name" element={<MasterDetail doctype={DT.attendance} routeBase="/attendances" title="Attendance" />} />
+          <Route path="/attendances/new" element={<AttendanceForm />} />
+          <Route path="/attendances/:name/edit" element={<AttendanceForm />} />
+          <Route path="/attendances/:name" element={<AttendanceForm />} />
 
           {/* UAE WPS & Payroll */}
           <Route path="/payroll-entries" element={<PayrollEntryList />} />
-          <Route path="/payroll-entries/:name" element={<MasterDetail doctype={DT.payrollEntry} routeBase="/payroll-entries" title="Payroll Entries" />} />
+          <Route path="/payroll-entries/new" element={<PayrollEntryForm />} />
+          <Route path="/payroll-entries/:name/edit" element={<PayrollEntryForm />} />
+          <Route path="/payroll-entries/:name" element={<PayrollEntryForm />} />
           <Route path="/salary-slips" element={<SalarySlipList />} />
-          <Route path="/salary-slips/:name" element={<MasterDetail doctype={DT.salarySlip} routeBase="/salary-slips" title="Salary Slips" />} />
+          <Route path="/salary-slips/new" element={<SalarySlipForm />} />
+          <Route path="/salary-slips/:name/edit" element={<SalarySlipForm />} />
+          <Route path="/salary-slips/:name" element={<SalarySlipForm />} />
           <Route path="/salary-structures" element={<SalaryStructureList />} />
-          <Route path="/salary-structures/:name" element={<MasterDetail doctype={DT.salaryStructure} routeBase="/salary-structures" title="Salary Structures" />} />
+          <Route path="/salary-structures/new" element={<SalaryStructureForm />} />
+          <Route path="/salary-structures/:name/edit" element={<SalaryStructureForm />} />
+          <Route path="/salary-structures/:name" element={<SalaryStructureForm />} />
           <Route path="/salary-components" element={<SalaryComponentList />} />
           <Route path="/salary-components/new" element={<SalaryComponentForm />} />
           <Route path="/salary-components/:name/edit" element={<SalaryComponentForm />} />
           <Route path="/salary-components/:name" element={<SalaryComponentForm />} />
           <Route path="/wps-salary-files" element={<WPSSalaryFileList />} />
+          <Route path="/wps-salary-files/new" element={<WPSSalaryFileDetail />} />
+          <Route path="/wps-salary-files/:name/edit" element={<WPSSalaryFileDetail />} />
           <Route path="/wps-salary-files/:name" element={<WPSSalaryFileDetail />} />
           <Route path="/wps-agents" element={<WPSAgentList />} />
+          <Route path="/wps-agents/new" element={<MasterDetail doctype={DT.wpsAgent} routeBase="/wps-agents" title="WPS Agents" />} />
+          <Route path="/wps-agents/:name/edit" element={<MasterDetail doctype={DT.wpsAgent} routeBase="/wps-agents" title="WPS Agents" />} />
           <Route path="/wps-agents/:name" element={<MasterDetail doctype={DT.wpsAgent} routeBase="/wps-agents" title="WPS Agents" />} />
           <Route path="/wps-refund-requests" element={<WPSRefundRequestList />} />
-          <Route path="/wps-refund-requests/:name" element={<MasterDetail doctype={DT.wpsRefundRequest} routeBase="/wps-refund-requests" title="WPS Refund Requests" />} />
+          <Route path="/wps-refund-requests/new" element={<WPSRefundRequestForm />} />
+          <Route path="/wps-refund-requests/:name/edit" element={<WPSRefundRequestForm />} />
+          <Route path="/wps-refund-requests/:name" element={<WPSRefundRequestForm />} />
 
           <Route path="/company" element={<CompanySettings />} />
           <Route path="/workflows" element={<WorkflowList />} />

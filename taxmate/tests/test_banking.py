@@ -143,6 +143,24 @@ class TestGlobalMasterScoping(FrappeTestCase):
 			self.assertIsInstance(rows, list)
 
 
+class TestFormLayoutPruning(FrappeTestCase):
+	"""DocTypes starting with Tab Breaks must not have an empty __details tab."""
+
+	def test_first_tab_has_fields(self):
+		from taxmate.api.form_layout import get
+		for dt in ("Employee", "Payroll Entry", "Salary Component", "Salary Slip", "Bank"):
+			if frappe.db.exists("DocType", dt):
+				layout = get(dt)
+				first_tab = layout["tabs"][0]
+				self.assertNotEqual(len(first_tab["fields"]), 0, f"{dt} first tab {first_tab['id']} must not be empty")
+				if dt == "Employee":
+					self.assertEqual(first_tab["label"], "Overview")
+				elif dt == "Payroll Entry":
+					self.assertEqual(first_tab["label"], "Overview")
+				elif dt == "Salary Component":
+					self.assertEqual(first_tab["label"], "Overview")
+
+
 def run():
 	import unittest
 
@@ -150,6 +168,7 @@ def run():
 	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestWpsIsOptional))
 	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestTheFieldsTheFormWrites))
 	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestGlobalMasterScoping))
+	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestFormLayoutPruning))
 	result = unittest.TextTestRunner(verbosity=2).run(suite)
 	if not result.wasSuccessful():
 		raise SystemExit(1)

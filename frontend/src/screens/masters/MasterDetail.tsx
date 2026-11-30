@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDeskForm } from "../../lib/deskForm";
+import { useSession } from "../../lib/session";
+import { canWrite } from "../../lib/roles";
 import { t } from "../../i18n/strings";
-import { ErrorBox, Loading, PageHead } from "../../components/ui";
+import { ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
+import { statusClass } from "../../components/DocList";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
 
@@ -15,13 +18,27 @@ interface MasterDetailProps {
 export default function MasterDetail({ doctype, routeBase, title }: MasterDetailProps) {
   const { name = "new" } = useParams();
   const nav = useNavigate();
+  const session = useSession();
+  const writable = canWrite(session);
+
   const { isNew, existing, values, setField, save, busy, saveError } = useDeskForm(doctype, name);
   const [isEditing, setIsEditing] = useState(isNew);
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
-  const displayTitle = (values.employee_name || values.title || values.department_name || values.designation_name || values.branch || values.salary_component || values.name || name) as string;
+  const singular = title.endsWith("s") ? title.slice(0, -1) : title;
+  const displayTitle = (
+    values.employee_name ||
+    values.title ||
+    values.department_name ||
+    values.designation_name ||
+    values.branch ||
+    values.salary_component ||
+    values.agent_name ||
+    values.name ||
+    name
+  ) as string;
 
   async function onSave() {
     try {
@@ -33,6 +50,10 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     }
   }
 
+  const status = values.status ? String(values.status) : null;
+  const isActive = values.is_active != null ? String(values.is_active) : null;
+  const isDisabled = values.disabled != null ? Number(values.disabled) : null;
+
   return (
     <>
       <PageHead
@@ -41,7 +62,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
             {title}
           </button>
         }
-        title={isNew ? `${t("list.new")} ${title}` : displayTitle}
+        title={isNew ? `${t("list.new")} ${singular}` : displayTitle}
         actions={
           <>
             {!isNew && <DocHistory doctype={doctype} name={name} />}
@@ -66,7 +87,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
                   {busy ? t("soc.saving") : t("form.save")}
                 </button>
               </>
-            ) : (
+            ) : writable ? (
               <button
                 type="button"
                 className="btn"
@@ -74,13 +95,25 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
               >
                 {t("form.edit")}
               </button>
-            )}
+            ) : null}
           </>
         }
       >
         {!isNew && (
-          <p className="sub" style={{ marginTop: 7 }}>
+          <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
             <span className="ordno">{name}</span>
+            {status && <Pill cls={statusClass(status)}>{status}</Pill>}
+            {isActive && (
+              <Pill cls={isActive === "Yes" ? "p-done" : "p-cxl"}>
+                {isActive === "Yes" ? t("list.yes") || "Active" : t("list.no") || "Inactive"}
+              </Pill>
+            )}
+            {isDisabled !== null && (
+              <Pill cls={isDisabled ? "p-cxl" : "p-done"}>
+                {isDisabled ? t("common.disabled") || "Disabled" : t("mop.enabled") || "Enabled"}
+              </Pill>
+            )}
+            {values.company ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
           </p>
         )}
       </PageHead>

@@ -206,6 +206,10 @@ def get(doctype: str) -> dict[str, Any]:
 			cleaned.append(sec)
 		tab["sections"] = cleaned or [_new_section()]
 
+	# Prune empty leading Details tab when doctype starts immediately with Tab Break(s)
+	if len(tabs) > 1 and tabs[0]["id"] == _DETAILS_ID and not tabs[0]["fields"]:
+		tabs.pop(0)
+
 	dash = meta.get_dashboard_data() or {}
 	has_dashboard = bool(dash.get("transactions"))
 	if has_dashboard and not has_connections_break:
