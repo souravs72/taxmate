@@ -159,6 +159,10 @@ def company_scoped(doctype: str) -> bool:
 	"""True when SPA lists must follow the header company switcher."""
 	if not doctype or doctype == "Company":
 		return False
+	owning = owning_company_field(doctype)
+	if not owning:
+		return False
+
 	from taxmate.setup.company_fields import (
 		OPTIONAL_COMPANY_SCOPED,
 		SOFT_CUSTOM_COMPANY,

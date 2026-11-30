@@ -122,12 +122,34 @@ class TestTheFieldsTheFormWrites(FrappeTestCase):
 				self.assertIn(dt, catalog_doctypes(), f"{dt} should be in catalog")
 
 
+class TestGlobalMasterScoping(FrappeTestCase):
+	"""Global masters (Salary Component, Designation, Branch) must never be injected with company filters."""
+
+	def test_global_masters_have_no_company_filter(self):
+		from taxmate.api.resource import scope_to_active_company
+		for dt in ("Salary Component", "Designation", "Branch"):
+			if frappe.db.exists("DocType", dt):
+				f, of = scope_to_active_company(dt)
+				# Neither filters nor or_filters may contain 'company'
+				for item in (f or []) + (of or []):
+					if isinstance(item, list | tuple) and len(item) > 0:
+						self.assertNotEqual(item[0], "company", f"{dt} must not have company filter")
+
+	def test_salary_component_get_list_does_not_throw(self):
+		from taxmate.api.resource import get_list
+		if frappe.db.exists("DocType", "Salary Component"):
+			# Must execute without DataError: Field not permitted in query: company
+			rows = get_list("Salary Component", limit_page_length=5)
+			self.assertIsInstance(rows, list)
+
+
 def run():
 	import unittest
 
 	suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestBankingCatalog)
 	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestWpsIsOptional))
 	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestTheFieldsTheFormWrites))
+	suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestGlobalMasterScoping))
 	result = unittest.TextTestRunner(verbosity=2).run(suite)
 	if not result.wasSuccessful():
 		raise SystemExit(1)

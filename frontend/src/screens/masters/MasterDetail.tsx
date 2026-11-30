@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useDoc } from "../../lib/resource";
+import { useDeskForm } from "../../lib/deskForm";
+import { t } from "../../i18n/strings";
 import { ErrorBox, Loading, PageHead } from "../../components/ui";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
@@ -11,15 +13,25 @@ interface MasterDetailProps {
 }
 
 export default function MasterDetail({ doctype, routeBase, title }: MasterDetailProps) {
-  const { name = "" } = useParams();
+  const { name = "new" } = useParams();
   const nav = useNavigate();
-  const { data, error, isLoading, mutate } = useDoc<Record<string, unknown>>(doctype, name);
+  const { isNew, existing, values, setField, save, busy, saveError } = useDeskForm(doctype, name);
+  const [isEditing, setIsEditing] = useState(isNew);
 
-  if (isLoading) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
-  if (!data) return null;
+  if (!isNew && existing.isLoading) return <Loading />;
+  if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
-  const displayTitle = (data.employee_name || data.title || data.department_name || data.designation_name || data.branch || data.name || "") as string;
+  const displayTitle = (values.employee_name || values.title || values.department_name || values.designation_name || values.branch || values.salary_component || values.name || name) as string;
+
+  async function onSave() {
+    try {
+      const doc = await save();
+      setIsEditing(false);
+      nav(`${routeBase}/${encodeURIComponent(String(doc.name))}`);
+    } catch {
+      /* saveError displayed via ErrorBox */
+    }
+  }
 
   return (
     <>
@@ -29,14 +41,58 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
             {title}
           </button>
         }
-        title={displayTitle}
-        actions={<DocHistory doctype={doctype} name={name} />}
+        title={isNew ? `${t("list.new")} ${title}` : displayTitle}
+        actions={
+          <>
+            {!isNew && <DocHistory doctype={doctype} name={name} />}
+            {isNew || isEditing ? (
+              <>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    if (isNew) nav(routeBase);
+                    else setIsEditing(false);
+                  }}
+                >
+                  {t("soc.discard")}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void onSave()}
+                >
+                  {busy ? t("soc.saving") : t("form.save")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setIsEditing(true)}
+              >
+                {t("form.edit")}
+              </button>
+            )}
+          </>
+        }
       >
-        <p className="sub" style={{ marginTop: 7 }}>
-          <span className="ordno">{name}</span>
-        </p>
+        {!isNew && (
+          <p className="sub" style={{ marginTop: 7 }}>
+            <span className="ordno">{name}</span>
+          </p>
+        )}
       </PageHead>
-      <DocTabShell doctype={doctype} name={name} doc={data} />
+
+      <DocTabShell
+        doctype={doctype}
+        name={isNew ? "" : name}
+        doc={values}
+        onChange={isNew || isEditing ? setField : undefined}
+      >
+        {saveError ? <ErrorBox error={saveError} /> : null}
+      </DocTabShell>
     </>
   );
 }
