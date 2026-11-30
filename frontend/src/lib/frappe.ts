@@ -234,6 +234,8 @@ export const METHOD = {
   printFormats: "taxmate.api.printing.print_formats",
   printRender: "taxmate.api.printing.render",
   formLayout: "taxmate.api.form_layout.get",
+  fillPayrollEmployees: "taxmate.api.payroll.fill_employee_details",
+  createPayrollSalarySlips: "taxmate.api.payroll.create_salary_slips",
   connectionsOpenCount: "taxmate.api.connections.open_count",
   fulfilmentSummary: "taxmate.api.sales_order.fulfilment_summary",
   salesOrderLinks: "taxmate.api.sales_order.linked_documents",
