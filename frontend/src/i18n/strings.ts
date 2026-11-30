@@ -3338,6 +3338,15 @@ const en: Record<string, string> = {
   "wpsRefund.new": "New Refund Request",
   "wpsRefund.search": "Search refund requests",
   "wpsRefund.empty": "No refund requests found.",
+  "doc.submit": "Submit",
+  "doc.cancel": "Cancel",
+  "doc.print": "Print PDF",
+  "leave.days": "Days",
+  "slip.netPay": "Net Pay",
+  "bacc.isDefault": "Default account",
+  "bacc.newTitle": "New bank account",
+  "wps.refundTitle": "WPS Refund Requests",
+  "wps.newRefund": "New Refund Request",
 };
 
 const ar: Record<string, string> = {
@@ -6669,6 +6678,15 @@ const ar: Record<string, string> = {
   "wpsRefund.new": "طلب استرداد جديد",
   "wpsRefund.search": "بحث في طلبات الاسترداد",
   "wpsRefund.empty": "لم يتم العثور على طلبات استرداد.",
+  "doc.submit": "إرسال",
+  "doc.cancel": "إلغاء",
+  "doc.print": "طباعة PDF",
+  "leave.days": "أيام",
+  "slip.netPay": "صافي الراتب",
+  "bacc.isDefault": "الحساب الافتراضي",
+  "bacc.newTitle": "حساب بنكي جديد",
+  "wps.refundTitle": "طلبات استرداد WPS",
+  "wps.newRefund": "طلب استرداد جديد",
 };
 
 export const t = makeT(en, ar);
