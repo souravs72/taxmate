@@ -11,7 +11,7 @@ import { useFrappeAuth } from "frappe-react-sdk";
 import AppShell from "./components/AppShell";
 import BillingGate from "./components/BillingGate";
 import { ErrorBox, Loading } from "./components/ui";
-import { hasCsrfToken } from "./lib/frappe";
+import { DT, hasCsrfToken } from "./lib/frappe";
 import { LangProvider } from "./lib/i18n";
 import { SessionProvider } from "./lib/session";
 import { isAuthLost, isNative, signalMobile } from "./mobile/platform";
@@ -101,6 +101,9 @@ import TeamInvite from "./screens/team/TeamInvite";
 import OnboardOwner from "./screens/team/OnboardOwner";
 import TeamDetail from "./screens/team/TeamDetail";
 import Profile from "./screens/team/Profile";
+import BankList from "./screens/bank/BankList";
+import BankDetail from "./screens/bank/BankDetail";
+import BankForm from "./screens/bank/BankForm";
 import BankAccountList from "./screens/bank-account/BankAccountList";
 import BankAccountDetail from "./screens/bank-account/BankAccountDetail";
 import BankAccountForm from "./screens/bank-account/BankAccountForm";
@@ -209,6 +212,23 @@ import Billing from "./screens/billing/Billing";
 import BillingSuccess from "./screens/billing/BillingSuccess";
 import WorkflowDetail from "./screens/workflow/WorkflowDetail";
 import PrintPreview from "./screens/print/PrintPreview";
+import EmployeeList from "./screens/employee/EmployeeList";
+import EmployeeDetail from "./screens/employee/EmployeeDetail";
+import EmployeeForm from "./screens/employee/EmployeeForm";
+import DepartmentList from "./screens/department/DepartmentList";
+import DesignationList from "./screens/designation/DesignationList";
+import BranchList from "./screens/branch/BranchList";
+import LeaveApplicationList from "./screens/leave-application/LeaveApplicationList";
+import AttendanceList from "./screens/attendance/AttendanceList";
+import PayrollEntryList from "./screens/payroll-entry/PayrollEntryList";
+import SalarySlipList from "./screens/salary-slip/SalarySlipList";
+import SalaryStructureList from "./screens/salary-structure/SalaryStructureList";
+import SalaryComponentList from "./screens/salary-component/SalaryComponentList";
+import WPSSalaryFileList from "./screens/wps-salary-file/WPSSalaryFileList";
+import WPSSalaryFileDetail from "./screens/wps-salary-file/WPSSalaryFileDetail";
+import WPSAgentList from "./screens/wps-agent/WPSAgentList";
+import WPSRefundRequestList from "./screens/wps-refund-request/WPSRefundRequestList";
+import MasterDetail from "./screens/masters/MasterDetail";
 
 export default function App() {
   const { currentUser, isLoading, error } = useFrappeAuth();
@@ -340,6 +360,10 @@ export default function App() {
           <Route path="/material-requests/:name" element={<MaterialRequestDetail />} />
           <Route path="/orders/:name/edit" element={<SalesOrderCreate />} />
           <Route path="/purchase-orders/:name/edit" element={<PurchaseOrderForm />} />
+          <Route path="/banks" element={<BankList />} />
+          <Route path="/banks/new" element={<BankForm />} />
+          <Route path="/banks/:name/edit" element={<BankForm />} />
+          <Route path="/banks/:name" element={<BankDetail />} />
           <Route path="/bank-accounts" element={<BankAccountList />} />
           <Route path="/bank-accounts/new" element={<BankAccountForm />} />
           <Route path="/bank-accounts/:name/edit" element={<BankAccountForm />} />
@@ -516,6 +540,38 @@ export default function App() {
           <Route path="/assets/new" element={<AssetForm />} />
           <Route path="/assets/:name/edit" element={<AssetForm />} />
           <Route path="/assets/:name" element={<AssetDetail />} />
+          {/* Employee Management */}
+          <Route path="/employees" element={<EmployeeList />} />
+          <Route path="/employees/new" element={<EmployeeForm />} />
+          <Route path="/employees/:name/edit" element={<EmployeeForm />} />
+          <Route path="/employees/:name" element={<EmployeeDetail />} />
+          <Route path="/departments" element={<DepartmentList />} />
+          <Route path="/departments/:name" element={<MasterDetail doctype={DT.department} routeBase="/departments" title="Departments" />} />
+          <Route path="/designations" element={<DesignationList />} />
+          <Route path="/designations/:name" element={<MasterDetail doctype={DT.designation} routeBase="/designations" title="Designations" />} />
+          <Route path="/branches" element={<BranchList />} />
+          <Route path="/branches/:name" element={<MasterDetail doctype={DT.branch} routeBase="/branches" title="Branches" />} />
+          <Route path="/leave-applications" element={<LeaveApplicationList />} />
+          <Route path="/leave-applications/:name" element={<MasterDetail doctype={DT.leaveApplication} routeBase="/leave-applications" title="Leave Applications" />} />
+          <Route path="/attendances" element={<AttendanceList />} />
+          <Route path="/attendances/:name" element={<MasterDetail doctype={DT.attendance} routeBase="/attendances" title="Attendance" />} />
+
+          {/* UAE WPS & Payroll */}
+          <Route path="/payroll-entries" element={<PayrollEntryList />} />
+          <Route path="/payroll-entries/:name" element={<MasterDetail doctype={DT.payrollEntry} routeBase="/payroll-entries" title="Payroll Entries" />} />
+          <Route path="/salary-slips" element={<SalarySlipList />} />
+          <Route path="/salary-slips/:name" element={<MasterDetail doctype={DT.salarySlip} routeBase="/salary-slips" title="Salary Slips" />} />
+          <Route path="/salary-structures" element={<SalaryStructureList />} />
+          <Route path="/salary-structures/:name" element={<MasterDetail doctype={DT.salaryStructure} routeBase="/salary-structures" title="Salary Structures" />} />
+          <Route path="/salary-components" element={<SalaryComponentList />} />
+          <Route path="/salary-components/:name" element={<MasterDetail doctype={DT.salaryComponent} routeBase="/salary-components" title="Salary Components" />} />
+          <Route path="/wps-salary-files" element={<WPSSalaryFileList />} />
+          <Route path="/wps-salary-files/:name" element={<WPSSalaryFileDetail />} />
+          <Route path="/wps-agents" element={<WPSAgentList />} />
+          <Route path="/wps-agents/:name" element={<MasterDetail doctype={DT.wpsAgent} routeBase="/wps-agents" title="WPS Agents" />} />
+          <Route path="/wps-refund-requests" element={<WPSRefundRequestList />} />
+          <Route path="/wps-refund-requests/:name" element={<MasterDetail doctype={DT.wpsRefundRequest} routeBase="/wps-refund-requests" title="WPS Refund Requests" />} />
+
           <Route path="/company" element={<CompanySettings />} />
           <Route path="/workflows" element={<WorkflowList />} />
           <Route path="/workflows/:name" element={<WorkflowDetail />} />

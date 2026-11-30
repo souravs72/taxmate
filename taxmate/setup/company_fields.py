@@ -27,7 +27,17 @@ SOFT_CUSTOM_COMPANY = frozenset(
 		"Asset Category",
 		"Driver",
 		"Mode of Payment",
+		"Bank",
 		"Batch",
+		"Department",
+		"Designation",
+		"Branch",
+		"Employment Type",
+		"Employee Grade",
+		"Leave Type",
+		"Salary Component",
+		"Salary Structure",
+		"WPS File Format",
 	}
 )
 
@@ -57,6 +67,7 @@ ENSURE_CUSTOM_COMPANY = frozenset(
 		"Asset Category",
 		"Driver",
 		"Mode of Payment",
+		"Bank",
 		"Batch",
 	}
 )

@@ -37,6 +37,7 @@ SPA_DOC_ROUTES: dict[str, str] = {
 	"UAE ESR Filing": "/esr/{name}",
 	"UAE UBO Register": "/ubo/{name}",
 	"UAE Late Filing Notice": "/late-filings/{name}",
+	"Bank": "/banks/{name}",
 	"Bank Account": "/bank-accounts/{name}",
 	"Mode of Payment": "/modes-of-payment/{name}",
 	"Payment Terms Template": "/payment-terms-templates/{name}",

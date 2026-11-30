@@ -15,6 +15,8 @@ export interface FeatureFlags {
   enable_pos_next?: boolean;
   /** Website route for POSNext SPA, typically /pos. */
   pos_next_url?: string | null;
+  /** True when the UAE WPS app (uae_wps) is installed on the site. */
+  enable_wps?: boolean;
   /** Assignable add-on Role names (POSNext Cashier, Nexus POS Manager). */
   addon_roles?: string[];
 }
@@ -105,6 +107,7 @@ const _BASE_NAV: NavEntry[] = [
   // Quotation under Sales; stock nav for SE/SR/MR. Callers: AppShell. User: Implement the plan… complete all the to-dos.
   { type: "section", key: "nav.accounting" },
   { type: "link", to: "/journals", key: "nav.journals" },
+  { type: "link", to: "/banks", key: "nav.banks" },
   { type: "link", to: "/bank-accounts", key: "nav.bankAccounts" },
   { type: "link", to: "/modes-of-payment", key: "nav.modesOfPayment" },
   { type: "link", to: "/bank-reconciliation", key: "nav.bankReconciliation" },
@@ -154,6 +157,21 @@ const _BASE_NAV: NavEntry[] = [
   { type: "section", key: "nav.fixedAssets" },
   { type: "link", to: "/assets", key: "nav.assets" },
   { type: "link", to: "/asset-categories", key: "nav.assetCategories" },
+  { type: "section", key: "nav.employees" },
+  { type: "link", to: "/employees", key: "nav.employeeList" },
+  { type: "link", to: "/departments", key: "nav.departments" },
+  { type: "link", to: "/designations", key: "nav.designations" },
+  { type: "link", to: "/branches", key: "nav.branches" },
+  { type: "link", to: "/leave-applications", key: "nav.leaveApplications" },
+  { type: "link", to: "/attendances", key: "nav.attendances" },
+  { type: "section", key: "nav.wpsPayroll" },
+  { type: "link", to: "/payroll-entries", key: "nav.payrollEntries" },
+  { type: "link", to: "/salary-slips", key: "nav.salarySlips" },
+  { type: "link", to: "/salary-structures", key: "nav.salaryStructures" },
+  { type: "link", to: "/salary-components", key: "nav.salaryComponents" },
+  { type: "link", to: "/wps-salary-files", key: "nav.wpsSalaryFiles" },
+  { type: "link", to: "/wps-agents", key: "nav.wpsAgents" },
+  { type: "link", to: "/wps-refund-requests", key: "nav.wpsRefundRequests" },
   { type: "section", key: "nav.company" },
   { type: "link", to: "/company", key: "nav.companySettings" },
   { type: "link", to: "/team", key: "nav.team" },
@@ -180,6 +198,9 @@ export function buildNav(flags: FeatureFlags = {}): NavEntry[] {
     "nav.loyaltyPointEntries": enabled("enable_loyalty"),
     "nav.assets": enabled("enable_assets"),
     "nav.assetCategories": enabled("enable_assets"),
+    "nav.wpsSalaryFiles": !!flags.enable_wps,
+    "nav.wpsAgents": !!flags.enable_wps,
+    "nav.wpsRefundRequests": !!flags.enable_wps,
     // Sections: keep only if at least one link inside is enabled
     "nav.pos": enabled("enable_pos") || enabled("enable_loyalty") || !!flags.enable_pos_next,
     "nav.fixedAssets": enabled("enable_assets"),
