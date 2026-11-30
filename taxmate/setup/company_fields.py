@@ -30,14 +30,6 @@ SOFT_CUSTOM_COMPANY = frozenset(
 		"Bank",
 		"Batch",
 		"Department",
-		"Designation",
-		"Branch",
-		"Employment Type",
-		"Employee Grade",
-		"Leave Type",
-		"Salary Component",
-		"Salary Structure",
-		"WPS File Format",
 	}
 )
 

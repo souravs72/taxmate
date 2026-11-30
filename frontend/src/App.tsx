@@ -224,6 +224,7 @@ import PayrollEntryList from "./screens/payroll-entry/PayrollEntryList";
 import SalarySlipList from "./screens/salary-slip/SalarySlipList";
 import SalaryStructureList from "./screens/salary-structure/SalaryStructureList";
 import SalaryComponentList from "./screens/salary-component/SalaryComponentList";
+import SalaryComponentForm from "./screens/salary-component/SalaryComponentForm";
 import WPSSalaryFileList from "./screens/wps-salary-file/WPSSalaryFileList";
 import WPSSalaryFileDetail from "./screens/wps-salary-file/WPSSalaryFileDetail";
 import WPSAgentList from "./screens/wps-agent/WPSAgentList";
@@ -564,7 +565,9 @@ export default function App() {
           <Route path="/salary-structures" element={<SalaryStructureList />} />
           <Route path="/salary-structures/:name" element={<MasterDetail doctype={DT.salaryStructure} routeBase="/salary-structures" title="Salary Structures" />} />
           <Route path="/salary-components" element={<SalaryComponentList />} />
-          <Route path="/salary-components/:name" element={<MasterDetail doctype={DT.salaryComponent} routeBase="/salary-components" title="Salary Components" />} />
+          <Route path="/salary-components/new" element={<SalaryComponentForm />} />
+          <Route path="/salary-components/:name/edit" element={<SalaryComponentForm />} />
+          <Route path="/salary-components/:name" element={<SalaryComponentForm />} />
           <Route path="/wps-salary-files" element={<WPSSalaryFileList />} />
           <Route path="/wps-salary-files/:name" element={<WPSSalaryFileDetail />} />
           <Route path="/wps-agents" element={<WPSAgentList />} />

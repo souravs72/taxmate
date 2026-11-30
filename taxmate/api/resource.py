@@ -15,8 +15,8 @@ from frappe.client import insert as client_insert
 from frappe.client import save as client_save
 from frappe.utils import cint, cstr
 
-from taxmate.search import DENIED_SEARCH_DOCTYPES
 from taxmate.billing.entitlement import require_company_entitlement
+from taxmate.search import DENIED_SEARCH_DOCTYPES
 from taxmate.utils.company import (
 	can_use_company,
 	company_scoped,
@@ -141,7 +141,9 @@ def scope_to_active_company(doctype: str, filters=None, or_filters=None):
 	if not company:
 		return filters, or_filters
 	owning = owning_company_field(doctype)
-	company_field = owning[0] if owning else "company"
+	if not owning:
+		return filters, or_filters
+	company_field = owning[0]
 	parsed = _parse(filters)
 	if _pinned_companies(parsed):
 		return filters, or_filters
