@@ -103,10 +103,10 @@ export default function WPSRefundRequestForm() {
       <PageHead
         eyebrow={
           <button type="button" className="btn quiet" onClick={() => nav("/wps-refund-requests")}>
-            {t("wps.refundTitle") || "WPS Refund Requests"}
+            {t("wpsRefund.title")}
           </button>
         }
-        title={isNew ? t("wps.newRefund") || "New WPS Refund Request" : title}
+        title={isNew ? t("wpsRefund.new") : title}
         actions={
           <>
             {!isNew && <DocHistory doctype={DT.wpsRefundRequest} name={name} />}

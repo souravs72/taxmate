@@ -66,7 +66,7 @@ export default function BankAccountForm() {
             {t("nav.bankAccounts")}
           </button>
         }
-        title={isNew ? t("bacc.newTitle") || "New Bank Account" : title}
+        title={isNew ? t("ba.newTitle") : title}
         actions={
           <>
             {!isNew && <DocHistory doctype={DT.bankAccount} name={name} />}
@@ -109,7 +109,7 @@ export default function BankAccountForm() {
             {values.bank ? <Pill cls="p-flat">{String(values.bank)}</Pill> : null}
             {values.company ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
             {values.iban ? <Pill cls="p-flat"><span dir="ltr">{String(values.iban)}</span></Pill> : null}
-            {values.is_default ? <Pill cls="p-done">{t("bacc.isDefault") || "Default"}</Pill> : null}
+            {values.is_default ? <Pill cls="p-done">{t("ba.isDefault")}</Pill> : null}
             {values.disabled ? <Pill cls="p-cxl">{t("common.disabled") || "Disabled"}</Pill> : null}
           </p>
         )}
