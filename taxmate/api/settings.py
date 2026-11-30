@@ -22,6 +22,8 @@ def get_feature_flags() -> dict:
 
 	installed = set(frappe.get_installed_apps())
 	pos_next = "pos_next" in installed
+	# The WPS Agent field on Bank Account only exists with the UAE WPS app.
+	wps = "uae_wps" in installed
 
 	flags: dict = {
 		"enable_pos": True,
@@ -31,6 +33,7 @@ def get_feature_flags() -> dict:
 		"enable_assets": True,
 		"enable_pick_list": True,
 		"enable_pos_next": pos_next,
+		"enable_wps": wps,
 		"pos_next_url": "/pos" if pos_next else None,
 		"addon_roles": available_addon_roles() if pos_next else [],
 	}

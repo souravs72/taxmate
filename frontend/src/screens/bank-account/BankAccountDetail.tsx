@@ -22,7 +22,15 @@ type Doc = {
   account?: string;
   company?: string;
   is_company_account?: number;
+  is_default?: number;
   account_type?: string;
+  iban?: string;
+  bank_account_no?: string;
+  branch_code?: string;
+  party_type?: string;
+  party?: string;
+  wps_agent?: string;
+  is_credit_card?: number;
   disabled?: number;
 };
 
@@ -62,7 +70,18 @@ export default function BankAccountDetail() {
           {data.disabled
             ? <Pill cls="p-cxl">{t("ba.disabled")}</Pill>
             : <Pill cls="p-done">{t("ba.active")}</Pill>}
-          {data.is_company_account ? <Pill cls="p-flat">{t("ba.companyAccount")}</Pill> : null}
+          {data.is_default ? <Pill cls="p-done">{t("ba.isDefault")}</Pill> : null}
+          {data.is_credit_card ? <Pill cls="p-flat">{t("ba.isCreditCard")}</Pill> : null}
+          {data.is_company_account ? (
+            <Pill cls="p-flat">{t("ba.companyAccount")}</Pill>
+          ) : data.party ? (
+            <Pill cls="p-flat">{data.party_type || t("ba.party")}: {data.party}</Pill>
+          ) : null}
+          {data.bank ? <Pill cls="p-flat">{data.bank}</Pill> : null}
+          {data.iban ? <Pill cls="p-flat"><span dir="ltr">{data.iban}</span></Pill> : null}
+          {data.wps_agent ? (
+            <Pill cls="p-flat">{t("ba.wpsAgent")}: {data.wps_agent}</Pill>
+          ) : null}
         </p>
       </PageHead>
 

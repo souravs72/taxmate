@@ -9,9 +9,9 @@ import frappe
 
 from taxmate.api.resource import require_login
 from taxmate.search import ALLOWED_SEARCH_DOCTYPES, DENIED_SEARCH_DOCTYPES, GLOBAL_SEARCH_DOCTYPES
+from taxmate.setup.company_owner import is_app_provider
 from taxmate.setup.financial_reports import CORE_REPORT_LINKS, TAXMATE_REPORT_LINKS
 from taxmate.setup.home import DAILY_SHORTCUTS, HOME_LINKS, UAE_SHORTCUTS
-from taxmate.setup.company_owner import is_app_provider
 from taxmate.setup.spa_roles import addon_roles_of, spa_role_of, spa_roles_of
 from taxmate.utils.company import get_default_company
 
@@ -27,7 +27,31 @@ _CORE_MASTERS: tuple[str, ...] = (
 	"Contact",
 	"Mode of Payment",
 	"Cost Center",
+	"Bank",
 	"Bank Account",
+	"WPS Agent",
+	"Employee",
+	"Department",
+	"Designation",
+	"Branch",
+	"Employment Type",
+	"Employee Grade",
+	"Leave Type",
+	"Leave Allocation",
+	"Leave Application",
+	"Attendance",
+	"Employee Advance",
+	"Salary Component",
+	"Salary Structure",
+	"Salary Structure Assignment",
+	"Payroll Entry",
+	"Salary Slip",
+	"Additional Salary",
+	"WPS Salary File",
+	"WPS File Format",
+	"WPS Employee Exclusion",
+	"WPS Bank Response",
+	"WPS Refund Request",
 	"Fiscal Year",
 	"Currency",
 	"Country",

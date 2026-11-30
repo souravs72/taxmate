@@ -89,6 +89,9 @@ type CompanyDoc = {
   taxmate_assigned_accountant?: string | null;
   accounts_frozen_till_date?: string | null;
   role_allowed_for_frozen_entries?: string | null;
+  wps_enabled?: number | null;
+  mohre_establishment_id?: string | null;
+  default_wps_bank_account?: string | null;
 };
 
 type AddrRow = {
@@ -149,6 +152,13 @@ export default function CompanySettings() {
     canTeam ? `company-team-users-${company}` : null,
     { revalidateOnFocus: false },
   );
+  const flags = useFrappeGetCall<{ message: { enable_wps?: boolean } }>(
+    METHOD.getFeatureFlags,
+    undefined,
+    "company-settings-flags",
+    { revalidateOnFocus: false },
+  );
+  const wps = !!flags.data?.message?.enable_wps;
   const { updateDoc, loading: saving } = useSave();
 
   const doc = res.data?.message;
@@ -250,6 +260,9 @@ export default function CompanySettings() {
       "uae_is_government_entity",
       "uae_e_invoice_revenue_band",
       "uae_e_invoice_cohort_override",
+      "wps_enabled",
+      "mohre_establishment_id",
+      "default_wps_bank_account",
     ];
     if (canFull) return [...ownerKeys, ...accountsKeys];
     if (canAccounts) return accountsKeys;
@@ -663,6 +676,44 @@ export default function CompanySettings() {
                 </div>
               </div>
             </section>
+            {wps && (
+              <section className="card">
+                <div className="chead"><h2>{t("cs.wpsTitle")}</h2></div>
+                <div className="cbody">
+                  <div className="grid2">
+                    <Field label={t("cs.wpsEnabled")}>
+                      <input
+                        className="check"
+                        type="checkbox"
+                        checked={checked("wps_enabled")}
+                        onChange={setCheck("wps_enabled")}
+                        disabled={!canFull}
+                      />
+                    </Field>
+                    <Field label={t("cs.mohreEstId")} hint={t("cs.mohreEstIdHint")}>
+                      <input
+                        className="ctl"
+                        value={val("mohre_establishment_id")}
+                        onChange={setText("mohre_establishment_id")}
+                        disabled={!canFull}
+                        placeholder="7000000000000"
+                        dir="ltr"
+                      />
+                    </Field>
+                    <Field label={t("cs.defaultWpsBankAccount")}>
+                      <LinkField
+                        doctype="Bank Account"
+                        value={val("default_wps_bank_account")}
+                        onChange={(v) => setLink("default_wps_bank_account", v)}
+                        disabled={!canFull}
+                        filters={{ company, is_company_account: 1 }}
+                        placeholder={t("cs.defaultWpsBankAccountPh")}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </section>
+            )}
             <section className="card">
               <div className="chead"><h2>{t("cs.practice")}</h2></div>
               <div className="cbody">

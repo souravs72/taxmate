@@ -91,6 +91,8 @@ export function sectionIcon(key: string): ReactNode {
     case "nav.compliance": return ico(Shield);
     case "nav.pos": return ico(Store);
     case "nav.fixedAssets": return ico(Boxes);
+    case "nav.employees": return ico(Users);
+    case "nav.wpsPayroll": return ico(BadgeDollarSign);
     case "nav.company": return ico(Building2);
     default: return ico(CircleDot);
   }
@@ -125,6 +127,7 @@ export function navIcon(to: string): ReactNode {
     case "/work-orders": return ico(Hammer);
     case "/pick-lists": return ico(ListOrdered);
     case "/journals": return ico(BookOpen);
+    case "/banks": return ico(Building);
     case "/bank-accounts": return ico(Landmark);
     case "/modes-of-payment": return ico(Wallet);
     case "/bank-reconciliation": return ico(ArrowLeftRight);
@@ -171,6 +174,19 @@ export function navIcon(to: string): ReactNode {
     case "/company": return ico(Settings);
     case "/team": return ico(Users);
     case "/workflows": return ico(GitBranch);
+    case "/employees": return ico(Users);
+    case "/departments": return ico(FolderTree);
+    case "/designations": return ico(Briefcase);
+    case "/branches": return ico(GitBranch);
+    case "/leave-applications": return ico(CalendarClock);
+    case "/attendances": return ico(ClipboardCheck);
+    case "/payroll-entries": return ico(BadgeDollarSign);
+    case "/salary-slips": return ico(Receipt);
+    case "/salary-structures": return ico(Layers);
+    case "/salary-components": return ico(ListOrdered);
+    case "/wps-salary-files": return ico(FileSpreadsheet);
+    case "/wps-agents": return ico(Building2);
+    case "/wps-refund-requests": return ico(HandCoins);
     default: return ico(CircleDot);
   }
 }
