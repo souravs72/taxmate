@@ -86,11 +86,12 @@ export function useDeskForm(doctype: string, name: string | undefined) {
     });
   }, []);
 
-  async function save(): Promise<Record<string, unknown>> {
+  /** `extra` rides on the same insert/save, e.g. Desk quick-entry keys the controller reads. */
+  async function save(extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     setBusy(true);
     setSaveError(null);
     try {
-      const payload = deskPayload(values);
+      const payload = { ...deskPayload(values), ...extra };
       const doc = isNew
         ? await create.createDoc(doctype, payload)
         : await update.updateDoc(doctype, name as string, payload);

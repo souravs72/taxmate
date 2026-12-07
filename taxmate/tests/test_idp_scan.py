@@ -61,6 +61,11 @@ class TestFrozenExtractUsedOnSave(unittest.TestCase):
 			patch.object(desk, "require_login"),
 			patch.object(desk, "_plan", return_value=planned),
 			patch.object(scan_mod, "assert_scan_access", return_value=scan_doc),
+			patch.object(scan_mod, "lock_scan", side_effect=lambda _id: MagicMock(
+				created_document=scan_doc.created_document,
+				created_doctype=scan_doc.created_doctype,
+				status=scan_doc.status,
+			)),
 			patch.object(scan_mod, "frozen_extracted", return_value=frozen),
 			patch.object(desk, "_read") as read_mock,
 			patch("taxmate.idp.masters.split_missing", return_value=([], [])),
@@ -357,6 +362,11 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 
 		with (
 			patch.object(scan_mod, "assert_scan_access", return_value=scan_doc),
+			patch.object(scan_mod, "lock_scan", side_effect=lambda _id: MagicMock(
+				created_document=scan_doc.created_document,
+				created_doctype=scan_doc.created_doctype,
+				status=scan_doc.status,
+			)),
 			patch.object(scan_mod, "mark_scan") as mark,
 			patch("idp.tools.create_document.create_document") as create_mock,
 		):

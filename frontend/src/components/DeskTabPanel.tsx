@@ -115,6 +115,19 @@ function FormGrid({
   );
 }
 
+function isBlank(value: unknown): boolean {
+  if (value == null || value === "") return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return false;
+}
+
+/** Desk rule: depends_on must pass, and a read-only field with no value is not shown. */
+function shown(field: LayoutField, doc: Record<string, unknown>): boolean {
+  if (!fieldVisible(field.depends_on, doc)) return false;
+  if (Number(field.read_only) && field.fieldtype !== "Check" && isBlank(doc[field.fieldname])) return false;
+  return true;
+}
+
 function Column({
   fields, doc, onChange, disabled,
 }: {
@@ -123,9 +136,9 @@ function Column({
   onChange?: (fieldname: string, value: unknown) => void;
   disabled?: boolean;
 }) {
-  /* Desk shows every layout field that passes depends_on — empty values stay blank
-     so columns stay aligned (hiding empties collapses the grid unlike ERPNext). */
-  const visible = fields.filter((f) => fieldVisible(f.depends_on, doc));
+  /* Editable empty fields stay so columns line up like ERPNext; Desk hides only
+     read-only fields that have no value (e.g. TaxMate's subscription fields). */
+  const visible = fields.filter((f) => shown(f, doc));
   const scalars = visible.filter((f) => f.fieldtype !== "Table" && f.fieldtype !== "Table MultiSelect");
   const tables = visible.filter((f) => f.fieldtype === "Table" || f.fieldtype === "Table MultiSelect");
   return (
@@ -166,7 +179,7 @@ export default function DeskTabPanel({ tab, doc, onChange, disabled }: Props) {
   return (
     <div className="tm-form-page" data-tab={tab.id}>
       {sections.map((sec, idx) => {
-        const allFields = sec.columns.flat().filter((f) => fieldVisible(f.depends_on, data));
+        const allFields = sec.columns.flat().filter((f) => shown(f, data));
         if (!allFields.length) return null;
         const nCols = Math.max(1, sec.columns.length);
         return (

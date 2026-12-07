@@ -160,6 +160,10 @@ def validate_address_emirate(doc, method=None):
 		return
 
 	emirate = doc.get("emirate")
+	if not emirate and doc.get("state") in UAE_EMIRATES:
+		# ERPNext's make_address (Supplier/Customer quick entry) fills State only.
+		emirate = doc.state
+		doc.emirate = emirate
 	if not emirate:
 		frappe.throw(
 			_("Emirate is required on addresses in {0}.").format(UAE_COUNTRY),
@@ -179,20 +183,63 @@ def assign_address_contact_company(doc, method=None) -> None:
 		return
 	if not getattr(doc, "meta", None) or not doc.meta.has_field("custom_company"):
 		return
+	if not doc.get("custom_company"):
+		company = _company_from_links(doc)
+		if not company:
+			from taxmate.utils.company import get_default_company
+
+			company = (
+				get_default_company()
+				or frappe.defaults.get_user_default("company")
+				or frappe.defaults.get_global_default("Company")
+			)
+		if company and frappe.db.exists("Company", company):
+			doc.custom_company = company
+	# After the stamp as well as before it. ignore_permissions inserts (scan
+	# address creation) skip has_permission, which is the other place a link to
+	# another company's party is refused.
 	if doc.get("custom_company"):
-		return
+		_refuse_foreign_party_links(doc)
 
-	company = _company_from_links(doc)
-	if not company:
-		from taxmate.utils.company import get_default_company
 
-		company = (
-			get_default_company()
-			or frappe.defaults.get_user_default("company")
-			or frappe.defaults.get_global_default("Company")
-		)
-	if company and frappe.db.exists("Company", company):
-		doc.custom_company = company
+def _refuse_foreign_party_links(doc) -> None:
+	"""An Address/Contact may not claim a Customer/Supplier of another company.
+
+	A new record checks every link; a saved one only the links this save adds,
+	so legacy rows still save while no new cross-company link gets in.
+	"""
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	known = {
+		(row.get("link_doctype"), row.get("link_name")) for row in (before.get("links") if before else []) or []
+	}
+	for row in doc.get("links") or []:
+		key = (row.get("link_doctype"), row.get("link_name"))
+		if key[0] not in ("Customer", "Supplier") or key in known:
+			continue
+		owner = _link_company(*key)
+		if owner and owner != doc.custom_company:
+			frappe.throw(
+				frappe._("{0} {1} belongs to another company.").format(frappe._(key[0]), key[1]),
+				frappe.PermissionError,
+			)
+
+
+def companies_from_links(doc) -> list[str | None]:
+	"""Company of each Address/Contact Dynamic Link, None where a link has none."""
+	return [_link_company(row.get("link_doctype"), row.get("link_name")) for row in doc.get("links") or []]
+
+
+def _link_company(link_dt: str | None, link_name: str | None) -> str | None:
+	if not link_dt or not link_name:
+		return None
+	if link_dt == "Company":
+		return link_name if frappe.db.exists("Company", link_name) else None
+	if link_dt in ("Customer", "Supplier") and frappe.get_meta(link_dt).has_field("custom_company"):
+		return frappe.db.get_value(link_dt, link_name, "custom_company") or None
+	if link_dt in ("Lead", "Opportunity", "Sales Invoice", "Purchase Invoice", "Sales Order", "Purchase Order"):
+		if frappe.get_meta(link_dt).has_field("company"):
+			return frappe.db.get_value(link_dt, link_name, "company") or None
+	return None
 
 
 def _company_from_links(doc) -> str | None:

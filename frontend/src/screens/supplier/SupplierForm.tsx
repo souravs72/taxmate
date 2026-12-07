@@ -1,51 +1,52 @@
-import { useEffect, useState } from "react";
+/**
+ * Supplier create/edit, laid out like Desk's Supplier form.
+ * Callers: App.tsx /suppliers/new, /suppliers/:name.
+ * API: taxmate.api.form_layout.get (tabs, sections, fields), resource.insert/save.
+ *
+ * Fields, tabs and options come from the Supplier DocType, so values the
+ * server rejects (a group Supplier Group, an old "CRN" ID type) cannot be sent.
+ * A new supplier's primary address and contact go on the same insert, as in
+ * Desk's quick entry: ERPNext's Supplier.on_update creates both in one
+ * transaction (create_primary_address / create_primary_contact).
+ */
+import { useEffect, useId, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
+
 import { DT, METHOD } from "../../lib/frappe";
 import { isValidUaeTrn } from "../../lib/trn";
 import { useOpenMapped } from "../../lib/openMapped";
-import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
+import { useDeskForm } from "../../lib/deskForm";
+import { useDoc } from "../../lib/resource";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
-import { Card, CheckField, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
-import { CreateMenu } from "../../components/ActionMenu";
+import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
+import { ActionMenu, CreateMenu } from "../../components/ActionMenu";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
-import LinkField from "../../components/LinkField";
+import PartyAddressContact from "../../components/PartyAddressContact";
 import { useSession } from "../../lib/session";
 
-type SupplierDoc = {
-  name: string;
-  custom_company?: string;
-  supplier_name?: string;
-  supplier_type?: string;
-  supplier_group?: string;
-  tax_id?: string;
-  payment_terms?: string;
-  trade_license_number?: string;
-  legal_registration_identifier?: string;
-  legal_registration_identifier_type?: string;
-  uae_peppol_id?: string;
-  uae_fz_beneficiary_id?: string;
-  uae_in_designated_zone?: 0 | 1;
-  territory?: string;
-  country?: string;
-  tax_category?: string;
-  supplier_primary_address?: string;
-  supplier_primary_contact?: string;
-  disabled?: 0 | 1;
-  on_hold?: 0 | 1;
+const UAE = "United Arab Emirates";
+
+type QuickEntry = {
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  state: string;
+  pincode: string;
+  email_id: string;
+  mobile_no: string;
 };
 
-type AddressDoc = {
-  name?: string;
-  address_line1?: string;
-  city?: string;
-  state?: string;
-  emirate?: string;
-  country?: string;
-  email_id?: string;
-  phone?: string;
+const EMPTY_ENTRY: QuickEntry = {
+  address_line1: "",
+  address_line2: "",
+  city: "",
+  state: "",
+  pincode: "",
+  email_id: "",
+  mobile_no: "",
 };
 
 export default function SupplierForm() {
@@ -53,200 +54,90 @@ export default function SupplierForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const location = useLocation();
-  const isNew = name === "new";
+  const qid = useId();
+  const desk = useDeskForm(DT.supplier, name);
+  const { isNew, existing, values, setField, seed, save: saveDoc, busy, saveError, setSaveError } = desk;
 
-  const existing = useDoc<SupplierDoc>(DT.supplier, isNew ? undefined : name, isNew ? null : name, {
-    isPaused: () => isNew,
-  });
   const settings = useDoc<{ supplier_group?: string }>(DT.buyingSettings, DT.buyingSettings);
-  const groups = useDocList<{ name: string }>(DT.supplierGroup, {
-    fields: ["name"],
-    filters: [["is_group", "=", 0]],
-    limit: 50,
+  const settingsGroup = settings.data?.supplier_group || "";
+  const groupDoc = useDoc<{ is_group?: 0 | 1 }>(DT.supplierGroup, settingsGroup || undefined, settingsGroup || null, {
+    isPaused: () => !settingsGroup,
   });
-  const territories = useDocList<{ name: string }>(DT.territory, {
-    fields: ["name"],
-    filters: [["is_group", "=", 0]],
-    limit: 50,
-  });
-  const terms = useDocList<{ name: string }>(DT.paymentTerms, { fields: ["name"], limit: 50 });
-  const create = useInsert();
-  const remove = useFrappePostCall(METHOD.delete);
-  const update = useSave();
   const makeRfq = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSupplierRfq);
   const rfq = useOpenMapped("/request-for-quotations");
 
-  const [form, setForm] = useState({
-    custom_company: session.company || "",
-    supplier_name: "",
-    supplier_type: "Company",
-    supplier_group: "",
-    tax_id: "",
-    payment_terms: "",
-    territory: "",
-    country: "United Arab Emirates",
-    tax_category: "",
-    trade_license_number: "",
-    legal_registration_identifier: "",
-    legal_registration_identifier_type: "CRN",
-    uae_peppol_id: "",
-    uae_fz_beneficiary_id: "",
-    uae_in_designated_zone: 0 as 0 | 1,
-    disabled: 0 as 0 | 1,
-    on_hold: 0 as 0 | 1,
-    address_line1: "",
-    city: "",
-    state: "",
-    email_id: "",
-    phone: "",
-  });
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<unknown>(null);
+  const [entry, setEntry] = useState<QuickEntry>(EMPTY_ENTRY);
   const [savedNotice, setSavedNotice] = useState(!!(location.state as { saved?: boolean } | null)?.saved);
 
   useEffect(() => {
-    const d = existing.data;
-    if (!d) return;
-    setForm((f) => ({
-      ...f,
-      custom_company: d.custom_company || session.company || "",
-      supplier_name: d.supplier_name || "",
-      supplier_type: d.supplier_type || "Company",
-      supplier_group: d.supplier_group || "",
-      tax_id: d.tax_id || "",
-      payment_terms: d.payment_terms || "",
-      territory: d.territory || "",
-      country: d.country || "United Arab Emirates",
-      tax_category: d.tax_category || "",
-      trade_license_number: d.trade_license_number || "",
-      legal_registration_identifier: d.legal_registration_identifier || "",
-      legal_registration_identifier_type: d.legal_registration_identifier_type || "CRN",
-      uae_peppol_id: d.uae_peppol_id || "",
-      uae_fz_beneficiary_id: d.uae_fz_beneficiary_id || "",
-      uae_in_designated_zone: d.uae_in_designated_zone || 0,
-      disabled: (d.disabled ? 1 : 0) as 0 | 1,
-      on_hold: (d.on_hold ? 1 : 0) as 0 | 1,
-    }));
-  }, [existing.data]);
+    if (!isNew) return;
+    // ERPNext rejects a group node, so the Buying Settings default is used only when it is a leaf.
+    const leafGroup = settingsGroup && groupDoc.data && !groupDoc.data.is_group ? settingsGroup : "";
+    seed({
+      custom_company: session.company || "",
+      supplier_type: "Company",
+      country: UAE,
+      supplier_group: leafGroup,
+    });
+  }, [isNew, seed, session.company, settingsGroup, groupDoc.data]);
 
-  const addrName = existing.data?.supplier_primary_address;
-  const address = useDoc<AddressDoc>(DT.address, addrName, addrName || null, {
-    isPaused: () => !addrName,
-  });
-  useEffect(() => {
-    const a = address.data;
-    if (!a) return;
-    setForm((f) => ({
-      ...f,
-      address_line1: a.address_line1 || "",
-      city: a.city || "",
-      state: a.emirate || a.state || "",
-      email_id: a.email_id || "",
-      phone: a.phone || "",
-    }));
-  }, [address.data]);
-
-  const set = (k: string, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
-  const group = form.supplier_group || settings.data?.supplier_group || "";
-  const ready = !!form.supplier_name
-    && !!form.supplier_type
-    && !!(form.custom_company || session.company)
-    && !!group
-    && !!form.address_line1
-    && !!form.city
-    && !!form.state;
+  const setEntryField = (k: keyof QuickEntry, v: string) => setEntry((e) => ({ ...e, [k]: v }));
+  const hasAddress = !!entry.address_line1.trim();
+  const taxId = String(values.tax_id || "");
+  const trnBad = !!taxId && !isValidUaeTrn(taxId);
+  const ready = !!String(values.supplier_name || "").trim()
+    && !!values.supplier_group
+    && !!(values.custom_company || session.company)
+    && !trnBad
+    // Desk quick entry: an address needs its city and emirate.
+    && (!hasAddress || (!!entry.city.trim() && !!entry.state));
 
   async function save() {
-    setBusy(true);
-    setSaveError(null);
     setSavedNotice(false);
-    let createdName: string | undefined;
+    setSaveError(null);
+    if (trnBad) {
+      setSaveError(new Error(t("cust.trnInvalid")));
+      return;
+    }
     try {
-      if (form.tax_id && !isValidUaeTrn(form.tax_id)) {
-        throw new Error(t("cust.trnInvalid"));
-      }
-      const payload = {
-        custom_company: form.custom_company || session.company || undefined,
-        supplier_name: form.supplier_name,
-        territory: form.territory || undefined,
-        country: form.country || "United Arab Emirates",
-        tax_category: form.tax_category || undefined,
-        supplier_type: form.supplier_type,
-        supplier_group: group,
-        tax_id: form.tax_id || undefined,
-        payment_terms: form.payment_terms || undefined,
-        trade_license_number: form.trade_license_number || undefined,
-        legal_registration_identifier: form.legal_registration_identifier || undefined,
-        legal_registration_identifier_type: form.legal_registration_identifier_type || undefined,
-        uae_peppol_id: form.uae_peppol_id || undefined,
-        uae_fz_beneficiary_id: form.uae_fz_beneficiary_id || undefined,
-        uae_in_designated_zone: form.uae_in_designated_zone,
-        disabled: form.disabled,
-        on_hold: form.on_hold,
-      };
-      const supp = isNew
-        ? await create.createDoc(DT.supplier, payload)
-        : await update.updateDoc(DT.supplier, name, payload);
-      const suppName = (supp as { name: string }).name;
-      if (isNew) createdName = suppName;
-
-      const addrPayload = {
-        address_title: form.supplier_name,
-        address_type: "Billing",
-        address_line1: form.address_line1,
-        city: form.city,
-        state: form.state,
-        emirate: form.state,
-        country: "United Arab Emirates",
-        email_id: form.email_id || undefined,
-        phone: form.phone || undefined,
-        links: [{ link_doctype: "Supplier", link_name: suppName }],
-      };
-      let primaryAddress = existing.data?.supplier_primary_address;
-      if (primaryAddress) {
-        await update.updateDoc(DT.address, primaryAddress, addrPayload);
-      } else {
-        const addr = await create.createDoc(DT.address, addrPayload);
-        primaryAddress = (addr as { name: string }).name;
-      }
-
-      let primaryContact = existing.data?.supplier_primary_contact;
-      if (form.email_id || form.phone) {
-        const contactPayload = {
-          first_name: form.supplier_name,
-          email_id: form.email_id || undefined,
-          mobile_no: form.phone || undefined,
-          links: [{ link_doctype: "Supplier", link_name: suppName }],
-        };
-        if (primaryContact) {
-          await update.updateDoc(DT.contact, primaryContact, contactPayload);
-        } else {
-          const contact = await create.createDoc(DT.contact, contactPayload);
-          primaryContact = (contact as { name: string }).name;
-        }
-      }
-
-      await update.updateDoc(DT.supplier, suppName, {
-        supplier_primary_address: primaryAddress,
-        supplier_primary_contact: primaryContact,
-      });
+      let doc: Record<string, unknown>;
       if (isNew) {
-        nav(`/suppliers/${encodeURIComponent(suppName)}`, { state: { saved: true } });
+        const quick = hasAddress
+          ? {
+              address_line1: entry.address_line1,
+              address_line2: entry.address_line2 || undefined,
+              city: entry.city,
+              state: entry.state,
+              pincode: entry.pincode || undefined,
+              country: String(values.country || UAE),
+            }
+          : {};
+        doc = await saveDoc({
+          custom_company: values.custom_company || session.company || undefined,
+          ...quick,
+          email_id: entry.email_id || undefined,
+          mobile_no: entry.mobile_no || undefined,
+        });
+      } else {
+        doc = await saveDoc();
+      }
+      const saved = String(doc.name || name);
+      if (isNew) {
+        nav(`/suppliers/${encodeURIComponent(saved)}`, { state: { saved: true } });
       } else {
         setSavedNotice(true);
+        void existing.mutate();
       }
-    } catch (err) {
-      if (createdName) {
-        await remove.call({ doctype: DT.supplier, name: createdName }).catch(() => undefined);
-      }
-      setSaveError(err);
-    } finally {
-      setBusy(false);
+    } catch {
+      /* saveError is set by the form hook */
     }
   }
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
+
+  const title = isNew ? t("supp.new") : String(values.supplier_name || name);
+  const partyQuery = `ptype=Supplier&party=${encodeURIComponent(name)}`;
 
   return (
     <>
@@ -254,9 +145,26 @@ export default function SupplierForm() {
         eyebrow={
           <button type="button" className="btn quiet" onClick={() => nav("/suppliers")}>{t("nav.suppliers")}</button>
         }
-        title={isNew ? t("supp.new") : form.supplier_name || name}
+        title={title}
         actions={
           <>
+            {!isNew ? (
+              <ActionMenu
+                label={t("supp.view")}
+                items={[
+                  {
+                    key: "ledger",
+                    label: t("supp.ledger"),
+                    onClick: () => nav(`/reports/${encodeURIComponent("General Ledger")}?${partyQuery}`),
+                  },
+                  {
+                    key: "payable",
+                    label: t("supp.payable"),
+                    onClick: () => nav(`/reports/${encodeURIComponent("Accounts Payable")}?${partyQuery}`),
+                  },
+                ]}
+              />
+            ) : null}
             {!isNew ? (
               <CreateMenu
                 items={[
@@ -281,11 +189,25 @@ export default function SupplierForm() {
                     disabled: rfq.busy,
                     onClick: () => { void rfq.open(() => makeRfq.call({ supplier: name })); },
                   },
+                  {
+                    key: "payment",
+                    label: t("sod.createPayment"),
+                    onClick: () => nav(`/payments/new?type=Pay&party=${encodeURIComponent(name)}`),
+                  },
+                  {
+                    key: "address",
+                    label: t("party.newAddress"),
+                    onClick: () => nav(`/addresses/new?link_doctype=Supplier&link_name=${encodeURIComponent(name)}`),
+                  },
+                  {
+                    key: "contact",
+                    label: t("party.newContact"),
+                    onClick: () => nav(`/contacts/new?link_doctype=Supplier&link_name=${encodeURIComponent(name)}`),
+                  },
                 ]}
               />
             ) : null}
-            {!isNew ? (<DocHistory doctype={DT.supplier} name={name} />) : null}
-
+            {!isNew ? <DocHistory doctype={DT.supplier} name={name} /> : null}
             <button type="button" className="btn ghost" onClick={() => nav("/suppliers")}>{t("soc.discard")}</button>
             <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>
               {busy ? t("soc.saving") : t("form.save")}
@@ -294,131 +216,58 @@ export default function SupplierForm() {
         }
       />
 
-      <DocTabShell editDetails doctype={DT.supplier} name={isNew ? "" : name} doc={existing.data as unknown as Record<string, unknown> | undefined}>
-      {(saveError || rfq.error) && <ErrorBox error={saveError || rfq.error} />}
-      {savedNotice ? (
-        <div className="alert" role="status" style={{ background: "var(--ok-bg)" }}>
-          <b>{t("form.saved")}</b>
-        </div>
-      ) : null}
-
-      <Card num={1} title={t("cust.identity")}>
-        <div className="grid2">
-          <Field label={t("cust.col.name")} required>
-            <input className="ctl" value={form.supplier_name} onChange={(e) => set("supplier_name", e.target.value)} />
-          </Field>
-          <CheckField
-            label={t("supp.onHold")}
-            checked={!!form.on_hold}
-            onChange={(on) => set("on_hold", on ? 1 : 0)}
-          />
-          <CheckField
-            label={t("common.disabled")}
-            hint={t("doc.offHint")}
-            checked={!!form.disabled}
-            onChange={(on) => set("disabled", on ? 1 : 0)}
-          />
-          <Field label={t("cust.type")} required>
-            <select className="ctl" value={form.supplier_type} onChange={(e) => set("supplier_type", e.target.value)}>
-              <option value="Company">{t("cust.type.company")}</option>
-              <option value="Individual">{t("cust.type.individual")}</option>
-              <option value="Partnership">{t("cust.type.partnership")}</option>
-            </select>
-          </Field>
-          <Field label={t("cust.col.group")} required>
-            <select className="ctl" value={form.supplier_group} onChange={(e) => set("supplier_group", e.target.value)}>
-              <option value="" />
-              {(groups.data ?? []).map((g) => <option key={g.name} value={g.name}>{g.name}</option>)}
-            </select>
-          </Field>
-          <Field label={t("coa.company")} required>
-            <LinkField doctype="Company" value={form.custom_company} onChange={(v) => set("custom_company", v)} />
-          </Field>
-          <Field label={t("cust.col.trn")} hint={t("cust.trnHint")}>
-            <input
-              className="ctl"
-              value={form.tax_id}
-              inputMode="numeric"
-              autoComplete="off"
-              aria-invalid={!!form.tax_id && !isValidUaeTrn(form.tax_id)}
-              onChange={(e) => set("tax_id", e.target.value)}
-            />
-          </Field>
-          <Field label={t("f.paymentTerms")}>
-            <select className="ctl" value={form.payment_terms} onChange={(e) => set("payment_terms", e.target.value)}>
-              <option value="" />
-              {(terms.data ?? []).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
-            </select>
-          </Field>
-          <Field label={t("f.territory")}>
-            <select className="ctl" value={form.territory} onChange={(e) => set("territory", e.target.value)}>
-              <option value="" />
-              {(territories.data ?? []).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
-            </select>
-          </Field>
-          <Field label={t("f.country")}>
-            <input className="ctl" value={form.country} onChange={(e) => set("country", e.target.value)} />
-          </Field>
-          <Field label={t("f.taxCategory")}>
-            <LinkField doctype={DT.taxCategory} value={form.tax_category}
-              onChange={(v) => set("tax_category", v)} />
-          </Field>
-        </div>
-      </Card>
-
-      <Card num={2} title={t("cust.legal")}>
-        <div className="grid2">
-          <Field label={t("cust.license")}>
-            <input className="ctl" value={form.trade_license_number} onChange={(e) => set("trade_license_number", e.target.value)} />
-          </Field>
-          <Field label={t("cust.legalId")}>
-            <input className="ctl" value={form.legal_registration_identifier} onChange={(e) => set("legal_registration_identifier", e.target.value)} />
-          </Field>
-          <Field label={t("cust.legalType")}>
-            <select className="ctl" value={form.legal_registration_identifier_type}
-              onChange={(e) => set("legal_registration_identifier_type", e.target.value)}>
-              <option value="CRN">CRN</option>
-              <option value="OTH">OTH</option>
-            </select>
-          </Field>
-          <Field label={t("cust.peppol")}>
-            <input className="ctl" value={form.uae_peppol_id} onChange={(e) => set("uae_peppol_id", e.target.value)} />
-          </Field>
-          <Field label={t("cust.fz")}>
-            <input className="ctl" value={form.uae_fz_beneficiary_id} onChange={(e) => set("uae_fz_beneficiary_id", e.target.value)} />
-          </Field>
-          <Field label={t("cust.dz")}>
-            <select className="ctl" value={String(form.uae_in_designated_zone)}
-              onChange={(e) => set("uae_in_designated_zone", Number(e.target.value))}>
-              <option value="0">{t("no")}</option>
-              <option value="1">{t("yes")}</option>
-            </select>
-          </Field>
-        </div>
-      </Card>
-
-      <Card num={3} title={t("cust.address")}>
-        <div className="grid2">
-          <Field label={t("cust.line")} required>
-            <input className="ctl" value={form.address_line1} onChange={(e) => set("address_line1", e.target.value)} />
-          </Field>
-          <Field label={t("cust.col.city")} required>
-            <input className="ctl" value={form.city} onChange={(e) => set("city", e.target.value)} />
-          </Field>
-          <Field label={t("f.emirate")} required>
-            <select className="ctl" value={form.state} onChange={(e) => set("state", e.target.value)}>
-              <option value="" />
-              {UAE_EMIRATES.map((e) => <option key={e} value={e}>{e}</option>)}
-            </select>
-          </Field>
-          <Field label={t("cust.email")}>
-            <input className="ctl" type="email" value={form.email_id} onChange={(e) => set("email_id", e.target.value)} />
-          </Field>
-          <Field label={t("cust.phone")}>
-            <input className="ctl" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
-          </Field>
-        </div>
-      </Card>
+      <DocTabShell
+        doctype={DT.supplier}
+        name={isNew ? "" : name}
+        doc={values}
+        onChange={setField}
+        tabPanels={isNew ? undefined : { contact_and_address_tab: <PartyAddressContact doctype={DT.supplier} name={name} /> }}
+        after={
+          isNew ? (
+            <Card title={t("supp.primaryAddressContact")} hint={t("supp.primaryHint")}>
+              <div className="grid2">
+                <Field label={t("cust.line")} htmlFor={`${qid}-l1`}>
+                  <input id={`${qid}-l1`} className="ctl" autoComplete="address-line1" value={entry.address_line1}
+                    onChange={(e) => setEntryField("address_line1", e.target.value)} />
+                </Field>
+                <Field label={t("supp.line2")} htmlFor={`${qid}-l2`}>
+                  <input id={`${qid}-l2`} className="ctl" autoComplete="address-line2" value={entry.address_line2}
+                    onChange={(e) => setEntryField("address_line2", e.target.value)} />
+                </Field>
+                <Field label={t("cust.col.city")} required={hasAddress} htmlFor={`${qid}-city`}>
+                  <input id={`${qid}-city`} className="ctl" autoComplete="address-level2" value={entry.city}
+                    onChange={(e) => setEntryField("city", e.target.value)} />
+                </Field>
+                <Field label={t("f.emirate")} required={hasAddress} htmlFor={`${qid}-emirate`}>
+                  <select id={`${qid}-emirate`} className="ctl" value={entry.state}
+                    onChange={(e) => setEntryField("state", e.target.value)}>
+                    <option value="" />
+                    {UAE_EMIRATES.map((e) => <option key={e} value={e}>{e}</option>)}
+                  </select>
+                </Field>
+                <Field label={t("supp.pincode")} htmlFor={`${qid}-pin`}>
+                  <input id={`${qid}-pin`} className="ctl" autoComplete="postal-code" value={entry.pincode}
+                    onChange={(e) => setEntryField("pincode", e.target.value)} />
+                </Field>
+                <Field label={t("cust.email")} htmlFor={`${qid}-email`}>
+                  <input id={`${qid}-email`} className="ctl" type="email" autoComplete="email" value={entry.email_id}
+                    onChange={(e) => setEntryField("email_id", e.target.value)} />
+                </Field>
+                <Field label={t("supp.mobile")} htmlFor={`${qid}-mobile`}>
+                  <input id={`${qid}-mobile`} className="ctl" type="tel" autoComplete="tel" value={entry.mobile_no}
+                    onChange={(e) => setEntryField("mobile_no", e.target.value)} />
+                </Field>
+              </div>
+            </Card>
+          ) : undefined
+        }
+      >
+        {savedNotice ? (
+          <div className="alert" role="status" style={{ background: "var(--ok-bg)" }}>
+            <b>{t("form.saved")}</b>
+          </div>
+        ) : null}
+        {(saveError || rfq.error) ? <ErrorBox error={saveError || rfq.error} /> : null}
       </DocTabShell>
     </>
   );

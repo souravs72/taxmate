@@ -112,7 +112,8 @@ def run_scan_job(
 			extraction, target_doctype, language, use_model=True, file_sha256=digest
 		)
 		stage("validated")
-		extracted = normalize_mapped(extracted)
+		company = frappe.db.get_value(scan_mod.SCAN_DOCTYPE, scan_id, "company")
+		extracted = normalize_mapped(extracted, company=company)
 
 		# Cancel wins over Ready — never overwrite a cancelled Scan.
 		if _cancelled(scan_id):

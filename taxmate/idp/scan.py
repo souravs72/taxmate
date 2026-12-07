@@ -106,14 +106,30 @@ def find_saved_scan(
 def assert_scan_access(scan_id: str) -> Any:
 	"""Load Scan; enforce owner + company."""
 	if not scan_id or not frappe.db.exists(SCAN_DOCTYPE, scan_id):
-		frappe.throw("Scan not found.", frappe.DoesNotExistError)
+		frappe.throw(frappe._("Scan not found."), frappe.DoesNotExistError)
 	doc = frappe.get_doc(SCAN_DOCTYPE, scan_id)
 	if doc.user and doc.user != frappe.session.user and frappe.session.user != "Administrator":
-		frappe.throw("Not allowed to access this Scan.", frappe.PermissionError)
+		# Same answer as a missing scan: another user's scan ids are not confirmed.
+		frappe.throw(frappe._("Scan not found."), frappe.DoesNotExistError)
 	company = get_default_company()
 	if doc.company and company and doc.company != company:
-		frappe.throw("Scan belongs to another company.", frappe.PermissionError)
+		frappe.throw(frappe._("Scan belongs to another company."), frappe.PermissionError)
 	return doc
+
+
+def lock_scan(scan_id: str) -> Any:
+	"""Row-lock the Scan for this transaction and return its link fields, or None if gone.
+
+	Two saves of one scan (a double click, two tabs) queue here; the second
+	then reads the first one's created_document instead of making a new draft.
+	"""
+	return frappe.db.get_value(
+		SCAN_DOCTYPE,
+		scan_id,
+		["created_document", "created_doctype", "status"],
+		as_dict=True,
+		for_update=True,
+	)
 
 
 def frozen_extracted(doc: Any) -> dict[str, Any]:

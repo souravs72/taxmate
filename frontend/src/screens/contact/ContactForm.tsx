@@ -6,7 +6,7 @@
  *         links[{link_doctype, link_name}]
  */
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { t } from "../../i18n/strings";
@@ -54,7 +54,13 @@ export default function ContactForm() {
     mobile_no: "",
     gender: "",
   });
-  const [links, setLinks] = useState<LinkRow[]>([]);
+  const [search] = useSearchParams();
+  /* Desk parity: "New Address/Contact" from a party opens already linked to it. */
+  const [links, setLinks] = useState<LinkRow[]>(() => {
+    const linkDoctype = search.get("link_doctype");
+    const linkName = search.get("link_name");
+    return linkDoctype && linkName ? [{ _key: newKey(), link_doctype: linkDoctype, link_name: linkName }] : [];
+  });
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
 

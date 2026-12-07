@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 
 import { useDocLayout } from "../lib/docLayout";
+import Attachments from "./Attachments";
 import DocTabs from "./DocTabs";
 import ConnectionsPanel from "./ConnectionsPanel";
 import DeskTabPanel from "./DeskTabPanel";
@@ -27,6 +28,8 @@ type Props = {
   children?: any;
   onChange?: (fieldname: string, value: unknown) => void;
   disabled?: boolean;
+  /** Extra body under a tab's fields, by Desk tab fieldname (e.g. Desk's HTML address list). */
+  tabPanels?: Record<string, ReactNode>;
 };
 
 export default function DocTabShell({
@@ -40,6 +43,7 @@ export default function DocTabShell({
   children,
   onChange,
   disabled,
+  tabPanels,
 }: Props) {
   const { tabs, active, setActive, activeTab, isConnections, isDetails, isLoading } =
     useDocLayout(doctype);
@@ -63,9 +67,13 @@ export default function DocTabShell({
             {extras && isDetails ? <div className="tm-form-dashboard">{extras}</div> : null}
             <DeskTabPanel tab={activeTab} doc={doc} onChange={onChange} disabled={disabled} />
             {after && isDetails ? <div className="tm-form-dashboard after">{after}</div> : null}
+            {tabPanels?.[activeTab.id] ? (
+              <div className="tm-form-dashboard after">{tabPanels[activeTab.id]}</div>
+            ) : null}
           </>
         ) : null}
       </div>
+      {name && !isConnections ? <Attachments doctype={doctype} name={name} /> : null}
     </div>
   );
 }

@@ -107,11 +107,13 @@ def map_from_extraction(
 	}
 
 
-def normalize_mapped(extracted: dict[str, Any]) -> dict[str, Any]:
+def normalize_mapped(extracted: dict[str, Any], company: str | None = None) -> dict[str, Any]:
+	"""Shape a mapped read for review. ``company`` is the Scan's company: "us" when telling parties apart."""
 	from taxmate.idp.masters import (
 		bind_parties_by_trn,
 		normalize_extract,
 		promote_unresolved_items,
+		resolve_counterparty,
 		salvage_from_ocr_text,
 	)
 	from taxmate.idp.post_map import bind_known_items, refresh_validation
@@ -124,6 +126,12 @@ def normalize_mapped(extracted: dict[str, Any]) -> dict[str, Any]:
 		frappe.log_error(title="TaxMate IDP OCR salvage skipped", message=frappe.get_traceback())
 
 	normalize_extract(extracted, promote_items=False)
+	# After normalize_extract: header aliases are promoted by then and cannot
+	# put our own company or the issuer's TRN back on the party.
+	try:
+		resolve_counterparty(extracted, company=company)
+	except Exception:
+		frappe.log_error(title="TaxMate IDP counterparty skipped", message=frappe.get_traceback())
 	bind_known_items(extracted)
 	items = (extracted.get("extracted_data") or {}).get("items")
 	if isinstance(items, list):
@@ -141,6 +149,7 @@ def read_once(
 	*,
 	use_model: bool = True,
 	file_sha256: str | None = None,
+	company: str | None = None,
 ) -> dict[str, Any]:
 	from idp.core.exceptions import SecurityError
 	from idp.core.security import assert_safe_file_url
@@ -158,4 +167,4 @@ def read_once(
 	extracted = map_from_extraction(
 		extraction, target, language, use_model=use_model, file_sha256=file_sha256
 	)
-	return normalize_mapped(extracted)
+	return normalize_mapped(extracted, company=company)

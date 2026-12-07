@@ -1170,13 +1170,13 @@ def bind_parties_by_trn(extracted: dict[str, Any]) -> None:
 	header = data.get("header")
 	if not isinstance(header, dict):
 		return
-	trn = _header_trn(header)
 	for doctype, field in _PARTY_LINK.items():
 		raw = str(header.get(field) or "").strip()
 		if not raw:
 			continue
 		import frappe
 
+		trn = _counterparty_trn(extracted, field, header)
 		if link_readable(doctype, raw):
 			continue
 		matched = (
@@ -1214,13 +1214,13 @@ def scope_extract_to_company(extracted: dict[str, Any]) -> None:
 	changed = False
 	header = data.get("header")
 	if isinstance(header, dict):
-		trn = _header_trn(header)
 		for doctype, field in _PARTY_LINK.items():
 			raw = str(header.get(field) or "").strip()
 			if not raw:
 				continue
 			if link_readable(doctype, raw):
 				continue
+			trn = _counterparty_trn(extracted, field, header)
 			matched = party_by_trn(doctype, trn) or _usable_party_by_name(doctype, raw)
 			if matched:
 				header[field] = matched
@@ -1266,6 +1266,93 @@ def align_scanned_items(extracted: dict[str, Any]) -> None:
 		_align_item_group(code, label, "")
 
 
+def _own_identity(company: str | None = None) -> tuple[list[str], list[str]]:
+	"""Names and TRNs of the company the scan belongs to, to tell "us" from the counterparty."""
+	import frappe
+
+	from taxmate.utils.company import get_default_company
+
+	company = company or get_default_company()
+	if not company or not frappe.db.exists("Company", company):
+		return [], []
+	row = frappe.db.get_value("Company", company, ["company_name", "tax_id"], as_dict=True) or {}
+	names = [company, str(row.get("company_name") or "")]
+	return [n for n in names if n], [str(row.get("tax_id") or "")]
+
+
+def resolve_counterparty(
+	extracted: dict[str, Any],
+	own: tuple[list[str], list[str]] | None = None,
+	company: str | None = None,
+) -> None:
+	"""Put the counterparty printed on the invoice on the party Link, with its own details.
+
+	Purchase: the seller. Sales: the buyer, or the seller on a till receipt
+	that prints no buyer. Our own company is never picked. A party the read
+	already named is kept unless it is our own company or the other side of
+	the invoice. The chosen party's TRN, address and phone are kept on
+	extracted["counterparty"] so the Supplier/Customer card never borrows the
+	other party's details.
+	"""
+	from taxmate.idp.parties import BUYER, SELLER, counterparty, printed_parties, same_name
+
+	if not extracted.get("success"):
+		return
+	data = extracted.get("extracted_data")
+	if not isinstance(data, dict) or not isinstance(data.get("header"), dict):
+		return
+	doctype = str(data.get("doctype") or "")
+	link = _PARTY_BY_DOCTYPE.get(doctype)
+	if not link:
+		return
+	header = data["header"]
+	own_names, own_trns = own if own is not None else _own_identity(company)
+	current = str(header.get(link) or "").strip()
+	current_is_own = bool(current) and any(same_name(current, name) for name in own_names)
+	# Header values naming us (the read put our company on the party) must not
+	# mask the letterhead block that names the real counterparty.
+	clean_header = {
+		key: value
+		for key, value in header.items()
+		if not (isinstance(value, str) and any(same_name(value, name) for name in own_names))
+	}
+	parties = printed_parties(clean_header, extracted.get("ocr_text") or "")
+	picked = counterparty(link == "supplier", parties, own_names, own_trns)
+	extracted.pop("counterparty", None)
+	if picked is None:
+		if current_is_own:
+			header.pop(link, None)
+		return
+	role, party = picked
+	other = parties.get(SELLER if role == BUYER else BUYER)
+	sales = doctype.startswith("Sales") or doctype == "Delivery Note"
+	if sales:
+		# Sales Invoice.tax_id is the customer's TRN, never the issuer's.
+		wrong = {t for t in own_trns if t}
+		if other and other.tax_id and role == BUYER:
+			wrong.add(other.tax_id)
+		if str(header.get("tax_id") or "").replace(" ", "") in wrong:
+			header.pop("tax_id", None)
+	current_is_other_side = bool(current and other and other.name) and same_name(current, other.name)
+	if current and not current_is_own and not current_is_other_side and not same_name(current, party.name):
+		# The read named someone the letterhead parser did not see; trust the read.
+		return
+	if not current or current_is_own or current_is_other_side:
+		header[link] = party.name
+	extracted["counterparty"] = {"role": role, **party.as_dict()}
+	if sales and party.tax_id:
+		header["tax_id"] = party.tax_id
+
+
+def _counterparty_trn(extracted: dict[str, Any], field: str, header: dict[str, Any]) -> str:
+	"""TRN for the party Link being bound. The counterparty's own TRN when known."""
+	data = extracted.get("extracted_data") or {}
+	party = extracted.get("counterparty") or {}
+	if party and _PARTY_BY_DOCTYPE.get(str(data.get("doctype") or "")) == field:
+		return str(party.get("tax_id") or "")
+	return _header_trn(header)
+
+
 def party_proposals_for_company(extracted: dict[str, Any]) -> list[dict[str, Any]]:
 	"""Confirmed supplier/customer cards for parties this company still does not have."""
 	rows: list[dict[str, Any]] = []
@@ -1294,7 +1381,7 @@ def build_proposals(extracted: dict[str, Any]) -> list[dict[str, Any]]:
 		if doctype == "UOM":
 			proposal = _uom_proposal(row)
 		elif doctype in ("Supplier", "Customer"):
-			proposal = _party_proposal(doctype, row, header)
+			proposal = _party_proposal(doctype, row, header, extracted.get("counterparty"))
 		elif doctype == "Item":
 			proposal = _item_proposal(row, items)
 		else:
@@ -1327,7 +1414,12 @@ def _append_printed_party(
 	party_doctype = "Supplier" if link == "supplier" else "Customer"
 	if any(row.get("doctype") == party_doctype for row in proposals):
 		return
-	proposal = _party_proposal(party_doctype, {"name": raw, "field": link, "doctype": party_doctype}, header)
+	proposal = _party_proposal(
+		party_doctype,
+		{"name": raw, "field": link, "doctype": party_doctype},
+		header,
+		extracted.get("counterparty"),
+	)
 	if proposal and proposal["key"] not in seen:
 		seen.add(proposal["key"])
 		proposals.append(proposal)
@@ -1362,32 +1454,55 @@ def _party_address_line(doctype: str, header: dict[str, Any]) -> str:
 	return str(header.get("address_line1") or header.get("address") or "").strip()
 
 
-def _party_proposal(doctype: str, missing: dict[str, str], header: dict[str, Any]) -> dict[str, Any] | None:
+def _party_proposal(
+	doctype: str,
+	missing: dict[str, str],
+	header: dict[str, Any],
+	party: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
 	link_field = missing.get("field") or _PARTY_LINK[doctype]
 	raw_name = str(missing.get("name") or header.get(link_field) or "").strip()
 	if not raw_name:
 		return None
 	name_field = "supplier_name" if doctype == "Supplier" else "customer_name"
 	type_field = "supplier_type" if doctype == "Supplier" else "customer_type"
-	trn = _header_trn(header)
-	addr = _party_address_line(doctype, header)
-	line1, city, state = _split_address(addr) if addr else ("", "", "")
-	source = {
-		name_field: raw_name,
-		type_field: "Company",
-		"tax_id": trn,
-		"address_line1": line1 or addr,
-		"city": str(header.get("city") or "").strip() or city,
-		"state": _emirate(header) or state,
-		"email_id": _safe_email(header.get("email_id") or header.get("email")),
-		"phone": str(header.get("phone") or header.get("mobile_no") or "").strip(),
-	}
+	from taxmate.idp.parties import same_name
+
+	if party and (same_name(raw_name, str(party.get("name") or "")) or raw_name == party.get("name")):
+		# Only this party's own printed details; never the other side's TRN or phone.
+		source = {
+			name_field: raw_name,
+			type_field: "Company",
+			"tax_id": str(party.get("tax_id") or ""),
+			"address_line1": str(party.get("address_line1") or ""),
+			"address_line2": str(party.get("address_line2") or ""),
+			"city": str(party.get("city") or ""),
+			"state": str(party.get("emirate") or ""),
+			"email_id": _safe_email(party.get("email")),
+			"phone": str(party.get("phone") or ""),
+		}
+	else:
+		trn = _header_trn(header)
+		addr = _party_address_line(doctype, header)
+		line1, city, state = _split_address(addr) if addr else ("", "", "")
+		source = {
+			name_field: raw_name,
+			type_field: "Company",
+			"tax_id": trn,
+			"address_line1": line1 or addr,
+			"address_line2": "",
+			"city": str(header.get("city") or "").strip() or city,
+			"state": _emirate(header) or state,
+			"email_id": _safe_email(header.get("email_id") or header.get("email")),
+			"phone": str(header.get("phone") or header.get("mobile_no") or "").strip(),
+		}
 	required = [
 		_field(name_field, _PARTY_LABEL.get(name_field, f"idp.field.{name_field}"), source[name_field]),
 		_field(type_field, "idp.field.partyType", source[type_field], options=["Company", "Individual"]),
 	]
 	optional = [
 		_field("address_line1", "idp.field.addressLine", source["address_line1"]),
+		_field("address_line2", "idp.field.addressLine2", source["address_line2"]),
 		_field("city", "idp.field.city", source["city"]),
 		_field("state", "idp.field.emirate", source["state"], options=list(EMIRATES)),
 		_field("tax_id", "f.customerTrn" if doctype == "Customer" else "idp.field.trn", source["tax_id"]),
@@ -2205,11 +2320,7 @@ def _create_supplier(values: dict[str, str]) -> str:
 		existing = _existing_party("Supplier", name, values.get("tax_id"))
 		if existing:
 			return existing
-	group = (
-		frappe.db.get_single_value("Buying Settings", "supplier_group")
-		or frappe.db.get_value("Supplier Group", {"is_group": 0}, "name")
-		or "All Supplier Groups"
-	)
+	group = _leaf_group("Supplier Group", frappe.db.get_single_value("Buying Settings", "supplier_group"))
 	doc = frappe.get_doc(
 		_stamp_custom_company(
 			{
@@ -2229,8 +2340,7 @@ def _create_supplier(values: dict[str, str]) -> str:
 		if usable:
 			return usable
 		raise
-	if _has_address(values):
-		_attach_address_contact("Supplier", doc.name, name, values)
+	_attach_address_contact("Supplier", doc.name, name, values)
 	return doc.name
 
 
@@ -2324,14 +2434,8 @@ def _create_customer(values: dict[str, str]) -> str:
 		existing = _existing_party("Customer", name, values.get("tax_id"))
 		if existing:
 			return existing
-	group = (
-		frappe.db.get_single_value("Selling Settings", "customer_group")
-		or frappe.db.get_value("Customer Group", {"is_group": 0}, "name")
-		or "All Customer Groups"
-	)
-	territory = frappe.db.get_single_value("Selling Settings", "territory") or frappe.db.get_value(
-		"Territory", {"is_group": 0}, "name"
-	)
+	group = _leaf_group("Customer Group", frappe.db.get_single_value("Selling Settings", "customer_group"))
+	territory = _leaf_group("Territory", frappe.db.get_single_value("Selling Settings", "territory"))
 	doc = frappe.get_doc(
 		_stamp_custom_company(
 			{
@@ -2351,8 +2455,7 @@ def _create_customer(values: dict[str, str]) -> str:
 		if usable:
 			return usable
 		raise
-	if _has_address(values):
-		_attach_address_contact("Customer", doc.name, name, values)
+	_attach_address_contact("Customer", doc.name, name, values)
 	return doc.name
 
 
@@ -2476,62 +2579,105 @@ def _existing_party(doctype: str, name: str, tax_id: str | None) -> str | None:
 
 
 def _has_address(values: dict[str, str]) -> bool:
-	return bool(
-		(values.get("address_line1") or "").strip()
-		and (values.get("city") or "").strip()
-		and (values.get("state") or "").strip()
-	)
+	"""A street line and an emirate we can name; the city defaults to the emirate."""
+	from taxmate.idp.parties import resolve_city_emirate
+
+	_city, emirate = resolve_city_emirate(values.get("city"), values.get("state"))
+	return bool((values.get("address_line1") or "").strip() and emirate)
+
+
+def _leaf_group(doctype: str, preferred: str | None) -> str | None:
+	"""A tree default that exists and is a leaf, in the active company's scope.
+
+	ERPNext rejects group nodes on a party; a deleted default fails the Link.
+	"""
+	import frappe
+
+	from taxmate.utils.company import get_default_company
+
+	scoped = frappe.get_meta(doctype).has_field("custom_company")
+	company = get_default_company() if scoped else None
+
+	def usable(row: dict) -> bool:
+		return not row.get("is_group") and (not scoped or row.get("custom_company") in (None, "", company))
+
+	fields = ["name", "is_group"] + (["custom_company"] if scoped else [])
+	if preferred:
+		row = frappe.db.get_value(doctype, preferred, fields, as_dict=True)
+		if row and usable(row):
+			return preferred
+	for row in frappe.get_all(doctype, filters={"is_group": 0}, fields=fields, order_by="lft asc", limit=50):
+		if usable(row):
+			return row["name"]
+	return None
 
 
 def _attach_address_contact(link_doctype: str, link_name: str, title: str, values: dict[str, str]) -> None:
-	import frappe
-	from frappe import _
+	"""Primary Address when the printed address is complete; primary Contact when a phone or email is printed.
 
-	line1 = values.get("address_line1") or ""
-	city = values.get("city") or ""
-	state = values.get("state") or ""
-	if not (line1 and city and state):
-		frappe.throw(_("Address line, city, and emirate are required"))
-	addr = frappe.get_doc(
-		{
-			"doctype": "Address",
-			"address_title": title,
-			"address_type": "Billing",
-			"address_line1": line1,
-			"city": city,
-			"state": state,
-			"country": "United Arab Emirates",
-			"email_id": values.get("email_id") or None,
-			"phone": values.get("phone") or None,
-			"links": [{"link_doctype": link_doctype, "link_name": link_name}],
-		}
-	)
-	if frappe.get_meta("Address").has_field("emirate"):
-		addr.set("emirate", state)
-	addr.insert(ignore_permissions=True)
+	Either may be absent on the document. Each is created on its own, like
+	ERPNext's create_primary_address / create_primary_contact.
+	"""
+	import frappe
+
 	primary: dict[str, Any] = {}
-	if link_doctype == "Supplier":
-		primary["supplier_primary_address"] = addr.name
-	else:
-		primary["customer_primary_address"] = addr.name
+	if _has_address(values):
+		from taxmate.idp.parties import resolve_city_emirate
+
+		# State and Emirate hold the emirate only; an area such as Deira fails UAE validation.
+		city, state = resolve_city_emirate(values.get("city"), values.get("state"))
+		addr = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": title,
+				"address_type": "Billing",
+				"address_line1": values.get("address_line1") or "",
+				"address_line2": values.get("address_line2") or None,
+				"city": city,
+				"state": state,
+				"country": "United Arab Emirates",
+				"is_primary_address": 1,
+				"links": [{"link_doctype": link_doctype, "link_name": link_name}],
+			}
+		)
+		if frappe.get_meta("Address").has_field("emirate"):
+			addr.set("emirate", state)
+		addr.insert(ignore_permissions=True)
+		key = "supplier_primary_address" if link_doctype == "Supplier" else "customer_primary_address"
+		primary[key] = addr.name
+		from frappe.contacts.doctype.address.address import get_address_display
+
+		primary["primary_address"] = get_address_display(addr.as_dict())
+	from frappe.utils import validate_email_address, validate_phone_number
+
 	email = values.get("email_id") or ""
 	phone = values.get("phone") or ""
+	# A misread phone or email must not fail the whole save; leave it off instead.
+	if email and not validate_email_address(email):
+		email = ""
+	if phone and not validate_phone_number(phone):
+		phone = ""
 	if email or phone:
 		contact = frappe.get_doc(
 			{
 				"doctype": "Contact",
 				"first_name": title,
-				"email_id": email or None,
-				"mobile_no": phone or None,
+				"company_name": title,
+				"is_primary_contact": 1,
 				"links": [{"link_doctype": link_doctype, "link_name": link_name}],
 			}
 		)
+		if email:
+			contact.add_email(email, is_primary=True)
+		if phone:
+			contact.add_phone(phone, is_primary_phone=True, is_primary_mobile_no=True)
 		contact.insert(ignore_permissions=True)
-		if link_doctype == "Supplier":
-			primary["supplier_primary_contact"] = contact.name
-		else:
-			primary["customer_primary_contact"] = contact.name
-	frappe.db.set_value(link_doctype, link_name, primary, update_modified=False)
+		key = "supplier_primary_contact" if link_doctype == "Supplier" else "customer_primary_contact"
+		primary[key] = contact.name
+		primary["mobile_no"] = phone or None
+		primary["email_id"] = email or None
+	if primary:
+		frappe.db.set_value(link_doctype, link_name, primary, update_modified=False)
 
 
 def apply_created_links(extracted: dict[str, Any], created: dict[str, str]) -> None:

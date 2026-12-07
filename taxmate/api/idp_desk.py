@@ -106,7 +106,7 @@ def upload() -> dict:
 		return {"success": False, "error_key": "idp.readFailed"}
 
 
-def _read(file_url: str, target: str, *, use_model: bool = False) -> dict:
+def _read(file_url: str, target: str, *, use_model: bool = False, company: str | None = None) -> dict:
 	from idp.api.extract import extract_document
 	from idp.core.exceptions import SecurityError
 	from idp.core.security import assert_safe_file_url
@@ -130,18 +130,25 @@ def _read(file_url: str, target: str, *, use_model: bool = False) -> dict:
 			bind_parties_by_trn,
 			normalize_extract,
 			promote_unresolved_items,
+			resolve_counterparty,
 			salvage_from_ocr_text,
 		)
 
 		try:
 			from idp.extractors import extract_content
 
-			salvage_from_ocr_text(extracted, extract_content(file_url, lang=language).text)
+			text = extract_content(file_url, lang=language).text
+			extracted.setdefault("ocr_text", text)
+			salvage_from_ocr_text(extracted, text)
 		except Exception:
 			frappe.log_error(title="TaxMate IDP OCR salvage skipped", message=frappe.get_traceback())
 
 		# Party/address first; item-code fill waits until name lookup runs.
 		normalize_extract(extracted, promote_items=False)
+		try:
+			resolve_counterparty(extracted, company=company)
+		except Exception:
+			frappe.log_error(title="TaxMate IDP counterparty skipped", message=frappe.get_traceback())
 		_bind_known_items(extracted)
 		items = (extracted.get("extracted_data") or {}).get("items")
 		if isinstance(items, list):
@@ -353,7 +360,7 @@ def _run(
 		return _preview_delete(planned)
 	if action == "create":
 		return _run_create(planned, file_url or "")
-	extracted = _read(file_url or "", planned["doctype"], use_model=False)
+	extracted = _read(file_url or "", planned["doctype"], use_model=False, company=get_default_company())
 	if extracted.get("error_key"):
 		return {"ok": False, "error_key": extracted["error_key"]}
 	if action == "compare":
@@ -716,7 +723,12 @@ def _run_create(planned: dict, file_url: str) -> dict:
 		# Inline OCR-once so the clerk is not stuck without a worker.
 		from taxmate.idp.pipeline import read_once
 
-		extracted = read_once(file_url, planned["doctype"], use_model=True)
+		extracted = read_once(
+			file_url,
+			planned["doctype"],
+			use_model=True,
+			company=frappe.db.get_value(scan_mod.SCAN_DOCTYPE, scan_id, "company"),
+		)
 		if extracted.get("error_key"):
 			scan_mod.mark_scan(
 				scan_id, status=scan_mod.FAILED, error_key=extracted["error_key"]
@@ -778,6 +790,14 @@ def _save_create(
 		return {"ok": False, "error_key": "cancelled"}
 	if scan_doc.status == scan_mod.FAILED:
 		return {"ok": False, "error_key": scan_doc.error_key or "idp.readFailed"}
+	# Row lock: a double click or two tabs on one scan wait here, and the second
+	# sees the first one's draft instead of creating another.
+	locked = scan_mod.lock_scan(scan_id)
+	if not locked:
+		return {"ok": False, "error_key": "idp.missing"}
+	scan_doc.created_document = locked.created_document
+	scan_doc.created_doctype = locked.created_doctype
+	scan_doc.status = locked.status
 	linked = str(scan_doc.created_document or "").strip()
 	if linked:
 		doctype = str(scan_doc.created_doctype or planned.get("doctype") or "").strip()
@@ -888,6 +908,13 @@ def _save_create(
 	fold_printed_discounts(header, items)
 	ensure_named_items(items)
 	printed_vat = header.get("tax_total") or header.get("total_taxes_and_charges")
+	scanned_header = (extracted.get("extracted_data") or {}).get("header") or {}
+	printed_grand = (
+		header.get("grand_total")
+		or header.get("rounded_total")
+		or scanned_header.get("grand_total")
+		or scanned_header.get("rounded_total")
+	)
 	header, items = _document_fields(doctype, header, items)
 	instructions["header"] = header
 	instructions["items"] = items
@@ -917,10 +944,13 @@ def _save_create(
 		return _tool_error(result)
 	name = (result.data or {}).get("name")
 	if name:
-		try:
-			_ensure_printed_vat(doctype, name, printed_vat)
-		except Exception:
-			frappe.log_error(title="TaxMate IDP VAT stamp failed", message=frappe.get_traceback())
+		# VAT-inclusive slip prices must not be taxed again: once on the
+		# template rows, again after any VAT row the stamp adds.
+		_quietly(_reconcile_printed_totals, doctype, name, printed_grand, printed_vat)
+		_quietly(_ensure_printed_vat, doctype, name, printed_vat, printed_grand)
+		_quietly(_reconcile_printed_totals, doctype, name, printed_grand, printed_vat)
+		# Only the Scan's own file: never a client-sent URL under ignore_permissions.
+		_quietly(_attach_scan_file, doctype, name, scan_doc.file_url)
 	route = planned.get("route")
 	if scan_id and name:
 		try:
@@ -1033,15 +1063,104 @@ def _document_fields(doctype: str, header: dict, items: list) -> tuple[dict, lis
 	return keep_known_fields(header, items, parent, child)
 
 
-def _ensure_printed_vat(doctype: str, name: str, vat_amount) -> None:
-	"""Put the VAT printed on the slip onto the draft. Line rates are already net."""
+def _quietly(step, *args) -> None:
+	"""Run one post-create step; a failure is logged and never reaches the clerk.
+
+	The draft is already saved. Each step stands alone so one failure does not
+	skip the next, and messages a failed step queued are dropped.
+	"""
+	queued = len(getattr(frappe.local, "message_log", None) or [])
+	savepoint = f"idp_{step.__name__}"
+	frappe.db.savepoint(savepoint)
+	try:
+		step(*args)
+	except Exception:
+		# Undo this step's partial writes so the draft stays as created.
+		frappe.db.rollback(save_point=savepoint)
+		frappe.log_error(title=f"TaxMate IDP {step.__name__} failed", message=frappe.get_traceback())
+		if getattr(frappe.local, "message_log", None):
+			del frappe.local.message_log[queued:]
+	else:
+		frappe.db.release_savepoint(savepoint)
+
+
+def _reconcile_printed_totals(doctype: str, name: str, printed_grand, printed_vat=None) -> bool:
+	"""Mark tax rows "included in print rate" when lines already carry the VAT.
+
+	The slip's gross prices then stay as printed and ERPNext backs the VAT out,
+	so the draft total equals what was paid instead of 5% more. Saved only when
+	the VAT backed out equals the VAT printed: a mixed-rate slip or a misread
+	total stays as it was, visible for review.
+	"""
 	from frappe.utils import flt
+
+	from taxmate.idp.reconcile import INCLUSIVE, can_be_inclusive, vat_decision, vat_matches
+
+	grand, vat = flt(printed_grand), flt(printed_vat)
+	if grand <= 0 or vat <= 0 or not name or doctype not in ("Purchase Invoice", "Sales Invoice"):
+		return False
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != 0 or not doc.taxes or any(row.included_in_print_rate for row in doc.taxes):
+		return False
+	decision = vat_decision(
+		line_total=flt(doc.total),
+		draft_grand=flt(doc.grand_total),
+		printed_grand=grand,
+		printed_vat=vat,
+	)
+	if decision != INCLUSIVE or not can_be_inclusive([row.as_dict() for row in doc.taxes]):
+		return False
+	for row in doc.taxes:
+		row.included_in_print_rate = 1
+	doc.calculate_taxes_and_totals()
+	if not vat_matches(draft_vat=flt(doc.total_taxes_and_charges), printed_vat=vat):
+		return False
+	doc.save()
+	return True
+
+
+def _attach_scan_file(doctype: str, name: str, file_url: str | None) -> None:
+	"""Attach the scanned file to the document, the way Desk's Attach does."""
+	if not (doctype and name and file_url):
+		return
+	if frappe.db.exists(
+		"File", {"file_url": file_url, "attached_to_doctype": doctype, "attached_to_name": name}
+	):
+		return
+	source = frappe.db.get_value("File", {"file_url": file_url}, ["file_name", "is_private"], as_dict=True)
+	frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_url": file_url,
+			"file_name": (source or {}).get("file_name") or file_url.rsplit("/", 1)[-1],
+			"is_private": 1 if source is None else (source.get("is_private") or 0),
+			"attached_to_doctype": doctype,
+			"attached_to_name": name,
+		}
+	).insert(ignore_permissions=True)
+
+
+def _ensure_printed_vat(doctype: str, name: str, vat_amount, printed_grand=None) -> None:
+	"""Put the VAT printed on the slip onto the draft.
+
+	Lines may be net (the read split the VAT out) or gross (prices as printed on
+	a till slip). On gross lines the VAT row is added "included in print rate",
+	so ERPNext backs it out of the prices instead of adding it on top.
+	"""
+	from frappe.utils import flt
+
+	from taxmate.idp.reconcile import TOLERANCE, implied_rate, vat_matches
 
 	vat = flt(vat_amount)
 	if vat <= 0 or not name or doctype not in ("Purchase Invoice", "Sales Invoice"):
 		return
 	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != 0:
+		return
 	if doc.taxes:
+		if any(row.included_in_print_rate for row in doc.taxes):
+			# VAT is backed out of gross prices; an Actual row cannot be inclusive.
+			return
 		# A 5% template can round one fils away from the figure printed on the invoice.
 		current = flt(doc.total_taxes_and_charges)
 		if abs(current - vat) < 0.001 or len(doc.taxes) != 1 or abs(current - vat) > 0.05:
@@ -1052,6 +1171,8 @@ def _ensure_printed_vat(doctype: str, name: str, vat_amount) -> None:
 		row.rate = 0
 		doc.save()
 		return
+	grand = flt(printed_grand)
+	gross_lines = grand > 0 and abs(flt(doc.total) - grand) <= TOLERANCE
 	from taxmate.api.accounts import _stamp_default_taxes
 
 	party = "Supplier" if doctype == "Purchase Invoice" else "Customer"
@@ -1069,17 +1190,26 @@ def _ensure_printed_vat(doctype: str, name: str, vat_amount) -> None:
 		)
 		if not account:
 			return
-		doc.append(
-			"taxes",
-			{
-				"charge_type": "Actual",
-				"account_head": account,
-				"tax_amount": vat,
-				"description": "VAT",
-				"add_deduct_tax": "Add",
-				"category": "Total",
-			},
-		)
+		rate = implied_rate(gross_total=flt(doc.total), vat=vat) if gross_lines else None
+		row = {
+			"account_head": account,
+			"description": "VAT",
+			"add_deduct_tax": "Add",
+			"category": "Total",
+		}
+		if rate:
+			# Gross till-slip prices: back the VAT out instead of adding it again.
+			row.update({"charge_type": "On Net Total", "rate": rate, "included_in_print_rate": 1})
+		else:
+			row.update({"charge_type": "Actual", "tax_amount": vat})
+		doc.append("taxes", row)
+		if rate:
+			doc.calculate_taxes_and_totals()
+			if not vat_matches(draft_vat=flt(doc.total_taxes_and_charges), printed_vat=vat):
+				# Mixed rates or a misread: book the printed figure as is, visibly.
+				doc.taxes[-1].update(
+					{"charge_type": "Actual", "rate": 0, "tax_amount": vat, "included_in_print_rate": 0}
+				)
 	doc.save()
 
 
@@ -1170,7 +1300,7 @@ def _save_update(planned: dict, file_url: str) -> dict:
 	blocked = _open_draft(planned["doctype"], planned["query"])
 	if blocked:
 		return blocked
-	extracted = _read(file_url, planned["doctype"])
+	extracted = _read(file_url, planned["doctype"], company=get_default_company())
 	if extracted.get("error_key"):
 		return {"ok": False, "error_key": extracted["error_key"]}
 	updates = header_updates((extracted.get("extracted_data") or {}).get("header") or {})
