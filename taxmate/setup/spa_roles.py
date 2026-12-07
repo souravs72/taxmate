@@ -889,6 +889,8 @@ def _lock_user_to_spa(user: str) -> None:
 		doc = frappe.get_doc("User", user)
 		if doc.role_profile_name:
 			doc.role_profile_name = None
+		if hasattr(doc, "role_profiles") and doc.role_profiles:
+			doc.set("role_profiles", [])
 		doc.set("roles", [{"role": r} for r in roles_now if r != "System Manager"])
 		doc.save(ignore_permissions=True)
 		frappe.clear_cache(user=user)
