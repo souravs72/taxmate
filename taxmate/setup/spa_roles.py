@@ -884,8 +884,11 @@ def _lock_user_to_spa(user: str) -> None:
 	try:
 		apply_spa_roles(user, spa, extra_roles=extras)
 	except frappe.PermissionError:
-		# apply_spa_roles refuses System Manager — strip SM first then retry.
+		# apply_spa_roles refuses System Manager — strip SM (and any role
+		# profile that would re-add it on save) first, then retry.
 		doc = frappe.get_doc("User", user)
+		if doc.role_profile_name:
+			doc.role_profile_name = None
 		doc.set("roles", [{"role": r} for r in roles_now if r != "System Manager"])
 		doc.save(ignore_permissions=True)
 		frappe.clear_cache(user=user)
