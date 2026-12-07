@@ -565,6 +565,12 @@ div.od-cmp-i:hover{background:transparent}
   border-block-end:1px solid var(--border); line-height:1.35;
 }
 .idp-line-items li:last-child{border-block-end:0}
+.idp-derived-tag{
+  display:inline-block; margin-inline-start:8px; padding:1px 8px;
+  border-radius:999px; font-size:11px; font-weight:700;
+  color:var(--warn); background:var(--warn-bg);
+  border:1px solid color-mix(in srgb, var(--warn) 28%, transparent);
+}
 .idp-callout{
   margin:0; padding:12px 14px; border-radius:var(--r);
   border:1px solid var(--border);

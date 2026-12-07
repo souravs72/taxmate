@@ -837,6 +837,7 @@ def submit_requested(flag: str | None) -> bool:
 
 def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict[str, Any]:
 	"""Turn an IDP extract payload into the panel review. Draft save stays off until the map is valid."""
+	from taxmate.idp.provenance import derived_fields, derived_reasons
 	from taxmate.idp.masters import (
 		build_proposals,
 		release_address_links,
@@ -870,6 +871,8 @@ def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict
 	data = extracted.get("extracted_data") or {}
 	header = _header_rows(data.get("header") or {})
 	lines = [{"label_key": label_key_for(key), "value": str(value)} for key, value in header.items()]
+	derived = derived_reasons(data)
+	items_derived = "items" in derived_fields(data)
 	items = []
 	for row in data.get("items") or []:
 		if not isinstance(row, dict):
@@ -881,7 +884,7 @@ def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict
 		else:
 			label = name or code
 		if label:
-			items.append({"label": label})
+			items.append({"label": label, "derived": True} if items_derived else {"label": label})
 	validation = extracted.get("validation") or {}
 	missing = validation.get("missing_masters") or []
 	_creatable, blocked = split_missing(missing)
@@ -926,7 +929,9 @@ def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict
 		"field_confidence": extracted.get("field_confidence") or {},
 		"stage_log": stage_log,
 		"can_save": can_save,
-		"can_submit": can_save and not proposals,
+		# A computed line is fine in a draft, never in a submitted invoice.
+		"can_submit": can_save and not proposals and not derived,
+		"derived": derived,
 		"error_key": error_key,
 		"detail": detail,
 	}

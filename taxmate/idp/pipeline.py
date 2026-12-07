@@ -85,6 +85,8 @@ def map_from_extraction(
 		"ocr_language": language,
 		"ocr_text": extraction.text or "",
 		"confidence": extraction.confidence,
+		"pages_read": (extraction.metadata or {}).get("pages_read"),
+		"page_count": (extraction.metadata or {}).get("page_count"),
 		"extracted_data": {
 			"doctype": mapped.doctype,
 			"header": mapped.header,
@@ -113,6 +115,7 @@ def normalize_mapped(extracted: dict[str, Any]) -> dict[str, Any]:
 		salvage_from_ocr_text,
 	)
 	from taxmate.idp.post_map import bind_known_items, refresh_validation
+	from taxmate.idp.provenance import mark_truncated_pages
 	from taxmate.idp.validators_uae import attach_confidence
 
 	try:
@@ -127,6 +130,7 @@ def normalize_mapped(extracted: dict[str, Any]) -> dict[str, Any]:
 		promote_unresolved_items(items)
 	bind_parties_by_trn(extracted)
 	refresh_validation(extracted)
+	mark_truncated_pages(extracted)
 	attach_confidence(extracted)
 	return extracted
 
