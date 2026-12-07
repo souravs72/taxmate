@@ -78,7 +78,8 @@ type Review = {
   detail_key?: string | null;
   detail?: string | null;
   lines?: { label_key: string; value: string }[];
-  items?: { label: string }[];
+  items?: { label: string; derived?: boolean }[];
+  derived?: string[];
   gaps?: string[];
   writes?: Write[];
   proposals?: Proposal[];
@@ -947,7 +948,21 @@ function ReviewBlock({
           </header>
           <ul className="idp-line-items">
             {review.items.map((item) => (
-              <li key={item.label}>{item.label}</li>
+              <li key={item.label}>
+                {item.label}
+                {item.derived ? <span className="idp-derived-tag">{t("idp.derived.tag")}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {review.derived && review.derived.length > 0 ? (
+        <section className="idp-callout idp-callout--warn" role="status" aria-label={t("idp.derived.title")}>
+          <p className="idp-callout-title">{t("idp.derived.title")}</p>
+          <ul className="idp-callout-list">
+            {review.derived.map((reason) => (
+              <li key={reason}>{t(`idp.derived.${reason}`)}</li>
             ))}
           </ul>
         </section>

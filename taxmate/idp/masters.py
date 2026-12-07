@@ -10,6 +10,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from taxmate.idp.provenance import ITEMS_FROM_TOTAL, VAT_SPLIT, line_from_total, mark_derived
 from taxmate.uae.constants import UAE_EMIRATES
 
 # Links the scan may create after the clerk confirms. Everything else blocks.
@@ -239,19 +240,10 @@ def salvage_from_ocr_text(extracted: dict[str, Any], ocr_text: str | None) -> No
 			qm = re.search(r"Quantity\s*\n\s*(\d+)", body, re.IGNORECASE)
 			if qm:
 				qty = int(qm.group(1))
-			rate = header.get("net_total") or header.get("grand_total") or header.get("total_due") or 0
-			data["items"] = [
-				{
-					"item_name": desc,
-					"description": desc,
-					"qty": qty,
-					"quantity": qty,
-					"rate": rate,
-					"unit_price": rate,
-					"amount": rate,
-					"uom": "Nos",
-				}
-			]
+			total = header.get("net_total") or header.get("grand_total") or header.get("total_due") or 0
+			# The line table was not read. The total is real; the split is ours.
+			data["items"] = [line_from_total(desc, total, qty)]
+			mark_derived(data, "items", ITEMS_FROM_TOTAL)
 	_apply_pos_receipt(data, header, body, parsed_lines)
 	if footer and not _retail_slip(body):
 		_stamp_printed_footer(header, footer)
@@ -294,8 +286,8 @@ def _apply_pos_receipt(
 	if _prefer_pos_rows(current, rows):
 		data["items"] = rows
 		current = rows
-	if vat:
-		_apply_printed_vat(header, current, vat)
+	if vat and _apply_printed_vat(header, current, vat):
+		mark_derived(data, "items", VAT_SPLIT)
 
 
 def _prefer_pos_rows(current: list[dict[str, Any]], parsed: list[dict[str, Any]]) -> bool:
@@ -390,8 +382,11 @@ def _apply_printed_vat(
 	header: dict[str, Any],
 	items: list[dict[str, Any]],
 	vat: dict[str, float],
-) -> None:
-	"""Shelf prices on a tax invoice are VAT-inclusive. The draft stores the net."""
+) -> bool:
+	"""Shelf prices on a tax invoice are VAT-inclusive. The draft stores the net.
+
+	Returns True when row amounts were recomputed from the printed VAT split.
+	"""
 	header["net_total"] = vat["net"]
 	header["grand_total"] = vat["gross"]
 	header["tax_total"] = vat["vat"]
@@ -399,7 +394,7 @@ def _apply_printed_vat(
 	priced = [row for row in items if isinstance(row, dict)]
 	total = round(sum(_ocr_number(row.get("amount")) for row in priced), 2)
 	if not priced or abs(total - vat["gross"]) > 0.05 or abs(total - vat["net"]) <= 0.02:
-		return
+		return False
 	running = 0.0
 	for row in priced[:-1]:
 		amount = round(_ocr_number(row.get("amount")) * vat["net"] / vat["gross"], 2)
@@ -414,6 +409,7 @@ def _apply_printed_vat(
 	last["amount"] = amount
 	last["rate"] = round(amount / qty, 2)
 	last["unit_price"] = last["rate"]
+	return True
 
 
 # Printed units that a column scan must not treat as the product.
@@ -1510,16 +1506,11 @@ def _ensure_line_from_total(data: dict[str, Any]) -> None:
 	if total in (None, ""):
 		return
 	label = str(header.get("remarks") or header.get("bill_no") or "Services as per document").strip()
-	data["items"] = [
-		{
-			"item_name": label if not label.startswith("SOC_") else "Services as per document",
-			"description": label,
-			"qty": 1,
-			"rate": total,
-			"amount": total,
-			"uom": "Nos",
-		}
-	]
+	row = line_from_total(label, total)
+	if label.startswith("SOC_"):
+		row["item_name"] = "Services as per document"
+	data["items"] = [row]
+	mark_derived(data, "items", ITEMS_FROM_TOTAL)
 
 
 _ADDRESS_LINK_FIELDS: tuple[str, ...] = (
