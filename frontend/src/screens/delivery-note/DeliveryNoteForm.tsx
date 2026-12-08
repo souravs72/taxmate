@@ -12,7 +12,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales, canWrite } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useItemQtyCheck, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, TxnTotals } from "../../components/txnFields";
+import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import LinkField from "../../components/LinkField";
@@ -490,6 +490,20 @@ export default function DeliveryNoteForm() {
                 render: (l, i) => (
                   <input className="ctl mini" placeholder="SN" value={l.serial_no ?? ""}
                     onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, serial_no: e.target.value } : x))} />
+                ),
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={activeCompany}
+                    fallbackWarehouse={warehouse}
+                    onChange={(patch) => {
+                      setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                      if (patch.warehouse !== undefined && l.item_code) void stock.checkLine(i, l.item_code, l.qty, patch.warehouse || warehouse);
+                    }}
+                  />
                 ),
               },
             ] as LineField<Line>[]}

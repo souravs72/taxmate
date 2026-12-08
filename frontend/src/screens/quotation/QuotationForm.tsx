@@ -11,8 +11,8 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { applyLineRate, itemDisplayLabel, itemPickerFilters, linePayload, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
+import { applyLineRate, itemDisplayLabel, itemPickerFilters, linePayload, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, useItemQtyCheck, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, StockShortHint, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
@@ -51,6 +51,7 @@ export default function QuotationForm() {
   const isNew = name === "new";
   const canSubmit = canSubmitSales(session.roles);
   const company = session.company;
+  const stock = useItemQtyCheck(company);
 
   const existing = useDoc<Doc>(DT.quotation, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
@@ -160,7 +161,9 @@ export default function QuotationForm() {
       qty: lines[idx]?.qty || 1,
     });
     if (!m) return;
-    setLines((ls) => ls.map((l, i) => (i === idx ? stampItemDetails({ ...l, item_code }, m) : l)));
+    const stamped = stampItemDetails({ ...(lines[idx] ?? { item_code, qty: 1, rate: 0 }), item_code }, m);
+    setLines((ls) => ls.map((l, i) => (i === idx ? stamped : l)));
+    void stock.checkLine(idx, item_code, lines[idx]?.qty || 1, stamped.warehouse);
   }
 
   const buildPreviewDoc = useCallback(() => {
@@ -375,6 +378,7 @@ export default function QuotationForm() {
                   <>
                     <LinkField doctype={DT.item} value={l.item_code} displayValue={itemDisplayLabel(l.item_code, l.item_name)} filters={itemPickerFilters(session.company, "selling")} onChange={(v) => void pickItem(i, v)} />
                     <LineTrack line={l} onChange={(patch) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, ...patch } : x))} />
+                    <StockShortHint hint={stock.hints[i]} />
                   </>
                 ),
               },
@@ -382,7 +386,11 @@ export default function QuotationForm() {
                 key: "qty", label: t("sod.col.qty"), slot: "primary", numeric: true,
                 render: (l, i) => (
                   <input className="ctl mini nn" style={{ width: 80 }} value={l.qty}
-                    onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty: parseNum(e.target.value) } : x))} />
+                    onChange={(e) => {
+                      const qty = parseNum(e.target.value);
+                      setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty } : x));
+                      if (l.item_code) void stock.checkLine(i, l.item_code, qty, l.warehouse);
+                    }} />
                 ),
               },
               {
@@ -404,6 +412,16 @@ export default function QuotationForm() {
                 render: (l) => displayCurrency
                   ? <><span className="cur">{displayCurrency}</span> {money(l.qty * l.rate)}</>
                   : money(l.qty * l.rate),
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={session.company}
+                    onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+                  />
+                ),
               },
             ] as LineField<TxnLine>[]}
           />

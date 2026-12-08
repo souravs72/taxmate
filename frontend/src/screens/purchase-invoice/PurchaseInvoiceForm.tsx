@@ -11,7 +11,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
+import { LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import { Card, CheckField, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
@@ -573,6 +573,17 @@ export default function PurchaseInvoiceForm() {
                 key: "amount", label: t("sod.col.amount"), slot: "primary", numeric: true,
                 td: { fontWeight: 600 },
                 render: (l) => <span>{money(l.qty * l.rate)}</span>,
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={company}
+                    side="buying"
+                    onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+                  />
+                ),
               },
             ] as LineField<TxnLine>[]}
           />

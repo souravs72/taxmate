@@ -13,11 +13,12 @@ from taxmate.utils.company import get_default_company
 
 
 @frappe.whitelist()
-def item_qty(item_code: str, company: str | None = None) -> dict[str, Any]:
+def item_qty(item_code: str, company: str | None = None, warehouse: str | None = None) -> dict[str, Any]:
 	"""On-hand quantity by warehouse for one Item.
 
-	Aggregates Bin through get_list so the Item form can show stock without
-	cataloguing Bin for general SPA list access.
+	Bin is not readable by every sales role, and ``get_list`` then reports zero
+	even when this company's warehouses hold the item. The quantity is read
+	through the warehouse's company instead, and other companies stay out.
 	"""
 	require_login()
 	code = (item_code or "").strip()
@@ -41,27 +42,36 @@ def item_qty(item_code: str, company: str | None = None) -> dict[str, Any]:
 			"warehouses": [],
 		}
 
-	if not frappe.has_permission("Bin", "read"):
-		return {"item_code": code, "company": company, "is_stock_item": 1, "total": 0.0, "warehouses": []}
-
-	rows = frappe.get_list(
-		"Bin",
-		filters=[["item_code", "=", code], ["actual_qty", "!=", 0]],
-		fields=["warehouse", "actual_qty", "reserved_qty", "ordered_qty", "projected_qty"],
-		limit_page_length=200,
-	)
+	# Bin has no company of its own. Join the warehouse so a company only sees
+	# its own on-hand qty, including when the role cannot open the Bin list.
+	bin_row = frappe.qb.DocType("Bin")
+	wh = frappe.qb.DocType("Warehouse")
+	rows = (
+		frappe.qb.from_(bin_row)
+		.inner_join(wh)
+		.on(bin_row.warehouse == wh.name)
+		.select(
+			bin_row.warehouse,
+			bin_row.actual_qty,
+			bin_row.reserved_qty,
+			bin_row.ordered_qty,
+			bin_row.projected_qty,
+		)
+		.where((bin_row.item_code == code) & (bin_row.actual_qty != 0) & (wh.company == company))
+		.limit(200)
+	).run(as_dict=True)
 
 	warehouses: list[dict[str, Any]] = []
 	total = 0.0
 	for row in rows:
-		wh = row.warehouse
-		if company and wh and not _warehouse_in_company(wh, company):
+		warehouse_name = row.warehouse
+		if company and warehouse_name and not _warehouse_in_company(warehouse_name, company):
 			continue
 		qty = flt(row.actual_qty)
 		total += qty
 		warehouses.append(
 			{
-				"warehouse": wh,
+				"warehouse": warehouse_name,
 				"actual_qty": qty,
 				"reserved_qty": flt(row.reserved_qty),
 				"ordered_qty": flt(row.ordered_qty),
@@ -69,13 +79,42 @@ def item_qty(item_code: str, company: str | None = None) -> dict[str, Any]:
 			}
 		)
 
-	return {
+	result: dict[str, Any] = {
 		"item_code": code,
 		"company": company,
 		"is_stock_item": 1,
 		"total": total,
 		"warehouses": warehouses,
 	}
+	# Desk get_bin_details sums the chosen warehouse and its children.
+	chosen = (warehouse or "").strip()
+	if chosen:
+		result["selected_qty"] = _qty_at_warehouse(code, company, chosen)
+	return result
+
+
+def _qty_at_warehouse(item_code: str, company: str, warehouse: str) -> float:
+	"""On-hand qty for one warehouse, including child warehouses of this company."""
+	meta = frappe.db.get_value("Warehouse", warehouse, ["lft", "rgt", "company"], as_dict=True)
+	if not meta or meta.company != company:
+		return 0.0
+	from frappe.query_builder.functions import Sum
+
+	bin_row = frappe.qb.DocType("Bin")
+	wh = frappe.qb.DocType("Warehouse")
+	query = (
+		frappe.qb.from_(bin_row)
+		.inner_join(wh)
+		.on(bin_row.warehouse == wh.name)
+		.select(Sum(bin_row.actual_qty))
+		.where((bin_row.item_code == item_code) & (wh.company == company))
+	)
+	if meta.lft is not None and meta.rgt is not None:
+		query = query.where((wh.lft >= meta.lft) & (wh.rgt <= meta.rgt))
+	else:
+		query = query.where(wh.name == warehouse)
+	total = query.run()
+	return flt(total[0][0] if total and total[0] else 0)
 
 
 def _warehouse_in_company(warehouse: str, company: str) -> bool:

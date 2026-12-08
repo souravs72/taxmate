@@ -13,7 +13,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { itemDisplayLabel, itemPickerFilters, linePayload, partyKeptWhenNotRepricing, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { ExchangeRateField, LineTrack, PartyFields } from "../../components/txnFields";
+import { ExchangeRateField, LineTrack, PartyFields, TxnLineDetails } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead, SumRow } from "../../components/ui";
 import { FormActions, FormLayout } from "../../components/form";
@@ -316,6 +316,14 @@ export default function SupplierQuotationForm() {
                 ),
               },
               {
+                key: "warehouse", label: t("dn.warehouse"), td: { minWidth: 160 },
+                render: (l, i) => (
+                  <LinkField doctype={DT.warehouse} value={l.warehouse || ""}
+                    filters={company ? [["company", "=", company], ["is_group", "=", 0]] : undefined}
+                    onChange={(v) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, warehouse: v } : x))} />
+                ),
+              },
+              {
                 key: "qty", label: t("sq.col.qty"), slot: "primary", numeric: true,
                 render: (l, i) => (
                   <input
@@ -353,6 +361,17 @@ export default function SupplierQuotationForm() {
                 key: "amount", label: t("sq.col.amount"), slot: "primary", numeric: true,
                 td: { fontWeight: 600 },
                 render: (l) => money(l.qty * l.rate),
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={company}
+                    side="buying"
+                    onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+                  />
+                ),
               },
             ] as LineField<TxnLine>[]}
           />

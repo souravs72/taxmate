@@ -19,6 +19,8 @@ export type ItemQtyMessage = {
   company?: string | null;
   is_stock_item?: number;
   total: number;
+  /** Qty in the requested warehouse, including its child warehouses. */
+  selected_qty?: number;
   warehouses: Array<{
     warehouse: string;
     actual_qty: number;
@@ -28,9 +30,10 @@ export type ItemQtyMessage = {
   }>;
 };
 
-/** On-hand qty for a warehouse, or company total when warehouse is empty. */
+/** On-hand qty for a warehouse (with its children), or the company total when none is chosen. */
 export function availableQty(msg: ItemQtyMessage, warehouse?: string): number {
   if (warehouse) {
+    if (msg.selected_qty != null) return Number(msg.selected_qty);
     const row = msg.warehouses.find((w) => w.warehouse === warehouse);
     return Number(row?.actual_qty ?? 0);
   }
@@ -56,7 +59,11 @@ export function useItemQtyCheck(company?: string | null) {
         return;
       }
       try {
-        const r = await call.call({ item_code, company: company || undefined });
+        const r = await call.call({
+          item_code,
+          company: company || undefined,
+          warehouse: warehouse || undefined,
+        });
         const m = r?.message;
         if (!m || m.is_stock_item === 0) {
           setHints((h) => {
@@ -121,6 +128,7 @@ export type TxnLine = {
   material_request?: string;
   material_request_item?: string;
   schedule_date?: string;
+  delivery_date?: string;
   /** Order and receipt links ERPNext reads when stock is posted. */
   sales_order?: string;
   so_detail?: string;
@@ -468,6 +476,7 @@ export function linePayload(l: TxnLine): Record<string, unknown> {
     material_request: l.material_request,
     material_request_item: l.material_request_item,
     schedule_date: l.schedule_date,
+    delivery_date: l.delivery_date,
     uae_item_type: l.uae_item_type,
     hs_code: l.hs_code,
     sac_code: l.sac_code,

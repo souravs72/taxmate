@@ -9,6 +9,14 @@
    Colours come only from styles/tokens.css, so light and dark both work.
    ───────────────────────────────────────────────────────────────────── */
 
+/* Row pencil in LineItems.tsx (desktop table). `.rm` is the remove control and turns red; this one only opens the child row. */
+.li-edit {
+  width: 27px; height: 27px; border-radius: 7px;
+  border: 1px solid transparent; background: transparent; color: var(--faint);
+  cursor: pointer; display: inline-grid; place-items: center; line-height: 1; vertical-align: middle;
+}
+.li-edit:hover, .li-edit[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+
 .li-list { display: flex; flex-direction: column; gap: 10px; }
 
 .li-card {

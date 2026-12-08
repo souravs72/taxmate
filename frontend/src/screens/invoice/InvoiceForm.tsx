@@ -12,8 +12,8 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { INV_PILL_CLASS, invoiceUiStatus } from "../../lib/status";
-import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useCreditBalance, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { CreditLimitNotice, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
+import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useCreditBalance, useItemQtyCheck, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { CreditLimitNotice, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, StockShortHint, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import { CREDIT_NOTE_REASON_LABELS, CREDIT_NOTE_REASONS, creditNoteReasonCode } from "../../lib/creditNoteReason";
@@ -99,6 +99,7 @@ export default function InvoiceForm() {
   const missingRef = useRef<HTMLDivElement>(null);
 
   const company = companyDefaults.company || session.company;
+  const stock = useItemQtyCheck(company);
   const companyCurrency = companyDefaults.currency || session.currency || "";
   const txn = useTransactionRpc({ doctype: DT.salesInvoice, side: "selling", company });
 
@@ -199,16 +200,21 @@ export default function InvoiceForm() {
 
   async function pickItem(idx: number, item_code: string) {
     setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, item_code } : l)));
+    const qty = lines[idx]?.qty || 1;
+    const wh = lines[idx]?.warehouse || (updateStock ? setWarehouse : undefined);
     const m = await txn.fetchItem({
       item_code,
       customer,
       currency: currency || party.currency || companyDefaults.currency || session.currency,
       conversion_rate: conversionRate,
       selling_price_list: party.selling_price_list,
-      qty: lines[idx]?.qty || 1,
+      warehouse: wh,
+      qty,
     });
     if (!m) return;
-    setLines((ls) => ls.map((l, i) => (i === idx ? stampItemDetails({ ...l, item_code }, m) : l)));
+    const stamped = stampItemDetails({ ...(lines[idx] ?? { item_code, qty, rate: 0 }), item_code }, m);
+    setLines((ls) => ls.map((l, i) => (i === idx ? stamped : l)));
+    void stock.checkLine(idx, item_code, qty, stamped.warehouse || wh);
   }
 
   const buildPreviewDoc = useCallback(() => {
@@ -563,7 +569,23 @@ export default function InvoiceForm() {
                         disabled={locked}
                         onChange={(patch) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, ...patch } : x))}
                       />
+                      <StockShortHint hint={stock.hints[i]} />
                     </>
+                  ),
+                },
+                {
+                  key: "warehouse", label: t("dn.warehouse"), td: { minWidth: 160 },
+                  render: (l, i) => (
+                    <LinkField
+                      doctype={DT.warehouse}
+                      value={l.warehouse || (updateStock ? setWarehouse : "") || ""}
+                      disabled={locked}
+                      filters={company ? [["company", "=", company], ["is_group", "=", 0]] : undefined}
+                      onChange={(v) => {
+                        setLines((ls) => ls.map((x, j) => (j === i ? { ...x, warehouse: v } : x)));
+                        if (l.item_code) void stock.checkLine(i, l.item_code, l.qty, v);
+                      }}
+                    />
                   ),
                 },
                 {
@@ -593,7 +615,11 @@ export default function InvoiceForm() {
                   key: "qty", label: t("sod.col.qty"), slot: "primary", numeric: true,
                   render: (l, i) => (
                     <input className="ctl mini nn" style={{ width: 80 }} value={l.qty} disabled={locked}
-                      onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty: parseNum(e.target.value) } : x))} />
+                      onChange={(e) => {
+                        const qty = parseNum(e.target.value);
+                        setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty } : x));
+                        if (l.item_code) void stock.checkLine(i, l.item_code, qty, l.warehouse || (updateStock ? setWarehouse : undefined));
+                      }} />
                   ),
                 },
                 {
@@ -617,6 +643,21 @@ export default function InvoiceForm() {
                   key: "amount", label: t("sod.col.amount"), slot: "primary", numeric: true,
                   td: { fontWeight: 600 },
                   render: (l) => <span>{money(l.qty * l.rate)}</span>,
+                },
+                {
+                  key: "details", label: "", slot: "detail",
+                  render: (l, i) => (
+                    <TxnLineDetails
+                      line={l}
+                      company={company}
+                      disabled={locked}
+                      fallbackWarehouse={updateStock ? setWarehouse : undefined}
+                      onChange={(patch) => {
+                        setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                        if (patch.warehouse !== undefined && l.item_code) void stock.checkLine(i, l.item_code, l.qty, patch.warehouse);
+                      }}
+                    />
+                  ),
                 },
               ] as LineField<TxnLine>[]}
             />
