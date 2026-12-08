@@ -72,6 +72,7 @@ export default function PurchaseOrderDetail() {
   const invoice = useOpenMapped("/purchase-invoices");
   const [busy, setBusy] = useState<"" | "pr" | "pi">("");
   const [askHold, setAskHold] = useState(false);
+  const [askUpdate, setAskUpdate] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
   const [statusError, setStatusError] = useState<unknown>(null);
   const [dropRows, setDropRows] = useState<{ name: string; item_code?: string; qty?: number; received_qty?: number; qty_change: number; selected: boolean }[] | null>(null);
@@ -238,6 +239,13 @@ export default function PurchaseOrderDetail() {
               ]}
               menu={[
                 {
+                  key: "update",
+                  label: t("upd.title"),
+                  hidden: !(writable && data.docstatus === 1 && data.status !== "Closed" && data.status !== "Delivered"
+                    && (data.per_received ?? 0) < 100 && (data.per_billed ?? 0) < 100),
+                  onClick: () => setAskUpdate(true),
+                },
+                {
                   key: "hold",
                   label: t("act.hold"),
                   hidden: !(canChange && !held),
@@ -317,10 +325,16 @@ export default function PurchaseOrderDetail() {
           </Card>
         }
       >
-        {writable && data.docstatus === 1 && data.status !== "Closed" && data.status !== "Delivered"
-          && (data.per_received ?? 0) < 100 && (data.per_billed ?? 0) < 100 && (
-          <UpdateItems doctype={DT.purchaseOrder} name={name} items={lines} onSaved={() => void mutate()} />
-        )}
+        {askUpdate ? (
+          <UpdateItems
+            open
+            onClose={() => setAskUpdate(false)}
+            doctype={DT.purchaseOrder}
+            name={name}
+            items={lines}
+            onSaved={() => void mutate()}
+          />
+        ) : null}
         {dropRows && (
           <Card title={t("act.deliver")}>
             {dropRows.map((row, index) => (

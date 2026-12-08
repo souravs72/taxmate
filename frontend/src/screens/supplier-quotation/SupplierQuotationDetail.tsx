@@ -61,6 +61,7 @@ export default function SupplierQuotationDetail() {
   const amendCall = useFrappePostCall<{ message?: { name?: string } }>(METHOD.amend);
   const create = useInsert();
   const [busy, setBusy] = useState(false);
+  const [askUpdate, setAskUpdate] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
   async function createPO() {
@@ -165,6 +166,9 @@ export default function SupplierQuotationDetail() {
                 </button>
               </>
             ) : null}
+            {writable && data.docstatus === 1 ? (
+              <button type="button" className="btn ghost" onClick={() => setAskUpdate(true)}>{t("upd.title")}</button>
+            ) : null}
             {data.docstatus === 1 && canCancel ? (
               <button type="button" className="btn quiet" onClick={() => void doCancel()} disabled={busy}>{t("sq.cancel")}</button>
             ) : null}
@@ -186,9 +190,16 @@ export default function SupplierQuotationDetail() {
           <ReadRow k={t("sq.col.validTill")} v={date(data.valid_till)} />
         </div>
       </Card>
-      {data.docstatus === 1 && writable && (
-        <UpdateItems doctype={DT.supplierQuotation} name={name} items={data.items ?? []} onSaved={() => void mutate()} />
-      )}
+      {askUpdate ? (
+        <UpdateItems
+          open
+          onClose={() => setAskUpdate(false)}
+          doctype={DT.supplierQuotation}
+          name={name}
+          items={data.items ?? []}
+          onSaved={() => void mutate()}
+        />
+      ) : null}
       <Card title={t("sq.items")}>
         {/* Read-only quotation lines: no add, no remove, collapse off. The
             SumRows below were never a <tfoot> — they stay card siblings. */}
