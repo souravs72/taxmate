@@ -17,6 +17,7 @@ import { parseNum } from "./format";
 export type ItemQtyMessage = {
   item_code: string;
   company?: string | null;
+  is_stock_item?: number;
   total: number;
   warehouses: Array<{
     warehouse: string;
@@ -57,7 +58,14 @@ export function useItemQtyCheck(company?: string | null) {
       try {
         const r = await call.call({ item_code, company: company || undefined });
         const m = r?.message;
-        if (!m) return;
+        if (!m || m.is_stock_item === 0) {
+          setHints((h) => {
+            const next = { ...h };
+            delete next[idx];
+            return next;
+          });
+          return;
+        }
         const avail = availableQty(m, warehouse || undefined);
         if (avail < qty) {
           setHints((h) => ({ ...h, [idx]: { avail, qty } }));

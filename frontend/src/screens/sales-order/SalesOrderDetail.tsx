@@ -58,6 +58,7 @@ export default function SalesOrderDetail() {
   const makePayReq = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makePaymentRequest);
   const makeInward = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSubcontractingInward);
   const paymentRequest = useOpenMapped("/payment-requests");
+  const deliveryNote = useOpenMapped("/delivery-notes");
   const inward = useOpenMapped("/subcontracting-inward-orders");
   const makeWo = useFrappePostCall<{ message: { names?: string[] } }>(METHOD.makeSalesOrderWorkOrders);
   const loadWo = useFrappePostCall<{ message: { items?: WoRow[] } }>(METHOD.salesOrderWorkOrderItems);
@@ -227,7 +228,7 @@ export default function SalesOrderDetail() {
             canSubmit={canSubmit}
             canCancel={canCancel}
             canWrite={canWrite(session)}
-            busy={submitCall.loading || cancelCall.loading || amendCall.loading || !!busy || deleteAction.loading}
+            busy={submitCall.loading || cancelCall.loading || amendCall.loading || !!busy || deliveryNote.busy || deleteAction.loading}
             onEdit={() => nav(`/orders/${encodeURIComponent(name)}/edit`)}
             onSubmit={() => void submitCall.call({ doc: { doctype: DT.salesOrder, name } }).then(() => mutate())}
             onDelete={deleteAction.onDelete}
@@ -241,10 +242,10 @@ export default function SalesOrderDetail() {
             create={[
               {
                 key: "dn",
-                label: busy === "dn" ? t("soc.saving") : t("sod.createDn"),
+                label: deliveryNote.busy ? t("soc.saving") : t("sod.createDn"),
                 hidden: !canDeliver,
-                disabled: !!busy,
-                onClick: () => { void createDownstream("dn"); },
+                disabled: !!busy || deliveryNote.busy,
+                onClick: () => { void deliveryNote.open(() => makeDn.call({ source_name: name })); },
               },
               {
                 key: "si",
@@ -416,8 +417,8 @@ export default function SalesOrderDetail() {
           </>
         }
       >
-        {(mapError || statusError || makeDn.error || makeSi.error || paymentRequest.error || inward.error || submitCall.error || cancelCall.error || amendCall.error) && (
-          <ErrorBox heading={false} error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makeDn.error ?? makeSi.error ?? paymentRequest.error ?? inward.error} />
+        {(mapError || statusError || makeDn.error || deliveryNote.error || makeSi.error || paymentRequest.error || inward.error || submitCall.error || cancelCall.error || amendCall.error) && (
+          <ErrorBox heading={false} error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makeDn.error ?? deliveryNote.error ?? makeSi.error ?? paymentRequest.error ?? inward.error} />
         )}
       </DocTabShell>
       {askHold ? (
