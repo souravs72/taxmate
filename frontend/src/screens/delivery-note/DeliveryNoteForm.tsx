@@ -11,7 +11,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales, canWrite } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, useItemQtyCheck, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useItemQtyCheck, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
@@ -46,6 +46,11 @@ export default function DeliveryNoteForm() {
     apply_discount_on?: string;
     tc_name?: string;
     vat_emirate?: string;
+    selling_price_list?: string;
+    currency?: string;
+    customer_address?: string;
+    shipping_address_name?: string;
+    contact_person?: string;
     docstatus?: number;
     items?: Line[];
   }>(DT.deliveryNote, isNew ? undefined : name, isNew ? null : name);
@@ -90,6 +95,13 @@ export default function DeliveryNoteForm() {
     setDiscountOn(readDiscountBasis(d.apply_discount_on, Number(d.additional_discount_percentage) > 0));
     setTcName(d.tc_name || "");
     setEmirate(d.vat_emirate || "");
+    setParty({
+      selling_price_list: d.selling_price_list,
+      currency: d.currency,
+      customer_address: d.customer_address,
+      shipping_address_name: d.shipping_address_name,
+      contact_person: d.contact_person,
+    });
     setLines(
       (d.items ?? []).length
         ? (d.items ?? []).map((row) => mappedItem(row, d.set_warehouse || ""))
@@ -103,7 +115,11 @@ export default function DeliveryNoteForm() {
     if (!customer) return;
     void txn.fetchParty(customer, postingDate).then(async (m) => {
       if (!m) return;
-      if (skipReprice) { setSkipReprice(false); return; }
+      if (skipReprice) {
+        setSkipReprice(false);
+        setParty((saved) => partyKeptWhenNotRepricing(saved, m));
+        return;
+      }
       setParty(m);
       if (m.taxes_and_charges) setTaxTemplate(m.taxes_and_charges);
       if (m.vat_emirate) setEmirate(m.vat_emirate);
@@ -321,6 +337,9 @@ export default function DeliveryNoteForm() {
             </Field>
             <Field label={t("dn.customerTrn")}>
               <input className="ctl readonly" readOnly value={party.tax_id || ""} />
+            </Field>
+            <Field label={t("f.priceList")} required>
+              <input className="ctl readonly" readOnly value={party.selling_price_list || ""} />
             </Field>
             <Field label={t("dn.date")} required htmlFor="dn-posting-date">
               <input id="dn-posting-date" name="posting_date" className="ctl" type="date"

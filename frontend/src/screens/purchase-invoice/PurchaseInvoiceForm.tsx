@@ -10,7 +10,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
@@ -130,7 +130,11 @@ export default function PurchaseInvoiceForm() {
     if (!supplier) return;
     void txn.fetchParty(supplier, postingDate).then(async (m) => {
       if (!m) return;
-      if (skipReprice) { setSkipReprice(false); return; }
+      if (skipReprice) {
+        setSkipReprice(false);
+        setParty((saved) => partyKeptWhenNotRepricing(saved, m));
+        return;
+      }
       setParty(m);
       if (m.taxes_and_charges) setTaxTemplate(m.taxes_and_charges);
       if (m.vat_emirate) setEmirate(m.vat_emirate);

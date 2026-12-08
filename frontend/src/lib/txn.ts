@@ -154,6 +154,24 @@ export type PartyDetails = {
   supplier_group?: string;
 };
 
+/** Keep the document's price list and addresses when a saved draft must not be repriced. */
+export function partyKeptWhenNotRepricing(saved: PartyDetails, fetched: PartyDetails): PartyDetails {
+  return {
+    ...fetched,
+    customer_address: saved.customer_address ?? fetched.customer_address,
+    supplier_address: saved.supplier_address ?? fetched.supplier_address,
+    shipping_address_name: saved.shipping_address_name ?? fetched.shipping_address_name,
+    contact_person: saved.contact_person ?? fetched.contact_person,
+    company_address: saved.company_address ?? fetched.company_address,
+    selling_price_list: saved.selling_price_list ?? fetched.selling_price_list,
+    buying_price_list: saved.buying_price_list ?? fetched.buying_price_list,
+    currency: saved.currency ?? fetched.currency,
+    credit_to: saved.credit_to ?? fetched.credit_to,
+    debit_to: saved.debit_to ?? fetched.debit_to,
+    tax_id: saved.tax_id ?? fetched.tax_id,
+  };
+}
+
 export type DiscountBasis = "Net Total" | "Grand Total";
 
 export type TotalsPreview = {

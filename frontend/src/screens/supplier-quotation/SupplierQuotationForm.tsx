@@ -12,7 +12,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { itemDisplayLabel, linePayload, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { itemDisplayLabel, linePayload, partyKeptWhenNotRepricing, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { ExchangeRateField, LineTrack, PartyFields } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead, SumRow } from "../../components/ui";
@@ -104,6 +104,7 @@ export default function SupplierQuotationForm() {
       if (!m) return;
       if (skipReprice) {
         setSkipReprice(false);
+        setParty((saved) => partyKeptWhenNotRepricing(saved, m));
         return;
       }
       setParty(m);
