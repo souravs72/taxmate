@@ -68,6 +68,7 @@ export default function SalesOrderDetail() {
   const [busy, setBusy] = useState<"" | "dn" | "si">("");
   const [mapError, setMapError] = useState<unknown>(null);
   const [askHold, setAskHold] = useState(false);
+  const [askUpdate, setAskUpdate] = useState(false);
   const [statusError, setStatusError] = useState<unknown>(null);
   const [woRows, setWoRows] = useState<WoRow[] | null>(null);
 
@@ -297,6 +298,12 @@ export default function SalesOrderDetail() {
             ]}
             menu={[
               {
+                key: "update",
+                label: t("upd.title"),
+                hidden: !canUpdate,
+                onClick: () => setAskUpdate(true),
+              },
+              {
                 key: "hold",
                 label: t("act.hold"),
                 hidden: !(canHoldOrClose && !held),
@@ -396,9 +403,16 @@ export default function SalesOrderDetail() {
                 <button type="button" className="btn ghost" onClick={() => setWoRows(null)}>{t("soc.discard")}</button>
               </Card>
             )}
-            {canUpdate && (
-              <UpdateItems doctype={DT.salesOrder} name={name} items={lines} onSaved={() => void mutate()} />
-            )}
+            {askUpdate ? (
+              <UpdateItems
+                open
+                onClose={() => setAskUpdate(false)}
+                doctype={DT.salesOrder}
+                name={name}
+                items={lines}
+                onSaved={() => void mutate()}
+              />
+            ) : null}
           </>
         }
       >

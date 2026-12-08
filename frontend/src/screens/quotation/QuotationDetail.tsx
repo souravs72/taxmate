@@ -55,6 +55,7 @@ export default function QuotationDetail() {
   const [mapBusy, setMapBusy] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
   const [askLost, setAskLost] = useState(false);
+  const [askUpdate, setAskUpdate] = useState(false);
   const declareLost = useFrappePostCall(METHOD.declareQuotationLost);
   const orderAllowed = useFrappeGetCall<{ message: { allowed?: number } }>(
     METHOD.quotationSalesOrderAllowed,
@@ -132,6 +133,12 @@ export default function QuotationDetail() {
             ]}
             menu={[
               {
+                key: "update",
+                label: t("upd.title"),
+                hidden: !(canOrder && canWrite(session)),
+                onClick: () => setAskUpdate(true),
+              },
+              {
                 key: "lost",
                 label: t("act.setLost"),
                 hidden: !(canOrder && canWrite(session)),
@@ -190,9 +197,16 @@ export default function QuotationDetail() {
             <ReadRow k={t("f.emirate")} v={data.vat_emirate || "—"} />
           </div>
         </Card>
-        {canOrder && canWrite(session) && (
-          <UpdateItems doctype={DT.quotation} name={name} items={data.items ?? []} onSaved={() => void mutate()} />
-        )}
+        {askUpdate ? (
+          <UpdateItems
+            open
+            onClose={() => setAskUpdate(false)}
+            doctype={DT.quotation}
+            name={name}
+            items={data.items ?? []}
+            onSaved={() => void mutate()}
+          />
+        ) : null}
         <Card title={t("inv.lines")}>
           {/* The quoted lines, read-only — the quotation is edited on its own
               form. collapse={false} keeps the rate on the card. */}
