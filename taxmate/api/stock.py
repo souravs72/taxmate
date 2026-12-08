@@ -6,7 +6,7 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from taxmate.api.resource import assert_allowed_doctype, assert_company_read, require_login
 from taxmate.utils.company import get_default_company
@@ -30,8 +30,19 @@ def item_qty(item_code: str, company: str | None = None) -> dict[str, Any]:
 	company = company or get_default_company()
 	assert_company_read(company)
 
+	is_stock_item = cint(frappe.db.get_value("Item", code, "is_stock_item") or 0)
+	# Desk does not keep a bin for a non-stock item, and does not warn that it is zero.
+	if not is_stock_item:
+		return {
+			"item_code": code,
+			"company": company,
+			"is_stock_item": 0,
+			"total": 0.0,
+			"warehouses": [],
+		}
+
 	if not frappe.has_permission("Bin", "read"):
-		return {"item_code": code, "company": company, "total": 0.0, "warehouses": []}
+		return {"item_code": code, "company": company, "is_stock_item": 1, "total": 0.0, "warehouses": []}
 
 	rows = frappe.get_list(
 		"Bin",
@@ -58,12 +69,19 @@ def item_qty(item_code: str, company: str | None = None) -> dict[str, Any]:
 			}
 		)
 
-	return {"item_code": code, "company": company, "total": total, "warehouses": warehouses}
+	return {
+		"item_code": code,
+		"company": company,
+		"is_stock_item": 1,
+		"total": total,
+		"warehouses": warehouses,
+	}
 
 
 def _warehouse_in_company(warehouse: str, company: str) -> bool:
+	"""A warehouse with no company is not this company's stock."""
 	wh_company = frappe.db.get_value("Warehouse", warehouse, "company")
-	return not wh_company or wh_company == company
+	return bool(wh_company) and wh_company == company
 
 
 @frappe.whitelist()

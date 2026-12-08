@@ -2,8 +2,8 @@
  * Delivery Note create/edit. Catalog txn helpers + get-items-from.
  * Routes: /delivery-notes/new, /delivery-notes/:name/edit
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
 import { DT, METHOD } from "../../lib/frappe";
@@ -30,6 +30,7 @@ export default function DeliveryNoteForm() {
   const isNew = name === "new";
   const editing = !isNew;
   const nav = useNavigate();
+  const location = useLocation();
   const session = useSession();
   const canSubmit = canSubmitSales(session.roles);
   const company = session.company;
@@ -153,13 +154,32 @@ export default function DeliveryNoteForm() {
   function applyMapped(mapped: Record<string, unknown>) {
     setSkipReprice(true);
     if (mapped.customer) setCustomer(String(mapped.customer));
-    if (mapped.posting_date) setPostingDate(String(mapped.posting_date));
-    if (mapped.set_warehouse) setWarehouse(String(mapped.set_warehouse));
+    if (mapped.posting_date) setPostingDate(String(mapped.posting_date).slice(0, 10));
+    const items = (mapped.items as Line[] | undefined) ?? [];
+    const lineWarehouse = items.find((row) => row.warehouse)?.warehouse;
+    const wh = mapped.set_warehouse ? String(mapped.set_warehouse) : lineWarehouse ? String(lineWarehouse) : "";
+    if (wh) setWarehouse(wh);
     if (mapped.vat_emirate) setEmirate(String(mapped.vat_emirate));
     setTaxTemplate(mappedTaxTemplate(mapped));
-    const items = (mapped.items as Line[] | undefined) ?? [];
-    setLines(items.map((l) => mappedItem(l, String(mapped.set_warehouse || ""))));
+    setParty((saved) => partyKeptWhenNotRepricing(saved, {
+      selling_price_list: mapped.selling_price_list ? String(mapped.selling_price_list) : undefined,
+      currency: mapped.currency ? String(mapped.currency) : undefined,
+      customer_address: mapped.customer_address ? String(mapped.customer_address) : undefined,
+      shipping_address_name: mapped.shipping_address_name ? String(mapped.shipping_address_name) : undefined,
+      contact_person: mapped.contact_person ? String(mapped.contact_person) : undefined,
+    }));
+    setLines(items.map((l) => mappedItem(l, wh)));
   }
+
+  const mappedOnce = useRef(false);
+  useEffect(() => {
+    if (editing || mappedOnce.current) return;
+    const mapped = (location.state as { mapped?: Record<string, unknown> } | null)?.mapped;
+    if (!mapped) return;
+    mappedOnce.current = true;
+    applyMapped(mapped);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, location.state]);
 
   const buildPreviewDoc = useCallback(() => {
     if (!customer || !lines.some((l) => l.item_code)) return null;
