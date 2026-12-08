@@ -17,6 +17,7 @@ import { TxnTotals } from "../../components/txnFields";
 import { productDiscountTotal, readDiscountBasis } from "../../lib/txn";
 import { Card, ErrorBox, Loading, PageHead, Pill, SumRow } from "../../components/ui";
 import DetailActions from "../../components/DetailActions";
+import HoldReasonDialog from "../../components/HoldReasonDialog";
 import DocTabShell from "../../components/DocTabShell";
 import UpdateItems from "../../components/UpdateItems";
 import LinkField from "../../components/LinkField";
@@ -66,7 +67,7 @@ export default function SalesOrderDetail() {
   const canCancel = canCancelSales(session.roles);
   const [busy, setBusy] = useState<"" | "dn" | "si">("");
   const [mapError, setMapError] = useState<unknown>(null);
-  const [holdReason, setHoldReason] = useState("");
+  const [askHold, setAskHold] = useState(false);
   const [statusError, setStatusError] = useState<unknown>(null);
   const [woRows, setWoRows] = useState<WoRow[] | null>(null);
 
@@ -190,10 +191,11 @@ export default function SalesOrderDetail() {
     setStatusError(null);
     try {
       await setStatus.call({ name, status, reason });
-      setHoldReason("");
       await mutate();
+      return true;
     } catch (err) {
       setStatusError(err);
+      return false;
     }
   }
   const late = isLate(data);
@@ -296,10 +298,10 @@ export default function SalesOrderDetail() {
             menu={[
               {
                 key: "hold",
-                label: t("supp.onHold"),
+                label: t("act.hold"),
                 hidden: !(canHoldOrClose && !held),
-                disabled: setStatus.loading || !holdReason.trim(),
-                onClick: () => { void changeStatus("On Hold", holdReason); },
+                disabled: setStatus.loading,
+                onClick: () => setAskHold(true),
               },
               {
                 key: "resume",
@@ -328,10 +330,6 @@ export default function SalesOrderDetail() {
                 {!isNative() && (
                   <PrintLangButtons doctype={DT.salesOrder} name={name} />
                 )}
-                {canHoldOrClose && !held ? (
-                  <input className="ctl" value={holdReason} aria-label={t("act.holdReason")}
-                    onChange={(event) => setHoldReason(event.target.value)} />
-                ) : null}
               </>
             }
           />
@@ -408,6 +406,17 @@ export default function SalesOrderDetail() {
           <ErrorBox error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makeDn.error ?? makeSi.error ?? paymentRequest.error ?? inward.error} />
         )}
       </DocTabShell>
+      {askHold ? (
+        <HoldReasonDialog
+          busy={setStatus.loading}
+          onClose={() => setAskHold(false)}
+          onConfirm={async (reason) => {
+            const ok = await changeStatus("On Hold", reason);
+            if (ok) setAskHold(false);
+            return ok;
+          }}
+        />
+      ) : null}
     </>
   );
 }

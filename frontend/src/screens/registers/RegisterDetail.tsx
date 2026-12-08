@@ -7,12 +7,13 @@
  * Delivery Trip, Payment Request, and the two subcontracting documents.
  */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
 import DetailActions from "../../components/DetailActions";
 import DocTabShell from "../../components/DocTabShell";
-import { ErrorBox, Field, Loading, PageHead } from "../../components/ui";
+import { ErrorBox, Loading, PageHead } from "../../components/ui";
 import { t } from "../../i18n/strings";
 import { DT, METHOD } from "../../lib/frappe";
 import { useInsertMapped, useOpenMapped } from "../../lib/openMapped";
@@ -66,7 +67,7 @@ export default function RegisterDetail({ specKey }: { specKey: string }) {
   const makePay = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makePaymentEntryFromRequest);
   const statusSave = useSave();
   const deleteAction = useDeleteDraftAction({ doctype: spec.doctype, name, listPath: spec.path });
-  const [supplier, setSupplier] = useState("");
+  const [askSupplier, setAskSupplier] = useState(false);
   const [statusError, setStatusError] = useState<unknown>(null);
 
   const data = doc.data;
@@ -155,6 +156,13 @@ export default function RegisterDetail({ specKey }: { specKey: string }) {
                 disabled: busy,
                 onClick: () => { void payment.open(() => makePay.call({ source_name: name })); },
               },
+              {
+                key: "sq-rfq",
+                label: t("reg.ui.supplierQuotation"),
+                hidden: !(spec.doctype === "Request for Quotation" && data.docstatus === 1 && suppliers.length > 0),
+                disabled: busy,
+                onClick: () => setAskSupplier(true),
+              },
             ]}
             menu={[
               {
@@ -172,26 +180,6 @@ export default function RegisterDetail({ specKey }: { specKey: string }) {
                 onClick: () => { void setOpportunityStatus("Open"); },
               },
             ]}
-            extra={spec.doctype === "Request for Quotation" && data.docstatus === 1 && suppliers.length > 0 ? (
-              <>
-                <Field label={t("reg.ui.supplier")}>
-                  <select className="ctl" aria-label={t("reg.ui.supplier")} value={supplier} onChange={(event) => setSupplier(event.target.value)}>
-                    <option value="">—</option>
-                    {suppliers.map((row) => (
-                      <option key={row.supplier} value={row.supplier}>{row.supplier}</option>
-                    ))}
-                  </select>
-                </Field>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={busy || !supplier}
-                  onClick={() => void supplierQuote.open(() => makeSqFromRfq.call({ source_name: name, for_supplier: supplier }))}
-                >
-                  {t("reg.ui.supplierQuotation")}
-                </button>
-              </>
-            ) : null}
           />
         )}
       />
@@ -199,6 +187,57 @@ export default function RegisterDetail({ specKey }: { specKey: string }) {
       <DocTabShell doctype={spec.doctype} name={name} doc={data as unknown as Record<string, unknown>}>
         {actionError ? <ErrorBox error={actionError} /> : null}
       </DocTabShell>
+      {askSupplier ? (
+        <SupplierQuotationDialog
+          suppliers={suppliers}
+          busy={supplierQuote.busy}
+          onClose={() => setAskSupplier(false)}
+          onConfirm={(supplier) => {
+            setAskSupplier(false);
+            void supplierQuote.open(() => makeSqFromRfq.call({ source_name: name, for_supplier: supplier }));
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+function SupplierQuotationDialog({
+  suppliers,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  suppliers: SupplierRow[];
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (supplier: string) => void;
+}) {
+  const [supplier, setSupplier] = useState("");
+  return createPortal(
+    <div className="msgdlg-back" onMouseDown={() => { if (!busy) onClose(); }}>
+      <div className="msgdlg" role="dialog" aria-modal="true" aria-labelledby="rfq-sq-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="msgdlg-head">
+          <h2 id="rfq-sq-title">{t("reg.ui.supplierQuotation")}</h2>
+          <button type="button" className="msgdlg-x" aria-label={t("m.close")} disabled={busy} onClick={onClose}>×</button>
+        </div>
+        <form className="msgdlg-body" onSubmit={(event) => { event.preventDefault(); if (supplier) onConfirm(supplier); }}>
+          <label>
+            <span>{t("reg.ui.supplier")}</span>
+            <select className="ctl" required value={supplier} onChange={(event) => setSupplier(event.target.value)}>
+              <option value="">—</option>
+              {suppliers.map((row) => (
+                <option key={row.supplier} value={row.supplier}>{row.supplier}</option>
+              ))}
+            </select>
+          </label>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>{t("m.close")}</button>
+            <button type="submit" className="btn" disabled={busy || !supplier}>{t("mr.create")}</button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }

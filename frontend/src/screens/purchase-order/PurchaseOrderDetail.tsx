@@ -14,6 +14,7 @@ import { lineHasProductDiscount, productDiscountTotal, readDiscountBasis } from 
 import { Card, ErrorBox, Loading, PageHead, Pill, ReadRow } from "../../components/ui";
 import { FormLayout } from "../../components/form";
 import DetailActions from "../../components/DetailActions";
+import HoldReasonDialog from "../../components/HoldReasonDialog";
 import DocTabShell from "../../components/DocTabShell";
 import UpdateItems from "../../components/UpdateItems";
 import LineItems, { type LineField } from "../../components/LineItems";
@@ -69,7 +70,7 @@ export default function PurchaseOrderDetail() {
   const paymentRequest = useOpenMapped("/payment-requests");
   const subcontract = useOpenMapped("/subcontracting-orders");
   const [busy, setBusy] = useState<"" | "pr" | "pi">("");
-  const [holdReason, setHoldReason] = useState("");
+  const [askHold, setAskHold] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
   const [statusError, setStatusError] = useState<unknown>(null);
   const [dropRows, setDropRows] = useState<{ name: string; item_code?: string; qty?: number; received_qty?: number; qty_change: number; selected: boolean }[] | null>(null);
@@ -143,10 +144,11 @@ export default function PurchaseOrderDetail() {
     setStatusError(null);
     try {
       await setStatus.call({ name, status, reason });
-      setHoldReason("");
       await mutate();
+      return true;
     } catch (err) {
       setStatusError(err);
+      return false;
     }
   }
 
@@ -235,10 +237,10 @@ export default function PurchaseOrderDetail() {
               menu={[
                 {
                   key: "hold",
-                  label: t("supp.onHold"),
+                  label: t("act.hold"),
                   hidden: !(canChange && !held),
-                  disabled: setStatus.loading || !holdReason.trim(),
-                  onClick: () => { void changeStatus("On Hold", holdReason); },
+                  disabled: setStatus.loading,
+                  onClick: () => setAskHold(true),
                 },
                 {
                   key: "resume",
@@ -267,14 +269,6 @@ export default function PurchaseOrderDetail() {
                   {!isNative() && (
                     <PrintLangButtons doctype={DT.purchaseOrder} name={name} />
                   )}
-                  {canChange && !held ? (
-                    <input
-                      className="ctl"
-                      value={holdReason}
-                      aria-label={t("act.holdReason")}
-                      onChange={(event) => setHoldReason(event.target.value)}
-                    />
-                  ) : null}
                 </>
               }
             />
@@ -400,6 +394,17 @@ export default function PurchaseOrderDetail() {
         </Card>
       </FormLayout>
       </DocTabShell>
+      {askHold ? (
+        <HoldReasonDialog
+          busy={setStatus.loading}
+          onClose={() => setAskHold(false)}
+          onConfirm={async (reason) => {
+            const ok = await changeStatus("On Hold", reason);
+            if (ok) setAskHold(false);
+            return ok;
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -3,6 +3,7 @@
  * API: taxmate.api.resource.get; taxmate.api.quotation.make_sales_order; workflow submit/cancel.
  */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
@@ -53,7 +54,7 @@ export default function QuotationDetail() {
   const makeSO = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeQuotationSO);
   const [mapBusy, setMapBusy] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
-  const [lostReason, setLostReason] = useState("");
+  const [askLost, setAskLost] = useState(false);
   const declareLost = useFrappePostCall(METHOD.declareQuotationLost);
   const orderAllowed = useFrappeGetCall<{ message: { allowed?: number } }>(
     METHOD.quotationSalesOrderAllowed,
@@ -134,10 +135,8 @@ export default function QuotationDetail() {
                 key: "lost",
                 label: t("act.setLost"),
                 hidden: !(canOrder && canWrite(session)),
-                disabled: !lostReason || declareLost.loading,
-                onClick: () => {
-                  void declareLost.call({ name, lost_reason: lostReason }).then(() => mutate()).catch(() => undefined);
-                },
+                disabled: declareLost.loading,
+                onClick: () => setAskLost(true),
               },
             ]}
             extra={
@@ -145,9 +144,6 @@ export default function QuotationDetail() {
                 {!isNative() && (
                   <PrintLangButtons doctype={DT.quotation} name={name} />
                 )}
-                {canOrder && canWrite(session) ? (
-                  <LinkField doctype="Quotation Lost Reason" value={lostReason} onChange={setLostReason} />
-                ) : null}
               </>
             }
           />
@@ -227,6 +223,78 @@ export default function QuotationDetail() {
         </Card>
       </FormLayout>
       </DocTabShell>
+      {askLost ? (
+        <LostQuotationDialog
+          busy={declareLost.loading}
+          onClose={() => setAskLost(false)}
+          onConfirm={async (lostReason, detailedReason) => {
+            try {
+              await declareLost.call({
+                name,
+                lost_reason: lostReason,
+                detailed_reason: detailedReason || undefined,
+              });
+              setAskLost(false);
+              await mutate();
+            } catch {
+              /* declareLost.error is shown on the page */
+            }
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+function LostQuotationDialog({
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (lostReason: string, detailedReason: string) => Promise<void>;
+}) {
+  const [lostReason, setLostReason] = useState("");
+  const [detailed, setDetailed] = useState("");
+  return createPortal(
+    <div className="msgdlg-back" onMouseDown={() => { if (!busy) onClose(); }}>
+      <div
+        className="msgdlg"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lost-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="msgdlg-head">
+          <h2 id="lost-title">{t("act.setLost")}</h2>
+          <button type="button" className="msgdlg-x" aria-label={t("m.close")} disabled={busy} onClick={onClose}>×</button>
+        </div>
+        <form
+          className="msgdlg-body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!lostReason.trim() || busy) return;
+            void onConfirm(lostReason.trim(), detailed.trim());
+          }}
+        >
+          <label style={{ display: "grid", gap: 6 }}>
+            <span>{t("txn.chooseReason")}</span>
+            <LinkField doctype="Quotation Lost Reason" value={lostReason} onChange={setLostReason} />
+          </label>
+          <label style={{ display: "grid", gap: 6, marginTop: 12 }}>
+            <span>{t("act.detailedReason")}</span>
+            <textarea className="ctl" rows={3} value={detailed} onChange={(event) => setDetailed(event.target.value)} />
+          </label>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>{t("m.close")}</button>
+            <button type="submit" className="btn" disabled={busy || !lostReason.trim()}>
+              {busy ? t("soc.saving") : t("act.declareLost")}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }
