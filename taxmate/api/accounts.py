@@ -115,6 +115,11 @@ def get_item_details(ctx=None, doc=None, for_validate=False, overwrite_warehouse
 	assert_allowed_doctype("Item")
 	if not frappe.has_permission("Item", "read", ctx["item_code"]):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	active = get_default_company()
+	if not isinstance(ctx.get("company"), str) or not ctx.get("company"):
+		ctx["company"] = active
+	elif active and ctx["company"] != active:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	assert_company_read(ctx.get("company"))
 	if frappe.get_meta("Item").has_field("custom_company"):
 		item_company = frappe.db.get_value("Item", ctx["item_code"], "custom_company")
@@ -166,7 +171,44 @@ def get_item_details(ctx=None, doc=None, for_validate=False, overwrite_warehouse
 
 		if not flt(out.get("rate")) and flt(out.get("price_list_rate")):
 			out["rate"] = out["price_list_rate"]
+		_keep_company_line_defaults(out, ctx.get("company"), ctx.get("item_code"))
 	return out
+
+
+# Links Desk copies onto a line. Each one belongs to exactly one company.
+_LINE_COMPANY_LINKS = (
+	("warehouse", "Warehouse"),
+	("target_warehouse", "Warehouse"),
+	("from_warehouse", "Warehouse"),
+	("cost_center", "Cost Center"),
+	("income_account", "Account"),
+	("expense_account", "Account"),
+	("discount_account", "Account"),
+	("provisional_expense_account", "Account"),
+)
+
+
+def _owned_by_company(doctype: str, name: str, company: str) -> bool:
+	owner = frappe.db.get_value(doctype, name, "company")
+	return bool(owner) and owner == company
+
+
+def _keep_company_line_defaults(out: dict, company: str | None, item_code: str | None) -> None:
+	"""Drop a warehouse or account from another company, then use this company's item default."""
+	if not company:
+		return
+	for field, doctype in _LINE_COMPANY_LINKS:
+		value = out.get(field)
+		if isinstance(value, str) and value and not _owned_by_company(doctype, value, company):
+			out[field] = None
+	if item_code and not out.get("warehouse"):
+		default = frappe.db.get_value(
+			"Item Default",
+			{"parent": item_code, "company": company},
+			"default_warehouse",
+		)
+		if isinstance(default, str) and default and _owned_by_company("Warehouse", default, company):
+			out["warehouse"] = default
 
 
 @frappe.whitelist()

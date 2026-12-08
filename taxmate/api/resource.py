@@ -455,6 +455,32 @@ def _restore_missing_mandatory(doc: dict) -> dict:
 	return doc
 
 
+def _refuse_foreign_line_links(doc: dict) -> None:
+	"""A sales or purchase line cannot keep another company's warehouse or account."""
+	company = doc.get("company") or get_default_company()
+	items = doc.get("items")
+	if not isinstance(company, str) or not company or not isinstance(items, list):
+		return
+	checks = (
+		("warehouse", "Warehouse", _("Warehouse")),
+		("cost_center", "Cost Center", _("Cost Center")),
+		("income_account", "Account", _("Income Account")),
+		("expense_account", "Account", _("Expense Account")),
+	)
+	for idx, row in enumerate(items, start=1):
+		if not isinstance(row, dict):
+			continue
+		for field, doctype, label in checks:
+			value = row.get(field)
+			if not isinstance(value, str) or not value:
+				continue
+			owner = frappe.db.get_value(doctype, value, "company")
+			if owner and owner != company:
+				frappe.throw(
+					_("Row {0}: {1} {2} does not belong to company {3}").format(idx, label, value, company)
+				)
+
+
 def _ensure_desk_price_list(doc: dict) -> dict:
 	"""Fill Price List the way Desk does when the form did not send one.
 
@@ -510,6 +536,7 @@ def insert(doc=None):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment":
 		from taxmate.utils.mode_of_payment import reject_foreign_mode_rows
 
@@ -522,6 +549,7 @@ def save(doc):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
 		from taxmate.utils.mode_of_payment import save_mode_of_payment
 
