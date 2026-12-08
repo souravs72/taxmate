@@ -57,6 +57,38 @@ def assert_company_read(company: str | None) -> None:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
+def _refuse_outside_active_company(doctype: str, name: str | None = None, doc: dict | None = None) -> None:
+	"""The header company is the only company a read or write may touch.
+
+	Lists already filter. Opening or saving by name must do the same, including
+	for a System Manager, who would otherwise pass Frappe's own permission check.
+	A blank company on a strict master is not this company's document.
+	"""
+	if not doctype or doctype == "Company" or not frappe.db.exists("DocType", doctype):
+		return
+	field = owning_company_field(doctype)
+	if not field:
+		return
+	active = get_default_company()
+	if not active:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	fieldname, required = field
+	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
+
+	strict = required or doctype in STRICT_CUSTOM_COMPANY
+	if doc is not None and fieldname in doc:
+		incoming = doc.get(fieldname)
+		if incoming and str(incoming) != active:
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not isinstance(name, str) or not name or not frappe.db.exists(doctype, name):
+		return
+	stored = frappe.db.get_value(doctype, name, fieldname)
+	if stored and str(stored) != active:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if strict and not stored:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
 def require_login() -> None:
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Login required"), frappe.AuthenticationError)
@@ -302,6 +334,8 @@ def get(doctype, name=None, filters=None, parent=None):
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
 	_adopt_active_company_for_doc(doctype, name)
+	if isinstance(name, str) and name:
+		_refuse_outside_active_company(doctype, name)
 	if doctype == "Mode of Payment" and name:
 		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
 
@@ -392,11 +426,90 @@ def _stamp_company_if_missing(doc: dict) -> dict:
 	return doc
 
 
+def _restore_missing_mandatory(doc: dict) -> dict:
+	"""An edit sends the fields on the form. Mandatory fields Desk still requires stay as stored."""
+	doctype = doc.get("doctype")
+	name = doc.get("name")
+	if not isinstance(doctype, str) or not isinstance(name, str) or not name.strip():
+		return doc
+	if not frappe.db.exists("DocType", doctype) or not frappe.db.exists(doctype, name):
+		return doc
+	from frappe.model import no_value_fields, table_fields
+
+	meta = frappe.get_meta(doctype)
+	missing = [
+		df.fieldname
+		for df in meta.fields
+		if cint(df.reqd)
+		and df.fieldtype not in no_value_fields
+		and df.fieldtype not in table_fields
+		and doc.get(df.fieldname) in (None, "")
+	]
+	if not missing:
+		return doc
+	stored = frappe.db.get_value(doctype, name, missing, as_dict=True) or {}
+	for fieldname in missing:
+		value = stored.get(fieldname)
+		if value not in (None, ""):
+			doc[fieldname] = value
+	return doc
+
+
+def _ensure_desk_price_list(doc: dict) -> dict:
+	"""Fill Price List the way Desk does when the form did not send one.
+
+	Party default, then Selling Settings or Buying Settings. Price List Currency
+	and its exchange rate are mandatory beside it on a delivery note.
+	"""
+	_refuse_outside_active_company(doc.get("doctype"), doc.get("name"), doc)
+	doc = _restore_missing_mandatory(doc)
+	doctype = doc.get("doctype")
+	if not isinstance(doctype, str) or not frappe.db.exists("DocType", doctype):
+		return doc
+	meta = frappe.get_meta(doctype)
+	if meta.has_field("selling_price_list"):
+		fieldname = "selling_price_list"
+		party_type, party_field, settings = "Customer", "customer", "Selling Settings"
+	elif meta.has_field("buying_price_list"):
+		fieldname = "buying_price_list"
+		party_type, party_field, settings = "Supplier", "supplier", "Buying Settings"
+	else:
+		return doc
+	if not doc.get(fieldname):
+		party = doc.get(party_field)
+		default = None
+		if isinstance(party, str) and party and frappe.db.exists(party_type, party):
+			party_company = None
+			if frappe.get_meta(party_type).has_field("custom_company"):
+				party_company = frappe.db.get_value(party_type, party, "custom_company")
+			active = doc.get("company") or get_default_company()
+			if party_company and active and str(party_company) != str(active):
+				frappe.throw(_("Not permitted"), frappe.PermissionError)
+			default = frappe.db.get_value(party_type, party, "default_price_list")
+		if not default:
+			default = frappe.db.get_single_value(settings, fieldname)
+		if default:
+			doc[fieldname] = default
+	if doc.get(fieldname) and meta.has_field("price_list_currency") and not doc.get("price_list_currency"):
+		doc["price_list_currency"] = frappe.db.get_value("Price List", doc[fieldname], "currency")
+	if meta.has_field("plc_conversion_rate") and not doc.get("plc_conversion_rate"):
+		company = doc.get("company") if isinstance(doc.get("company"), str) else None
+		company_currency = frappe.db.get_value("Company", company, "default_currency") if company else None
+		price_currency = doc.get("price_list_currency")
+		if not price_currency or price_currency == company_currency:
+			doc["plc_conversion_rate"] = 1
+		elif company_currency:
+			from erpnext.setup.utils import get_exchange_rate
+
+			doc["plc_conversion_rate"] = get_exchange_rate(price_currency, company_currency) or 1
+	return doc
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
 def insert(doc=None):
 	require_login()
 	require_company_entitlement()
-	doc = _apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc)))
+	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
 	if doc.get("doctype") == "Mode of Payment":
 		from taxmate.utils.mode_of_payment import reject_foreign_mode_rows
 
@@ -408,7 +521,7 @@ def insert(doc=None):
 def save(doc):
 	require_login()
 	require_company_entitlement()
-	doc = _apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc)))
+	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
 	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
 		from taxmate.utils.mode_of_payment import save_mode_of_payment
 

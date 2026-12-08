@@ -270,6 +270,10 @@ def assign_master_company(doc, method=None) -> None:
 
 	if doc.doctype not in (SOFT_CUSTOM_COMPANY | STRICT_CUSTOM_COMPANY):
 		return
+	if doc.doctype == "Mode of Payment":
+		from taxmate.utils.mode_of_payment import preserve_other_company_accounts
+
+		preserve_other_company_accounts(doc)
 	if not getattr(doc, "meta", None) or not doc.meta.has_field("custom_company"):
 		return
 	if doc.get("custom_company"):

@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 from taxmate.utils.company import get_default_company
+
+_MOP_TYPES = frozenset({"Cash", "Bank", "General"})
 
 
 def bank_account_for_mode(company: str, mode_of_payment: str) -> dict:
@@ -79,43 +82,74 @@ def reject_foreign_mode_rows(doc: dict) -> dict:
 	return doc
 
 
+def preserve_other_company_accounts(doc, method=None) -> None:
+	"""Restore other companies' rows after the permission check and before the write."""
+	if getattr(doc, "doctype", None) != "Mode of Payment" or not doc.get("name"):
+		return
+	is_new = getattr(doc, "is_new", None)
+	if callable(is_new) and is_new():
+		return
+	if not frappe.db.exists("Mode of Payment", doc.name):
+		return
+	from taxmate.utils.company import _unrestricted
+
+	flags = getattr(doc, "flags", None)
+	scoped = bool(flags and flags.get("taxmate_company_scoped_save")) or not _unrestricted()
+	if not scoped:
+		return
+	active = get_default_company()
+	if not active:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	incoming = list(doc.get("accounts") or [])
+	for row in incoming:
+		company = row.get("company")
+		if company and company != active:
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+	existing = frappe.get_all(
+		"Mode of Payment Account",
+		filters={"parent": doc.name, "parenttype": "Mode of Payment"},
+		fields=["company", "default_account"],
+	)
+	doc.set("accounts", [])
+	for row in existing:
+		if row.company and row.company != active:
+			doc.append("accounts", {"company": row.company, "default_account": row.default_account})
+	for row in incoming:
+		account = row.get("default_account")
+		if row.get("company") == active and account:
+			doc.append("accounts", {"company": active, "default_account": account})
+
+
 def save_mode_of_payment(doc: dict) -> dict:
-	"""Update the shared mode without dropping other companies' account rows."""
+	"""Update type, enabled, and this company's account rows."""
 	if not frappe.has_permission("Mode of Payment", "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	name = doc.get("name")
-	if not name or not frappe.db.exists("Mode of Payment", name):
+	if not isinstance(name, str) or not name.strip() or not frappe.db.exists("Mode of Payment", name):
 		frappe.throw(
 			_("Document {0} {1} not found").format(_("Mode of Payment"), name or ""),
 			frappe.DoesNotExistError,
 		)
+	name = name.strip()
 	active = get_default_company()
 	if not active:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	_refuse_other_company_mode(name, active)
 	reject_foreign_mode_rows(doc)
 
-	current = frappe.get_doc("Mode of Payment", name)
-	kept = [row for row in (current.get("accounts") or []) if row.company and row.company != active]
-	updates = {
-		key: value
-		for key, value in doc.items()
-		if key not in {"doctype", "name", "accounts", "custom_company"}
-	}
-	current.update(updates)
+	current = frappe.get_doc("Mode of Payment", name, for_update=True)
+	if doc.get("type"):
+		if doc.get("type") not in _MOP_TYPES:
+			frappe.throw(_("Mode of Payment type is invalid"))
+		current.type = doc.get("type")
+	if "enabled" in doc:
+		current.enabled = cint(doc.get("enabled"))
 	current.set("accounts", [])
-	for row in kept:
-		current.append("accounts", {"company": row.company, "default_account": row.default_account})
 	for row in doc.get("accounts") or []:
-		if isinstance(row, dict) and row.get("company") and row.get("default_account"):
-			current.append(
-				"accounts",
-				{"company": row.get("company"), "default_account": row.get("default_account")},
-			)
-	# The reattached rows belong to other companies. The permission walk would
-	# refuse them and name those companies. The checks above already limited
-	# the caller's own rows.
-	current.save(ignore_permissions=True)
+		if isinstance(row, dict) and row.get("default_account"):
+			current.append("accounts", {"company": active, "default_account": row.get("default_account")})
+	current.flags.taxmate_company_scoped_save = True
+	current.save()
 	return mode_of_payment_for_active_company(current.name)
 
 

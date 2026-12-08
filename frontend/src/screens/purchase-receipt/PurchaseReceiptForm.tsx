@@ -10,7 +10,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales, canWrite } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, partyKeptWhenNotRepricing, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { ExchangeRateField, LineTrack, PartyFields } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead, SumRow } from "../../components/ui";
@@ -79,7 +79,11 @@ export default function PurchaseReceiptForm() {
     if (!supplier) return;
     void txn.fetchParty(supplier, postingDate).then(async (m) => {
       if (!m) return;
-      if (skipReprice) { setSkipReprice(false); return; }
+      if (skipReprice) {
+        setSkipReprice(false);
+        setParty((saved) => partyKeptWhenNotRepricing(saved, m));
+        return;
+      }
       setParty(m);
       if (m.taxes_and_charges) setTaxTemplate(m.taxes_and_charges);
       const cur = m.currency || session.currency || "";

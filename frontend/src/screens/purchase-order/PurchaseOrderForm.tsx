@@ -10,7 +10,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
-import { applyLineRate, itemDisplayLabel, linePayload, mappedTaxTemplate, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { applyLineRate, itemDisplayLabel, linePayload, mappedTaxTemplate, orderDiscountFields, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead } from "../../components/ui";
@@ -89,7 +89,11 @@ export default function PurchaseOrderForm() {
     if (!supplier) return;
     void txn.fetchParty(supplier, orderDate).then(async (m) => {
       if (!m) return;
-      if (skipReprice && isEdit) { setSkipReprice(false); return; }
+      if (skipReprice && isEdit) {
+        setSkipReprice(false);
+        setParty((saved) => partyKeptWhenNotRepricing(saved, m));
+        return;
+      }
       if (skipReprice) setSkipReprice(false);
       setParty(m);
       if (m.taxes_and_charges) setTaxTemplate(m.taxes_and_charges);
