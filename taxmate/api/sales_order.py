@@ -386,7 +386,28 @@ def make_material_request(source_name: str):
 		"erpnext.selling.doctype.sales_order.sales_order", "make_material_request"
 	)
 
-	return _as_data(erp_make_material_request(name))
+	mapped = erp_make_material_request(name)
+	# Desk copies the sales delivery date onto Required By and leaves Transaction
+	# Date as today. A delivery date already past fails
+	# BuyingController.validate_schedule_date on insert. Bring Required By
+	# forward to the transaction date, which is the value Desk accepts.
+	_required_by_not_before_transaction(mapped)
+	return _as_data(mapped)
+
+
+def _required_by_not_before_transaction(doc) -> None:
+	"""Keep each line's Required By on or after the Material Request date."""
+	tx = doc.get("transaction_date") if doc else None
+	if not tx:
+		return
+	tx_date = getdate(tx)
+	for row in doc.get("items") or []:
+		needed = row.get("schedule_date")
+		if needed and getdate(needed) < tx_date:
+			row.schedule_date = tx
+	dated = [row.schedule_date for row in (doc.get("items") or []) if row.get("schedule_date")]
+	if dated:
+		doc.schedule_date = min(dated, key=getdate)
 
 
 @frappe.whitelist(methods=["POST"])

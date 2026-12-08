@@ -403,7 +403,7 @@ export default function SalesOrderDetail() {
         }
       >
         {(mapError || statusError || makeDn.error || makeSi.error || paymentRequest.error || inward.error || submitCall.error || cancelCall.error || amendCall.error) && (
-          <ErrorBox error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makeDn.error ?? makeSi.error ?? paymentRequest.error ?? inward.error} />
+          <ErrorBox heading={false} error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makeDn.error ?? makeSi.error ?? paymentRequest.error ?? inward.error} />
         )}
       </DocTabShell>
       {askHold ? (

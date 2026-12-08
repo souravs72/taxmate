@@ -23,6 +23,29 @@ _MOVED = (
 )
 
 
+class TestRequiredBy(unittest.TestCase):
+	def test_past_delivery_date_moves_up_to_the_request_date(self):
+		from taxmate.api.sales_order import _required_by_not_before_transaction
+
+		class Bag(dict):
+			def __getattr__(self, key):
+				try:
+					return self[key]
+				except KeyError as exc:
+					raise AttributeError(key) from exc
+
+			def __setattr__(self, key, value):
+				self[key] = value
+
+		row = Bag(schedule_date="2026-11-06")
+		later = Bag(schedule_date="2026-12-20")
+		doc = Bag(transaction_date="2026-12-08", schedule_date=None, items=[row, later])
+		_required_by_not_before_transaction(doc)
+		self.assertEqual(row.schedule_date, "2026-12-08")
+		self.assertEqual(later.schedule_date, "2026-12-20")
+		self.assertEqual(str(doc.schedule_date), "2026-12-08")
+
+
 class TestErpMapper(unittest.TestCase):
 	def test_create_buttons_resolve(self):
 		for controller, name in _MOVED:
