@@ -116,6 +116,11 @@ def get_item_details(ctx=None, doc=None, for_validate=False, overwrite_warehouse
 	if not frappe.has_permission("Item", "read", ctx["item_code"]):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	assert_company_read(ctx.get("company"))
+	if frappe.get_meta("Item").has_field("custom_company"):
+		item_company = frappe.db.get_value("Item", ctx["item_code"], "custom_company")
+		active = ctx.get("company") or get_default_company()
+		if item_company and active and str(item_company) != str(active):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	if ctx.get("company") and not ctx.get("currency"):
 		ctx["currency"] = frappe.get_cached_value("Company", ctx["company"], "default_currency")

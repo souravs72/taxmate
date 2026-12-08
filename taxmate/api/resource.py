@@ -710,6 +710,8 @@ def search_link(
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
 	filters, _or = scope_to_active_company(doctype, filters, None)
+	if doctype == "Item":
+		filters = _item_for_active_company(filters)
 	from frappe.desk.search import search_link as desk_search_link
 
 	return desk_search_link(
@@ -724,6 +726,34 @@ def search_link(
 
 _VERSION_VALUE_MAX = 240
 _VERSION_LIMIT_MAX = 100
+
+
+def _item_for_active_company(filters):
+	"""Sales and purchase item search stays inside the header company.
+
+	Item is a soft master, so an unscoped link search returned every company's
+	items. A line may pick only items tagged to the company in the header.
+	"""
+	company = get_default_company()
+	if not company:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	filters = _parse(filters)
+	if isinstance(filters, dict):
+		chosen = filters.get("custom_company")
+		if chosen and str(chosen) != company:
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		filters["custom_company"] = company
+		return filters
+	rows = [list(row) for row in (filters or []) if isinstance(row, list | tuple)]
+	for row in rows:
+		field = row[1] if len(row) >= 4 else row[0]
+		if field != "custom_company":
+			continue
+		if str(row[-1]) != company:
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		return rows
+	rows.append(["custom_company", "=", company])
+	return rows
 
 
 def _version_display(value: Any) -> str:

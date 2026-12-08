@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
 import { METHOD } from "../lib/frappe";
+import { itemPickerFilters } from "../lib/txn";
 import { t } from "../i18n/strings";
 import { ErrorBox } from "./ui";
 import LinkField from "./LinkField";
@@ -134,7 +135,7 @@ export default function UpdateItems({ open, onClose, doctype, name, items, onSav
               {row.name ? (
                 <span className="ctl readonly">{row.item_code}</span>
               ) : (
-                <LinkField doctype="Item" value={row.item_code || ""} onChange={(item) => patch(index, { item_code: item })} />
+                <LinkField doctype="Item" value={row.item_code || ""} filters={itemPickerFilters(undefined, doctype === "Purchase Order" || doctype === "Supplier Quotation" ? "buying" : "selling")} onChange={(item) => patch(index, { item_code: item })} />
               )}
               <input className="ctl" type="number" aria-label={t("common.quantity")} value={row.qty ?? ""}
                 onChange={(event) => patch(index, { qty: Number(event.target.value) })} />

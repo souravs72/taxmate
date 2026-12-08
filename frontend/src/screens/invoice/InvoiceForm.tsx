@@ -12,7 +12,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { INV_PILL_CLASS, invoiceUiStatus } from "../../lib/status";
-import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useCreditBalance, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
+import { applyLineRate, itemDisplayLabel, linePayload, mappedItem, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, useCreditBalance, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
 import { CreditLimitNotice, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
@@ -556,7 +556,7 @@ export default function InvoiceForm() {
                   render: (l, i) => (
                     <>
                       {locked ? itemDisplayLabel(l.item_code, l.item_name) : (
-                        <LinkField doctype={DT.item} value={l.item_code} displayValue={itemDisplayLabel(l.item_code, l.item_name)} onChange={(v) => void pickItem(i, v)} />
+                        <LinkField doctype={DT.item} value={l.item_code} displayValue={itemDisplayLabel(l.item_code, l.item_name)} filters={itemPickerFilters(company, "selling")} onChange={(v) => void pickItem(i, v)} />
                       )}
                       <LineTrack
                         line={l}
