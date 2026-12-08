@@ -302,6 +302,10 @@ def get(doctype, name=None, filters=None, parent=None):
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
 	_adopt_active_company_for_doc(doctype, name)
+	if doctype == "Mode of Payment" and name:
+		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
+
+		return mode_of_payment_for_active_company(name)
 	return client_get(doctype, name=name, filters=filters, parent=parent)
 
 
@@ -392,14 +396,24 @@ def _stamp_company_if_missing(doc: dict) -> dict:
 def insert(doc=None):
 	require_login()
 	require_company_entitlement()
-	return client_insert(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	doc = _apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc)))
+	if doc.get("doctype") == "Mode of Payment":
+		from taxmate.utils.mode_of_payment import reject_foreign_mode_rows
+
+		reject_foreign_mode_rows(doc)
+	return client_insert(doc)
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
 def save(doc):
 	require_login()
 	require_company_entitlement()
-	return client_save(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	doc = _apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc)))
+	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
+		from taxmate.utils.mode_of_payment import save_mode_of_payment
+
+		return save_mode_of_payment(doc)
+	return client_save(doc)
 
 
 # Desk list bulk delete runs sync for ≤10 names; TaxMate SPA stays sync with a

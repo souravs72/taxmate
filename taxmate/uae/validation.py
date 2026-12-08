@@ -274,6 +274,13 @@ def assign_master_company(doc, method=None) -> None:
 		return
 	if doc.get("custom_company"):
 		return
+	if doc.doctype == "Mode of Payment":
+		# One account row tags the mode to that company. Several companies share
+		# the mode; tagging it would hide it from the others.
+		companies = {row.get("company") for row in (doc.get("accounts") or []) if row.get("company")}
+		if len(companies) == 1:
+			doc.custom_company = next(iter(companies))
+		return
 	if doc.doctype == "Batch" and doc.get("item"):
 		item_co = None
 		if frappe.get_meta("Item").has_field("custom_company"):

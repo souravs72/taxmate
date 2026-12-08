@@ -81,7 +81,7 @@ export default function ModeOfPaymentForm() {
       .filter((r) => r.company && r.default_account)
       .map((r) => ({
         doctype: "Mode of Payment Account",
-        company: r.company,
+        company,
         default_account: r.default_account,
       }));
     try {
@@ -183,16 +183,8 @@ export default function ModeOfPaymentForm() {
             fields={[
               {
                 key: "company", label: t("mop.col.company"), slot: "title",
-                render: (row, idx) => (
-                  <LinkField
-                    doctype="Company"
-                    value={row.company}
-                    onChange={(v) =>
-                      setAccounts((rows) =>
-                        rows.map((r, i) => (i === idx ? { ...r, company: v } : r)),
-                      )
-                    }
-                  />
+                render: () => (
+                  <input className="ctl" value={company} readOnly aria-label={t("mop.col.company")} />
                 ),
               },
               {
@@ -202,9 +194,9 @@ export default function ModeOfPaymentForm() {
                     doctype="Account"
                     value={row.default_account}
                     filters={
-                      row.company
+                      company
                         ? [
-                            ["company", "=", row.company],
+                            ["company", "=", company],
                             ["is_group", "=", 0],
                             ["account_type", "in", ["Bank", "Cash"]],
                           ]

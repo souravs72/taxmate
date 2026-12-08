@@ -773,13 +773,9 @@ def resolve_payment_accounts(
 	(payment_entry.js:472). This does it on the server instead, so the
 	Receive -> paid_to / Pay -> paid_from mapping lives in one place.
 
-	It also closes two gaps in the underlying ERPNext helpers:
-
-	* ``get_default_bank_cash_account`` has no permission check and accepts any
-	  company, so a user could read another company's default bank account.
-	  ``assert_company_read`` fixes that.
-	* the same helper computes an account balance by default. The form does not
-	  need it, so ``fetch_balance=False`` keeps it off the wire.
+	The bank leg is read from this company's Mode of Payment Account row.
+	Loading the Mode of Payment document would also load every other company's
+	row and refuse the payment.
 	"""
 	require_login()
 	if payment_type not in ("Receive", "Pay"):
@@ -790,24 +786,18 @@ def resolve_payment_accounts(
 	if not frappe.has_permission("Payment Entry", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 	from erpnext.accounts.doctype.payment_entry.payment_entry import (
 		get_party_details as pe_party_details,
 	)
+	from taxmate.utils.mode_of_payment import bank_account_for_mode
 
 	# Party leg. This helper does its own has_permission on the party.
 	party_details = pe_party_details(company, party_type, party, frappe.utils.today())
 
-	# Bank / cash leg.
-	bank = get_default_bank_cash_account(company, mode_of_payment=mode_of_payment, fetch_balance=False) or {}
+	# This company's row only. Loading the Mode of Payment itself walks every
+	# company's account row and refuses the payment when another company is present.
+	bank = bank_account_for_mode(company, mode_of_payment)
 	bank_account = bank.get("account")
-	if not bank_account:
-		frappe.throw(
-			_("Set a default account for Mode of Payment {0} in company {1}.").format(
-				mode_of_payment, company
-			),
-			title=_("Mode of Payment"),
-		)
 
 	bank_leg = "paid_to" if payment_type == "Receive" else "paid_from"
 	party_leg = "paid_from" if payment_type == "Receive" else "paid_to"
@@ -929,9 +919,9 @@ def resolve_internal_transfer_accounts(company: str, mode_of_payment: str) -> di
 	if not frappe.has_permission("Payment Entry", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
+	from taxmate.utils.mode_of_payment import bank_account_for_mode
 
-	bank = get_default_bank_cash_account(company, mode_of_payment=mode_of_payment, fetch_balance=False) or {}
+	bank = bank_account_for_mode(company, mode_of_payment)
 	bank_account = bank.get("account")
 	if not bank_account:
 		frappe.throw(
