@@ -250,7 +250,7 @@ export default function SalesOrderCreate() {
       shipping_address_name: party.shipping_address_name,
       contact_person: party.contact_person,
       ...orderDiscountFields(discountPct, discountOn),
-      items: lines.filter((l) => l.item_code).map((l) => ({ ...linePayload(l), delivery_date: l.delivery_date || deliveryDate })),
+      items: lines.filter((l) => l.item_code).map((l) => ({ ...linePayload(l, ["income_account", "expense_account"]), delivery_date: l.delivery_date || deliveryDate })),
     };
   }, [customer, orderDate, deliveryDate, company, emirate, taxTemplate, party, session.currency, lines, conversionRate, discountPct, discountOn]);
 
@@ -305,7 +305,7 @@ export default function SalesOrderCreate() {
             mode_of_payment: r.mode_of_payment,
           }))
         : undefined,
-      items: lines.map((l) => ({ ...linePayload(l), delivery_date: l.delivery_date || deliveryDate })),
+      items: lines.map((l) => ({ ...linePayload(l, ["income_account", "expense_account"]), delivery_date: l.delivery_date || deliveryDate })),
     };
     let finalName: string;
     if (isEdit && editName) {
@@ -537,6 +537,7 @@ export default function SalesOrderCreate() {
                   <TxnLineDetails
                     line={l}
                     company={company}
+                    account="none"
                     dateField="delivery_date"
                     dateLabel={t("f.deliveryDate")}
                     onChange={(patch) => {

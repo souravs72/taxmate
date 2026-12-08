@@ -183,7 +183,7 @@ export default function QuotationForm() {
       selling_price_list: party.selling_price_list,
       currency: party.currency || session.currency,
       conversion_rate: conversionRate,
-      items: lines.filter((l) => l.item_code).map((l) => linePayload(l)),
+      items: lines.filter((l) => l.item_code).map((l) => linePayload(l, ["income_account", "expense_account", "cost_center", "delivery_date"])),
     };
   }, [customer, txDate, validTill, company, emirate, taxTemplate, paymentTerms, discountPct, discountOn, tcName, party, session.currency, conversionRate, lines]);
 
@@ -240,7 +240,7 @@ export default function QuotationForm() {
         customer_address: party.customer_address,
         shipping_address_name: party.shipping_address_name,
         contact_person: party.contact_person,
-        items: lines.map((l) => linePayload(l)),
+        items: lines.map((l) => linePayload(l, ["income_account", "expense_account", "cost_center", "delivery_date"])),
       };
       const docname = isNew
         ? (await create.createDoc(DT.quotation, payload) as { name: string }).name
@@ -419,6 +419,8 @@ export default function QuotationForm() {
                   <TxnLineDetails
                     line={l}
                     company={session.company}
+                    account="none"
+                    showCostCenter={false}
                     onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
                   />
                 ),

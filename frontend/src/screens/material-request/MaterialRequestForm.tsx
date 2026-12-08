@@ -18,6 +18,7 @@ import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { FormActions, FormLayout, ReadinessCard } from "../../components/form";
 import LinkField from "../../components/LinkField";
+import { WarehouseQtyNote } from "../../components/txnFields";
 import LineItems, { type LineField } from "../../components/LineItems";
 
 const MR_TYPES = ["Purchase", "Material Transfer", "Material Issue", "Manufacture", "Subcontracting", "Customer Provided"] as const;
@@ -229,7 +230,12 @@ export default function MaterialRequestForm() {
               {
                 key: "item", label: t("f.itemCode"), slot: "title", td: { minWidth: 180 },
                 render: (l, i) => (
-                  <LinkField doctype={DT.item} value={l.item_code} onChange={(v) => void pickItem(i, v)} />
+                  <>
+                    <LinkField doctype={DT.item} value={l.item_code}
+                      filters={session.company ? [["disabled", "=", 0], ["custom_company", "=", session.company]] : [["disabled", "=", 0]]}
+                      onChange={(v) => void pickItem(i, v)} />
+                    <WarehouseQtyNote item={l.item_code} warehouse={l.warehouse || setWarehouse} company={session.company} />
+                  </>
                 ),
               },
               {
