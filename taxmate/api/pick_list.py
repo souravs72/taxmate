@@ -24,10 +24,12 @@ def make_pick_list_from_dn(source_name: str) -> dict[str, Any]:
 	assert_allowed_doctype("Pick List")
 	if not frappe.has_permission("Delivery Note", "read", source_name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	from erpnext.stock.doctype.pick_list.pick_list import create_pick_list
-
-	doc = create_pick_list(source_name)
-	return doc.as_dict()
+	# ERPNext Desk creates a Pick List from the Sales Order or Material Request.
+	# A Delivery Note pulls items from an existing Pick List; it does not create one.
+	frappe.throw(
+		_("Create the Pick List from the Sales Order or Material Request. A Delivery Note does not create a Pick List."),
+		title=_("Not available"),
+	)
 
 
 @frappe.whitelist(methods=["POST", "PUT"])

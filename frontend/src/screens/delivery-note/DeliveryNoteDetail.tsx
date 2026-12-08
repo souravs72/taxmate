@@ -51,7 +51,6 @@ export default function DeliveryNoteDetail() {
   const submitCall = useFrappePostCall(METHOD.submit);
   const cancelCall = useFrappePostCall(METHOD.cancel);
   const amendCall = useFrappePostCall<{ message: { name: string } }>(METHOD.amend);
-  const makePickList = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makePickListFromDn);
   const makeSi = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeDnSalesInvoice);
   const makeShipment = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeShipmentFromDn);
   const makeInstall = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeInstallationNoteFromDn);
@@ -63,7 +62,6 @@ export default function DeliveryNoteDetail() {
   const [statusError, setStatusError] = useState<unknown>(null);
   const create = useInsert();
   const [busySi, setBusySi] = useState(false);
-  const [busyPick, setBusyPick] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
 
   async function createInvoice() {
@@ -87,27 +85,6 @@ export default function DeliveryNoteDetail() {
     }
   }
 
-  async function createPickList() {
-    setBusyPick(true);
-    setMapError(null);
-    try {
-      const res = await makePickList.call({ source_name: name });
-      const mapped = res?.message;
-      if (!mapped) throw new Error(t("doc.err.mapFailed"));
-      const body: Record<string, unknown> = { ...mapped };
-      delete body.name;
-      delete body.doctype;
-      delete body.__islocal;
-      delete body.__unsaved;
-      const created = await create.createDoc(DT.pickList, body) as { name: string };
-      nav(`/pick-lists/${encodeURIComponent(created.name)}`);
-    } catch (err) {
-      setMapError(err);
-    } finally {
-      setBusyPick(false);
-    }
-  }
-
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
   if (!data) return null;
@@ -125,7 +102,7 @@ export default function DeliveryNoteDetail() {
   const canReturn = submitted && writable && !data.is_return && !closed;
   const canClose = submitted && canSubmit && !closed;
   const canReopen = submitted && canSubmit && closed;
-  const busyError = statusError || deleteAction.error || submitCall.error || cancelCall.error || amendCall.error || makeSi.error || makePickList.error || mapError || shipment.error || installation.error || trip.error;
+  const busyError = statusError || deleteAction.error || submitCall.error || cancelCall.error || amendCall.error || makeSi.error || mapError || shipment.error || installation.error || trip.error;
 
   async function changeStatus(status: string) {
     setStatusError(null);
@@ -156,7 +133,7 @@ export default function DeliveryNoteDetail() {
             canSubmit={canSubmit}
             canCancel={canCancel}
             canWrite={writable}
-            busy={submitCall.loading || cancelCall.loading || amendCall.loading || busySi || busyPick || deleteAction.loading}
+            busy={submitCall.loading || cancelCall.loading || amendCall.loading || busySi || deleteAction.loading}
             onEdit={() => nav(`/delivery-notes/${encodeURIComponent(name)}/edit`)}
             onSubmit={() => void submitCall.call({ doc: { doctype: DT.deliveryNote, name } }).then(() => mutate())}
             onDelete={deleteAction.onDelete}
@@ -174,13 +151,6 @@ export default function DeliveryNoteDetail() {
                 hidden: !canBill,
                 disabled: busySi,
                 onClick: () => { void createInvoice(); },
-              },
-              {
-                key: "pick",
-                label: busyPick ? t("soc.saving") : t("dn.createPickList"),
-                hidden: !(submitted && writable && !closed),
-                disabled: busyPick,
-                onClick: () => { void createPickList(); },
               },
               {
                 key: "shipment",
