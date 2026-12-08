@@ -69,6 +69,7 @@ export default function PurchaseOrderDetail() {
   const makeSub = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSubcontractingOrder);
   const paymentRequest = useOpenMapped("/payment-requests");
   const subcontract = useOpenMapped("/subcontracting-orders");
+  const invoice = useOpenMapped("/purchase-invoices");
   const [busy, setBusy] = useState<"" | "pr" | "pi">("");
   const [askHold, setAskHold] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
@@ -76,12 +77,14 @@ export default function PurchaseOrderDetail() {
   const [dropRows, setDropRows] = useState<{ name: string; item_code?: string; qty?: number; received_qty?: number; qty_change: number; selected: boolean }[] | null>(null);
 
   async function createDownstream(kind: "pr" | "pi") {
-    setBusy(kind);
+    if (kind === "pi") {
+      await invoice.open(() => makePi.call({ source_name: name }));
+      return;
+    }
+    setBusy("pr");
     setMapError(null);
     try {
-      const call = kind === "pr" ? makePr.call : makePi.call;
-      const doctype = kind === "pr" ? DT.purchaseReceipt : DT.purchaseInvoice;
-      const res = await call({ source_name: name });
+      const res = await makePr.call({ source_name: name });
       const mapped = res?.message;
       if (!mapped) throw new Error(t("doc.err.mapFailed"));
       const body: Record<string, unknown> = { ...(mapped as Record<string, unknown>) };
@@ -89,10 +92,9 @@ export default function PurchaseOrderDetail() {
       delete body.doctype;
       delete body.__islocal;
       delete body.__unsaved;
-      const created = await create.createDoc(doctype, body);
+      const created = await create.createDoc(DT.purchaseReceipt, body);
       const newName = (created as { name: string }).name;
-      if (kind === "pi") nav(`/purchase-invoices/${encodeURIComponent(newName)}`);
-      else nav(`/purchase-receipts/${encodeURIComponent(newName)}`);
+      nav(`/purchase-receipts/${encodeURIComponent(newName)}`);
     } catch (err) {
       setMapError(err);
     } finally {
@@ -172,7 +174,7 @@ export default function PurchaseOrderDetail() {
               canSubmit={canSubmit}
               canCancel={canCancel}
               canWrite={writable}
-              busy={submitCall.loading || cancelCall.loading || amendCall.loading || setStatus.loading || !!busy || deleteAction.loading}
+              busy={submitCall.loading || cancelCall.loading || amendCall.loading || setStatus.loading || !!busy || invoice.busy || deleteAction.loading}
               onEdit={() => nav(`/purchase-orders/${encodeURIComponent(name)}/edit`)}
               onSubmit={() => void submitCall.call({ doc: { doctype: DT.purchaseOrder, name } }).then(() => mutate())}
             onDelete={deleteAction.onDelete}
@@ -193,9 +195,9 @@ export default function PurchaseOrderDetail() {
                 },
                 {
                   key: "pi",
-                  label: busy === "pi" ? t("soc.saving") : t("po.bill"),
+                  label: invoice.busy ? t("soc.saving") : t("po.bill"),
                   hidden: !canBill,
-                  disabled: !!busy,
+                  disabled: !!busy || invoice.busy,
                   onClick: () => { void createDownstream("pi"); },
                 },
                 {
@@ -283,8 +285,8 @@ export default function PurchaseOrderDetail() {
 
       <DocTabShell editDetails doctype={DT.purchaseOrder} name={name} doc={data as unknown as Record<string, unknown>}>
 
-      {(mapError || statusError || makePr.error || makePi.error || paymentRequest.error || subcontract.error || submitCall.error || cancelCall.error || amendCall.error) && (
-        <ErrorBox error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makePr.error ?? makePi.error ?? paymentRequest.error ?? subcontract.error} />
+      {(mapError || statusError || makePr.error || makePi.error || invoice.error || paymentRequest.error || subcontract.error || submitCall.error || cancelCall.error || amendCall.error) && (
+        <ErrorBox error={submitCall.error ?? cancelCall.error ?? amendCall.error ?? statusError ?? mapError ?? makePr.error ?? makePi.error ?? invoice.error ?? paymentRequest.error ?? subcontract.error} />
       )}
 
       <FormLayout

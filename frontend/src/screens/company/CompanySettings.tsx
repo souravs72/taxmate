@@ -45,6 +45,7 @@ type CompanyDoc = {
   default_payable_account?: string | null;
   default_income_account?: string | null;
   default_expense_account?: string | null;
+  service_expense_account?: string | null;
   default_deferred_revenue_account?: string | null;
   default_deferred_expense_account?: string | null;
   round_off_account?: string | null;
@@ -199,6 +200,7 @@ export default function CompanySettings() {
       "default_payable_account",
       "default_income_account",
       "default_expense_account",
+      "service_expense_account",
       "default_deferred_revenue_account",
       "default_deferred_expense_account",
       "round_off_account",
@@ -510,6 +512,15 @@ export default function CompanySettings() {
                   {accountField("default_payable_account", "cs.payable", "Payable")}
                   {accountField("default_income_account", "cs.income", "Income Account")}
                   {accountField("default_expense_account", "cs.expense", "Expense Account")}
+                  <Field label={t("cs.serviceExpense")}>
+                    <LinkField
+                      doctype={DT.account}
+                      value={val("service_expense_account")}
+                      disabled={!canAccounts}
+                      onChange={(v) => setLink("service_expense_account", v)}
+                      filters={[["company", "=", company], ["is_group", "=", 0], ["root_type", "=", "Expense"]]}
+                    />
+                  </Field>
                   {accountField("default_deferred_revenue_account", "cs.deferredRevenue")}
                   {accountField("default_deferred_expense_account", "cs.deferredExpense")}
                   {accountField("round_off_account", "cs.roundOff")}

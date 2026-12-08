@@ -20,6 +20,14 @@ import LinkField from "../../components/LinkField";
 import LineItems, { type LineField } from "../../components/LineItems";
 import SourceDocPicker from "../../components/SourceDocPicker";
 
+const CHILD_META = ["name", "owner", "creation", "modified", "modified_by", "parent", "parentfield", "parenttype", "idx", "docstatus", "doctype"];
+
+function stripMappedChild(row: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...row };
+  for (const key of CHILD_META) delete next[key];
+  return next;
+}
+
 type InvoiceDoc = {
   name: string;
   supplier?: string;
@@ -64,11 +72,6 @@ export default function PurchaseInvoiceForm() {
   const terms = useDocList<{ name: string }>(DT.paymentTerms, { fields: ["name"], limit: 50 });
 
   const [supplier, setSupplier] = useState("");
-  useEffect(() => {
-    if (!isNew) return;
-    const mapped = (location.state as { mapped?: { supplier?: string } } | null)?.mapped;
-    if (mapped?.supplier) setSupplier(mapped.supplier);
-  }, [isNew, location.state]);
   const [postingDate, setPostingDate] = useState(toIsoDate(new Date()));
   const [dueDate, setDueDate] = useState("");
   const [billNo, setBillNo] = useState("");
@@ -86,11 +89,13 @@ export default function PurchaseInvoiceForm() {
   const [party, setParty] = useState<PartyDetails>({});
   const [companyDefaults, setCompanyDefaults] = useState<{ company?: string; currency?: string; tax_id?: string }>({});
   const [lines, setLines] = useState<TxnLine[]>([]);
+  const [taxes, setTaxes] = useState<Record<string, unknown>[] | null>(null);
+  const [mappedCompany, setMappedCompany] = useState("");
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [skipReprice, setSkipReprice] = useState(false);
 
-  const company = companyDefaults.company || session.company;
+  const company = mappedCompany || companyDefaults.company || session.company;
   const companyCurrency = companyDefaults.currency || session.currency || "";
   const txn = useTransactionRpc({ doctype: DT.purchaseInvoice, side: "buying", company });
 
@@ -179,18 +184,45 @@ export default function PurchaseInvoiceForm() {
 
   function applyMapped(mapped: Record<string, unknown>) {
     setSkipReprice(true);
+    if (mapped.company) setMappedCompany(String(mapped.company));
     if (mapped.supplier) setSupplier(String(mapped.supplier));
-    if (mapped.posting_date) setPostingDate(String(mapped.posting_date));
-    if (mapped.due_date) setDueDate(String(mapped.due_date));
+    if (mapped.posting_date) setPostingDate(String(mapped.posting_date).slice(0, 10));
+    if (mapped.due_date) setDueDate(String(mapped.due_date).slice(0, 10));
     if (mapped.vat_emirate) setEmirate(String(mapped.vat_emirate));
     setTaxTemplate(mappedTaxTemplate(mapped));
     if (mapped.bill_no) setBillNo(String(mapped.bill_no));
-    if (mapped.bill_date) setBillDate(String(mapped.bill_date));
+    if (mapped.bill_date) setBillDate(String(mapped.bill_date).slice(0, 10));
     if (mapped.update_stock != null) setUpdateStock(!!mapped.update_stock);
     if (mapped.set_warehouse) setSetWarehouse(String(mapped.set_warehouse));
+    if (mapped.currency) setCurrency(String(mapped.currency));
+    if (mapped.conversion_rate != null) setConversionRate(Number(mapped.conversion_rate) || 1);
+    if (mapped.payment_terms_template) setPaymentTerms(String(mapped.payment_terms_template));
+    if (mapped.additional_discount_percentage != null) setDiscountPct(Number(mapped.additional_discount_percentage) || 0);
+    if (mapped.apply_discount_on) setDiscountOn(readDiscountBasis(String(mapped.apply_discount_on), Number(mapped.additional_discount_percentage || 0) > 0));
+    setParty((prev) => ({
+      ...prev,
+      ...(mapped.supplier_address ? { supplier_address: String(mapped.supplier_address) } : {}),
+      ...(mapped.contact_person ? { contact_person: String(mapped.contact_person) } : {}),
+      ...(mapped.tax_id ? { tax_id: String(mapped.tax_id) } : {}),
+      ...(mapped.credit_to ? { credit_to: String(mapped.credit_to) } : {}),
+      ...(mapped.buying_price_list ? { buying_price_list: String(mapped.buying_price_list) } : {}),
+      ...(mapped.currency ? { currency: String(mapped.currency) } : {}),
+    }));
+    const copiedTaxes = Array.isArray(mapped.taxes) ? mapped.taxes as Record<string, unknown>[] : [];
+    setTaxes(copiedTaxes.length ? copiedTaxes.map(stripMappedChild) : null);
     const items = (mapped.items as TxnLine[] | undefined) ?? [];
     setLines(items.map((l) => mappedItem(l, String(mapped.set_warehouse || ""))));
   }
+
+  const mappedOnce = useRef(false);
+  useEffect(() => {
+    if (!isNew || mappedOnce.current) return;
+    const mapped = (location.state as { mapped?: Record<string, unknown> } | null)?.mapped;
+    if (!mapped) return;
+    mappedOnce.current = true;
+    applyMapped(mapped);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, location.state]);
 
   const buildPreviewDoc = useCallback(() => {
     if (!supplier || !lines.some((l) => l.item_code)) return null;
@@ -258,6 +290,7 @@ export default function PurchaseInvoiceForm() {
       conversion_rate: (!currency || currency === companyCurrency) ? 1 : conversionRate,
       update_stock: updateStock ? 1 : 0,
       set_warehouse: updateStock ? (setWarehouse || undefined) : undefined,
+      ...(taxes?.length ? { taxes: taxes.map(stripMappedChild) } : {}),
       contact_person: party.contact_person,
       payment_schedule: schedule.length
         ? schedule.map((r) => ({
@@ -501,7 +534,7 @@ export default function PurchaseInvoiceForm() {
                 render: (l, i) => (
                   <LinkField doctype={DT.account} value={l.expense_account || ""}
                     onChange={(v) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, expense_account: v } : x))}
-                    filters={company ? [["company", "=", company], ["is_group", "=", 0]] : undefined} />
+                    filters={company ? [["company", "=", company], ["is_group", "=", 0], ["root_type", "=", "Expense"]] : undefined} />
                 ),
               },
               {

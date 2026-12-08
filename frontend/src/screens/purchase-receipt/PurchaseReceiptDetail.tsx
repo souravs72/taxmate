@@ -10,6 +10,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
 import { DT, METHOD } from "../../lib/frappe";
+import { useOpenMapped } from "../../lib/openMapped";
 import { PrintLangButtons } from "../../components/PrintLangButtons";
 import { useDoc, useInsert } from "../../lib/resource";
 import { useSession } from "../../lib/session";
@@ -54,10 +55,10 @@ export default function PurchaseReceiptDetail() {
   const cancelCall = useFrappePostCall(METHOD.cancel);
   const amendCall = useFrappePostCall<{ message: { name: string } }>(METHOD.amend);
   const makePi = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makePrPurchaseInvoice);
+  const invoice = useOpenMapped("/purchase-invoices");
   const makeSe = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makePrStockEntry);
   const create = useInsert();
   const setStatus = useFrappePostCall(METHOD.setPurchaseReceiptStatus);
-  const [busyPi, setBusyPi] = useState(false);
   const [busySe, setBusySe] = useState(false);
   const [mapError, setMapError] = useState<unknown>(null);
   const [statusError, setStatusError] = useState<unknown>(null);
@@ -83,27 +84,6 @@ export default function PurchaseReceiptDetail() {
     }
   }
 
-  async function createInvoice() {
-    setBusyPi(true);
-    setMapError(null);
-    try {
-      const res = await makePi.call({ source_name: name });
-      const mapped = res?.message;
-      if (!mapped) throw new Error(t("doc.err.mapFailed"));
-      const body: Record<string, unknown> = { ...mapped };
-      delete body.name;
-      delete body.doctype;
-      delete body.__islocal;
-      delete body.__unsaved;
-      const created = await create.createDoc(DT.purchaseInvoice, body) as { name: string };
-      nav(`/purchase-invoices/${encodeURIComponent(created.name)}`);
-    } catch (err) {
-      setMapError(err);
-    } finally {
-      setBusyPi(false);
-    }
-  }
-
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
   if (!data) return null;
@@ -119,7 +99,7 @@ export default function PurchaseReceiptDetail() {
   const canReturn = submitted && writable && !data.is_return && !closed;
   const canClose = canReturn;
   const canReopen = submitted && writable && closed;
-  const busyError = statusError || deleteAction.error || submitCall.error || cancelCall.error || amendCall.error || makePi.error || mapError;
+  const busyError = statusError || deleteAction.error || submitCall.error || cancelCall.error || amendCall.error || makePi.error || invoice.error || mapError;
 
   async function changeStatus(status: string) {
     setStatusError(null);
@@ -150,7 +130,7 @@ export default function PurchaseReceiptDetail() {
             canSubmit={canSubmit}
             canCancel={canCancel}
             canWrite={writable}
-            busy={submitCall.loading || cancelCall.loading || amendCall.loading || busyPi || deleteAction.loading}
+            busy={submitCall.loading || cancelCall.loading || amendCall.loading || invoice.busy || busySe || deleteAction.loading}
             onEdit={() => nav(`/purchase-receipts/${encodeURIComponent(name)}/edit`)}
             onSubmit={() => void submitCall.call({ doc: { doctype: DT.purchaseReceipt, name } }).then(() => mutate())}
             onDelete={deleteAction.onDelete}
@@ -164,10 +144,10 @@ export default function PurchaseReceiptDetail() {
             create={[
               {
                 key: "pi",
-                label: busyPi ? t("soc.saving") : t("pr.createPi"),
+                label: invoice.busy ? t("soc.saving") : t("pr.createPi"),
                 hidden: !canBill,
-                disabled: busyPi,
-                onClick: () => { void createInvoice(); },
+                disabled: invoice.busy,
+                onClick: () => { void invoice.open(() => makePi.call({ source_name: name })); },
               },
               {
                 key: "se",
