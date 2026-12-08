@@ -163,6 +163,14 @@ export type PartyDetails = {
 };
 
 /** Keep the document's price list and addresses when a saved draft must not be repriced. */
+/** Desk sells only sales items and buys only purchase items, and only this company's. */
+export function itemPickerFilters(company: string | null | undefined, side: "selling" | "buying") {
+  const filters: unknown[][] = [["disabled", "=", 0]];
+  if (company) filters.push(["custom_company", "=", company]);
+  filters.push([side === "selling" ? "is_sales_item" : "is_purchase_item", "=", 1]);
+  return filters;
+}
+
 export function partyKeptWhenNotRepricing(saved: PartyDetails, fetched: PartyDetails): PartyDetails {
   return {
     ...fetched,
