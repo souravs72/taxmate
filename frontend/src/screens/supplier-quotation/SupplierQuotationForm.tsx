@@ -189,7 +189,7 @@ export default function SupplierQuotationForm() {
         currency: party.currency || session.currency,
         conversion_rate: conversionRate,
         contact_person: party.contact_person,
-        items: lines.map((l) => linePayload(l)),
+        items: lines.map((l) => linePayload(l, ["income_account", "expense_account", "delivery_date", "schedule_date"])),
       };
       let name: string;
       if (isEdit) {
@@ -369,6 +369,7 @@ export default function SupplierQuotationForm() {
                     line={l}
                     company={company}
                     side="buying"
+                    account="none"
                     onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
                   />
                 ),

@@ -432,6 +432,8 @@ export function TxnLineDetails({
   dateField,
   dateLabel,
   fallbackWarehouse,
+  account,
+  showCostCenter = true,
   onChange,
 }: {
   line: TxnLine;
@@ -442,6 +444,13 @@ export function TxnLineDetails({
   dateLabel?: string;
   /** Header warehouse Desk copies onto a line that has none of its own. */
   fallbackWarehouse?: string;
+  /**
+   * The account column on this child table.
+   * Sales Order and Quotation have none. Delivery Note stores an expense account.
+   */
+  account?: "income" | "expense" | "none";
+  /** Quotation Item has no cost center. Every other stock child row does. */
+  showCostCenter?: boolean;
   onChange: (patch: Partial<TxnLine>) => void;
 }) {
   const companyFilters = company
@@ -450,6 +459,7 @@ export function TxnLineDetails({
   const dateValue = (dateField ? line[dateField] : "") || "";
   const warehouse = line.warehouse || fallbackWarehouse || "";
   const onHand = useWarehouseQty(line.item_code, warehouse, company);
+  const accountKind = account ?? (side === "buying" ? "expense" : "income");
   return (
     <div className="grid3">
       <Field label={t("dn.warehouse")}>
@@ -498,24 +508,28 @@ export function TxnLineDetails({
           onChange={(v) => onChange({ item_tax_template: v })}
         />
       </Field>
-      <Field label={side === "buying" ? t("f.expenseAccount") : t("txn.incomeAccount")}>
-        <LinkField
-          doctype={DT.account}
-          value={(side === "buying" ? line.expense_account : line.income_account) || ""}
-          disabled={disabled}
-          filters={company ? [...companyFilters, ["root_type", "=", side === "buying" ? "Expense" : "Income"]] : undefined}
-          onChange={(v) => onChange(side === "buying" ? { expense_account: v } : { income_account: v })}
-        />
-      </Field>
-      <Field label={t("f.costCenter")}>
-        <LinkField
-          doctype={DT.costCenter}
-          value={line.cost_center || ""}
-          disabled={disabled}
-          filters={companyFilters}
-          onChange={(v) => onChange({ cost_center: v })}
-        />
-      </Field>
+      {accountKind !== "none" ? (
+        <Field label={accountKind === "expense" ? t("f.expenseAccount") : t("txn.incomeAccount")}>
+          <LinkField
+            doctype={DT.account}
+            value={(accountKind === "expense" ? line.expense_account : line.income_account) || ""}
+            disabled={disabled}
+            filters={company ? [...companyFilters, ["root_type", "=", accountKind === "expense" ? "Expense" : "Income"]] : undefined}
+            onChange={(v) => onChange(accountKind === "expense" ? { expense_account: v } : { income_account: v })}
+          />
+        </Field>
+      ) : null}
+      {showCostCenter ? (
+        <Field label={t("f.costCenter")}>
+          <LinkField
+            doctype={DT.costCenter}
+            value={line.cost_center || ""}
+            disabled={disabled}
+            filters={companyFilters}
+            onChange={(v) => onChange({ cost_center: v })}
+          />
+        </Field>
+      ) : null}
     </div>
   );
 }
@@ -538,7 +552,8 @@ function useWarehouseQty(item: string | undefined, warehouse: string | undefined
   const call = useFrappePostCall<{ message: ItemQtyMessage }>(METHOD.itemQty);
   const [qty, setQty] = useState<number | null>(null);
   useEffect(() => {
-    if (!item) {
+    // Desk leaves Qty (Warehouse) empty until the line has a warehouse.
+    if (!item || !warehouse) {
       setQty(null);
       return;
     }
@@ -565,6 +580,25 @@ function useWarehouseQty(item: string | undefined, warehouse: string | undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, warehouse, company]);
   return qty;
+}
+
+/** Desk's Qty (Warehouse), shown only once a warehouse is chosen. */
+export function WarehouseQtyNote({
+  item,
+  warehouse,
+  company,
+}: {
+  item?: string;
+  warehouse?: string;
+  company?: string | null;
+}) {
+  const qty = useWarehouseQty(item, warehouse, company);
+  if (qty == null) return null;
+  return (
+    <div style={{ fontSize: 11, color: "var(--muted, #6b7280)", marginTop: 4 }}>
+      {t("txn.qtyWarehouse")}: {qty}
+    </div>
+  );
 }
 
 /** Warning when projected receivables cross the customer credit limit. */

@@ -447,9 +447,9 @@ function freeLinesFrom(rule: Record<string, unknown>): TxnLine[] {
   });
 }
 
-/** Fields the server expects on a sales or purchase item row. */
-export function linePayload(l: TxnLine): Record<string, unknown> {
-  return {
+/** Fields the server expects on a sales or purchase item row. `skip` drops columns that child table does not have. */
+export function linePayload(l: TxnLine, skip: readonly string[] = []): Record<string, unknown> {
+  const row: Record<string, unknown> = {
     ...(l.name ? { name: l.name } : {}),
     item_code: l.item_code,
     item_name: l.item_name,
@@ -496,6 +496,8 @@ export function linePayload(l: TxnLine): Record<string, unknown> {
     use_serial_batch_fields: l.use_serial_batch_fields,
     rejected_qty: l.rejected_qty,
   };
+  for (const key of skip) delete row[key];
+  return row;
 }
 
 const _ROW_META = new Set([

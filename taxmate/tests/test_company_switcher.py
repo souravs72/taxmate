@@ -43,16 +43,19 @@ class TestScopeFilters(unittest.TestCase):
 		out, _or = scope_to_active_company("Sales Invoice", {"docstatus": 1})
 		self.assertEqual(out, {"docstatus": 1, "company": "Olive Grove Kitchen LLC"})
 
-	def test_explicit_company_kept(self):
+	def test_explicit_other_company_rejected(self):
+		with self.assertRaises(frappe.PermissionError):
+			scope_to_active_company("Sales Invoice", [["company", "=", "B"]])
+		with self.assertRaises(frappe.PermissionError):
+			scope_to_active_company("Sales Invoice", [["Sales Invoice", "company", "=", "B"]])
+		with self.assertRaises(frappe.PermissionError):
+			scope_to_active_company("Sales Invoice", {"company": "B"})
+
+	def test_explicit_active_company_kept(self):
 		self.assertEqual(
-			scope_to_active_company("Sales Invoice", [["company", "=", "B"]])[0],
-			[["company", "=", "B"]],
+			scope_to_active_company("Sales Invoice", [["company", "=", "Olive Grove Kitchen LLC"]])[0],
+			[["company", "=", "Olive Grove Kitchen LLC"]],
 		)
-		self.assertEqual(
-			scope_to_active_company("Sales Invoice", [["Sales Invoice", "company", "=", "B"]])[0],
-			[["Sales Invoice", "company", "=", "B"]],
-		)
-		self.assertEqual(scope_to_active_company("Sales Invoice", {"company": "B"})[0], {"company": "B"})
 
 	def test_explicit_company_rejected(self):
 		with patch.object(resource, "can_use_company", lambda company, user=None: False):
@@ -61,9 +64,9 @@ class TestScopeFilters(unittest.TestCase):
 			with self.assertRaises(frappe.PermissionError):
 				scope_to_active_company("Sales Invoice", None, [["company", "in", ["B"]]])
 
-	def test_company_in_or_filters_kept(self):
-		filters, _or = scope_to_active_company("Sales Invoice", None, [["company", "=", "B"]])
-		self.assertIsNone(filters)
+	def test_other_company_in_or_filters_rejected(self):
+		with self.assertRaises(frappe.PermissionError):
+			scope_to_active_company("Sales Invoice", None, [["company", "=", "B"]])
 
 	def test_unscoped_doctype_untouched(self):
 		# Patched company_scoped only for Sales Invoice — Customer passes through.

@@ -198,7 +198,7 @@ export default function DeliveryNoteForm() {
       currency: party.currency || session.currency,
       conversion_rate: conversionRate,
       items: lines.filter((l) => l.item_code).map((l) => ({
-        ...linePayload(l),
+        ...linePayload(l, ["income_account"]),
         warehouse: l.warehouse || warehouse,
       })),
     };
@@ -253,7 +253,7 @@ export default function DeliveryNoteForm() {
       shipping_address_name: party.shipping_address_name,
       contact_person: party.contact_person,
       items: lines.map((l) => ({
-        ...linePayload(l),
+        ...linePayload(l, ["income_account"]),
         ...(l.name ? { name: l.name } : {}),
         warehouse: l.warehouse || warehouse || undefined,
       })),
@@ -498,6 +498,7 @@ export default function DeliveryNoteForm() {
                   <TxnLineDetails
                     line={l}
                     company={activeCompany}
+                    account="expense"
                     fallbackWarehouse={warehouse}
                     onChange={(patch) => {
                       setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)));

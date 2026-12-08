@@ -166,10 +166,15 @@ def scope_to_active_company(doctype: str, filters=None, or_filters=None):
 	assert_company_filters(filters, or_filters)
 	if not company_scoped(doctype):
 		return filters, or_filters
+	company = get_default_company()
+	# A filter may name only the company in the header. Being allowed to switch
+	# to another company is not permission to read it while this one is active.
+	pinned = _pinned_companies(_parse(filters)) + _pinned_companies(_parse(or_filters))
+	if company and pinned and any(name != company for name in pinned):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	parsed_or = _parse(or_filters)
 	if _pinned_companies(parsed_or):
 		return filters, or_filters
-	company = get_default_company()
 	if not company:
 		return filters, or_filters
 	owning = owning_company_field(doctype)
@@ -455,6 +460,33 @@ def _restore_missing_mandatory(doc: dict) -> dict:
 	return doc
 
 
+def _drop_unknown_child_fields(doc: dict) -> None:
+	"""Drop line keys the child table does not store.
+
+	The shared sales and purchase payload carries every column. Quotation Item
+	has no income account, and a sales order item has no expense account. Desk
+	never writes those, so they are removed before save.
+	"""
+	doctype = doc.get("doctype")
+	if not isinstance(doctype, str) or not frappe.db.exists("DocType", doctype):
+		return
+	meta = frappe.get_meta(doctype)
+	kept = {"name", "idx", "docstatus", "parent", "parentfield", "parenttype", "doctype"}
+	for df in meta.fields:
+		if df.fieldtype != "Table" or not isinstance(doc.get(df.fieldname), list):
+			continue
+		child = frappe.get_meta(df.options) if df.options else None
+		if child is None:
+			continue
+		allowed = {field.fieldname for field in child.fields} | kept
+		for row in doc[df.fieldname]:
+			if not isinstance(row, dict):
+				continue
+			for key in list(row):
+				if key not in allowed:
+					row.pop(key, None)
+
+
 def _refuse_foreign_line_links(doc: dict) -> None:
 	"""A sales or purchase line cannot keep another company's warehouse or account."""
 	company = doc.get("company") or get_default_company()
@@ -536,6 +568,7 @@ def insert(doc=None):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment":
 		from taxmate.utils.mode_of_payment import reject_foreign_mode_rows
@@ -549,6 +582,7 @@ def save(doc):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
 		from taxmate.utils.mode_of_payment import save_mode_of_payment

@@ -58,7 +58,6 @@ def item_qty(item_code: str, company: str | None = None, warehouse: str | None =
 			bin_row.projected_qty,
 		)
 		.where((bin_row.item_code == code) & (bin_row.actual_qty != 0) & (wh.company == company))
-		.limit(200)
 	).run(as_dict=True)
 
 	warehouses: list[dict[str, Any]] = []
