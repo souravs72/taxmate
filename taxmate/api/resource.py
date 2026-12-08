@@ -337,11 +337,11 @@ def _apply_tax_template_rows(doc: dict) -> dict:
 				row["cost_center"] = cost_center
 	doc["taxes"] = rows
 
-	# Same second step as AccountsController.set_taxes_and_charges. Rows are
-	# already on the doc, so validate will not run that step itself.
+	# Same second step as TaxService.set_taxes_and_charges. Rows are already
+	# on the doc, so validate will not run that step itself.
 	if rows and cint(frappe.db.get_single_value("Accounts Settings", "add_taxes_from_item_tax_template")):
 		staged = frappe.get_doc(doc)
-		staged.append_taxes_from_item_tax_template()
+		_append_item_tax_rows(staged)
 		from frappe.model import child_table_fields, default_fields
 
 		cleaned: list[dict] = []
@@ -352,6 +352,25 @@ def _apply_tax_template_rows(doc: dict) -> dict:
 			cleaned.append(row)
 		doc["taxes"] = cleaned
 	return doc
+
+
+def _append_item_tax_rows(doc) -> None:
+	"""Add tax rows from item templates using whichever ERPNext this bench has.
+
+	Version 16 keeps the method on TaxService. Older benches keep it on the
+	document. ``add_taxes_from_item_template`` is a different per-item helper
+	and is not a substitute.
+	"""
+	try:
+		from erpnext.accounts.services.taxes import TaxService
+	except ImportError:
+		TaxService = None
+	if TaxService is not None and hasattr(TaxService, "append_taxes_from_item_tax_template"):
+		TaxService(doc).append_taxes_from_item_tax_template()
+		return
+	append = getattr(doc, "append_taxes_from_item_tax_template", None)
+	if callable(append):
+		append()
 
 
 def _stamp_company_if_missing(doc: dict) -> dict:

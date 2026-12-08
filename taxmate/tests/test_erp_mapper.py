@@ -46,6 +46,16 @@ class TestRequiredBy(unittest.TestCase):
 		self.assertEqual(str(doc.schedule_date), "2026-12-08")
 
 
+class TestItemTaxRows(unittest.TestCase):
+	def test_purchase_order_item_tax_rows_do_not_use_a_removed_method(self):
+		import frappe
+
+		from taxmate.api.resource import _append_item_tax_rows
+
+		doc = frappe.new_doc("Purchase Order")
+		_append_item_tax_rows(doc)
+
+
 class TestErpMapper(unittest.TestCase):
 	def test_create_buttons_resolve(self):
 		for controller, name in _MOVED:
