@@ -334,13 +334,40 @@ function splitErrorText(raw: string): string[] {
     .filter(Boolean);
 }
 
+const GENERIC_ERROR = new Set([
+  "",
+  "There was an error.",
+  "There was an error",
+  "Something went wrong.",
+]);
+
+/** Last raised sentence inside a Frappe traceback, including the JSON `exc` array. */
+function raisedMessage(raw?: string): string {
+  if (!raw) return "";
+  let text = raw;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) text = parsed.join("\n");
+    else if (typeof parsed === "string") text = parsed;
+  } catch {
+    /* plain exception string */
+  }
+  const line = text
+    .split("\n")
+    .map((part) => part.trim())
+    .reverse()
+    .find((part) => /Error:|Exception:/.test(part) && !part.startsWith("File ") && !part.startsWith("Traceback"));
+  if (!line) return "";
+  return line.replace(/^(?:[\w.]+\.)?(?:[\w]+Error|Exception):\s*/, "").trim();
+}
+
 /** Server errors arrive as HTML, often several messages joined by <br>. */
 export function readableError(err: unknown): string[] {
   if (typeof err === "string") {
     const lines = splitErrorText(err);
     return lines.length ? lines : ["Something went wrong."];
   }
-  const e = err as { message?: string; exception?: string; _server_messages?: string };
+  const e = err as { message?: string; exception?: string; exc?: string; _server_messages?: string };
   let raw = "";
   if (e?._server_messages) {
     try {
@@ -357,7 +384,11 @@ export function readableError(err: unknown): string[] {
       raw = e._server_messages;
     }
   }
-  raw = raw || e?.message || e?.exception || "Something went wrong.";
+  // The React SDK stores "There was an error." when Frappe left `message` empty
+  // and put the sentence in `exception` / `exc`. Prefer the raised sentence.
+  if (GENERIC_ERROR.has((raw || "").trim())) raw = "";
+  const message = (e?.message || "").trim();
+  raw = raw || (GENERIC_ERROR.has(message) ? "" : message) || raisedMessage(e?.exception) || raisedMessage(e?.exc) || "Something went wrong.";
   const lines = splitErrorText(raw);
   return lines.length ? lines : ["Something went wrong."];
 }

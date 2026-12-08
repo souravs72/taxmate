@@ -148,8 +148,16 @@ export default function PurchaseOrderForm() {
     if (mapped.apply_discount_on) setDiscountOn(readDiscountBasis(String(mapped.apply_discount_on), Number(mapped.additional_discount_percentage || 0) > 0));
     const items = (mapped.items as Record<string, unknown>[] | undefined) ?? [];
     const lineDate = items.find((l) => l.schedule_date)?.schedule_date;
-    if (mapped.schedule_date) setRequiredBy(String(mapped.schedule_date).slice(0, 10));
-    else if (lineDate) setRequiredBy(String(lineDate).slice(0, 10));
+    const orderOn = mapped.transaction_date ? String(mapped.transaction_date).slice(0, 10) : orderDate;
+    let needed = mapped.schedule_date
+      ? String(mapped.schedule_date).slice(0, 10)
+      : lineDate
+        ? String(lineDate).slice(0, 10)
+        : "";
+    // Desk rejects Required By before the order date. A material request
+    // created earlier keeps its old date; the new order is dated today.
+    if (needed && orderOn && needed < orderOn) needed = orderOn;
+    if (needed) setRequiredBy(needed);
     setTaxTemplate(mappedTaxTemplate(mapped));
     if (mapped.set_warehouse) setWarehouse(String(mapped.set_warehouse));
     setLines(items.map((l) => ({

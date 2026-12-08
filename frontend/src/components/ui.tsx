@@ -195,9 +195,10 @@ export function ErrorBox({
   heading?: boolean;
 }) {
   const lines = readableError(error);
+  const specific = lines.filter((line) => line !== "Something went wrong." && line !== "There was an error.");
   return (
     <div className="alert" role="alert" style={{ background: "var(--bad-bg)", flexDirection: "column", gap: 8 }}>
-      {heading && <b>{t("error.title")}</b>}
+      {heading && !specific.length ? <b>{t("error.title")}</b> : null}
       {lines.length === 1 ? (
         <span>{lines[0]}</span>
       ) : (
