@@ -11,7 +11,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { applyLineRate, itemDisplayLabel, linePayload, mappedTaxTemplate, orderDiscountFields, itemPickerFilters, partyKeptWhenNotRepricing, productDiscountTotal, readDiscountBasis, stampItemDetails, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
+import { ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead } from "../../components/ui";
 import { FormActions, FormLayout, ReadinessCard } from "../../components/form";
@@ -415,6 +415,21 @@ export default function PurchaseOrderForm() {
                 ),
               },
               {
+                key: "sched", label: t("po.required"),
+                render: (l, i) => (
+                  <input type="date" className="ctl" value={(l.schedule_date || requiredBy || "").slice(0, 10)}
+                    onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, schedule_date: e.target.value } : x))} />
+                ),
+              },
+              {
+                key: "warehouse", label: t("dn.warehouse"), td: { minWidth: 160 },
+                render: (l, i) => (
+                  <LinkField doctype={DT.warehouse} value={l.warehouse || ""}
+                    filters={company ? [["company", "=", company], ["is_group", "=", 0]] : undefined}
+                    onChange={(v) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, warehouse: v } : x))} />
+                ),
+              },
+              {
                 key: "qty", label: t("sod.col.qty"), slot: "primary", numeric: true,
                 render: (l, i) => (
                   <input className="ctl mini nn" style={{ width: 80 }} value={l.qty}
@@ -454,6 +469,19 @@ export default function PurchaseOrderForm() {
                 key: "amount", label: t("sod.col.amount"), slot: "primary", numeric: true,
                 td: { fontWeight: 600 },
                 render: (l) => <span>{money(l.qty * l.rate)}</span>,
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={company}
+                    side="buying"
+                    dateField="schedule_date"
+                    dateLabel={t("po.required")}
+                    onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+                  />
+                ),
               },
             ] as LineField<TxnLine>[]}
           />

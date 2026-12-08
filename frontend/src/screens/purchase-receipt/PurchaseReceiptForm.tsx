@@ -11,7 +11,7 @@ import { useSession } from "../../lib/session";
 import { canSubmitSales, canWrite } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { itemDisplayLabel, linePayload, itemPickerFilters, mappedItem, mappedTaxTemplate, partyKeptWhenNotRepricing, stampItemDetails, useTotalsPreview, useTransactionRpc, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { ExchangeRateField, LineTrack, PartyFields } from "../../components/txnFields";
+import { ExchangeRateField, LineTrack, PartyFields, TxnLineDetails } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead, SumRow } from "../../components/ui";
 import { FormActions, FormLayout, ReadinessCard } from "../../components/form";
@@ -359,6 +359,18 @@ export default function PurchaseReceiptForm() {
                 render: (l, i) => (
                   <input className="ctl mini" placeholder="SN" value={l.serial_no ?? ""}
                     onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, serial_no: e.target.value } : x))} />
+                ),
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={company}
+                    side="buying"
+                    fallbackWarehouse={warehouse}
+                    onChange={(patch) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+                  />
                 ),
               },
             ] as LineField<Line>[]}

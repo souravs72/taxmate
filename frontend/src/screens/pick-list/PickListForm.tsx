@@ -13,7 +13,9 @@ import { DT } from "../../lib/frappe";
 import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { parseNum } from "../../lib/format";
+import { useItemQtyCheck } from "../../lib/txn";
 import { t } from "../../i18n/strings";
+import { StockShortHint } from "../../components/txnFields";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { FormActions, FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
@@ -52,6 +54,8 @@ export default function PickListForm() {
 
   const insert = useInsert();
   const save = useSave();
+  const stock = useItemQtyCheck(session.company);
+  const whFilters = session.company ? [["company", "=", session.company], ["is_group", "=", 0]] : undefined;
 
   useEffect(() => {
     if (!isNew && existing.data) {
@@ -133,14 +137,24 @@ export default function PickListForm() {
           {lines.map((ln, i) => (
             <div key={i} className="flex gap-2 mb-2 items-end">
               <Field label={i === 0 ? t("picklist.col.item") : ""}>
-                <LinkField doctype={DT.item} value={ln.item_code} onChange={(v) => setLine(i, "item_code", v)} placeholder={t("pick.ph.item")} />
+                <LinkField doctype={DT.item} value={ln.item_code}
+                  filters={session.company ? [["disabled", "=", 0], ["custom_company", "=", session.company]] : [["disabled", "=", 0]]}
+                  onChange={(v) => { setLine(i, "item_code", v); void stock.checkLine(i, v, ln.qty, ln.warehouse); }}
+                  placeholder={t("pick.ph.item")} />
+                <StockShortHint hint={stock.hints[i]} />
               </Field>
               <Field label={i === 0 ? t("picklist.col.qty") : ""}>
                 <input className="inp" type="number" min={0.001} step={0.001} value={ln.qty}
-                  onChange={(e) => setLine(i, "qty", parseNum(e.target.value))} />
+                  onChange={(e) => {
+                    const qty = parseNum(e.target.value);
+                    setLine(i, "qty", qty);
+                    if (ln.item_code) void stock.checkLine(i, ln.item_code, qty, ln.warehouse);
+                  }} />
               </Field>
               <Field label={i === 0 ? t("picklist.col.warehouse") : ""}>
-                <LinkField doctype={DT.warehouse} value={ln.warehouse} onChange={(v) => setLine(i, "warehouse", v)} placeholder={t("pick.ph.warehouse")} />
+                <LinkField doctype={DT.warehouse} value={ln.warehouse} filters={whFilters}
+                  onChange={(v) => { setLine(i, "warehouse", v); if (ln.item_code) void stock.checkLine(i, ln.item_code, ln.qty, v); }}
+                  placeholder={t("pick.ph.warehouse")} />
               </Field>
               <button type="button" className="btn btn-ghost text-red-500" onClick={() => removeLine(i)} aria-label={t("common.remove")}>✕</button>
             </div>

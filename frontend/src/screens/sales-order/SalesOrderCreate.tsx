@@ -11,7 +11,7 @@ import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { money, parseNum, toIsoDate } from "../../lib/format";
 import { applyLineRate, itemDisplayLabel, itemPickerFilters, linePayload, mappedTaxTemplate, orderDiscountFields, productDiscountTotal, readDiscountBasis, stampItemDetails, useCreditBalance, useItemQtyCheck, usePaymentSchedule, useTotalsPreview, useTransactionRpc, type DiscountBasis, type PartyDetails, type TxnLine } from "../../lib/txn";
-import { CreditLimitNotice, ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnTotals } from "../../components/txnFields";
+import { CreditLimitNotice, ExchangeRateField, LineDiscountInput, LineTrack, OrderDiscountFields, PartyFields, PaymentScheduleTable, TxnLineDetails, TxnTotals } from "../../components/txnFields";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead } from "../../components/ui";
@@ -86,12 +86,18 @@ export default function SalesOrderCreate() {
         (d.items ?? []).map((l) => ({
           item_code: l.item_code ?? "",
           item_name: l.item_name,
+          description: l.description,
           uom: l.uom,
           qty: l.qty ?? 1,
           rate: l.rate ?? 0,
           price_list_rate: l.price_list_rate,
           discount_percentage: l.discount_percentage,
           discount_amount: l.discount_amount,
+          warehouse: l.warehouse,
+          income_account: l.income_account,
+          cost_center: l.cost_center,
+          item_tax_template: l.item_tax_template,
+          delivery_date: l.delivery_date,
         })),
       );
       setSkipReprice(true);
@@ -165,8 +171,11 @@ export default function SalesOrderCreate() {
       transaction_date: orderDate,
       qty,
     });
-    if (m) setLines((ls) => ls.map((l, i) => (i === idx ? stampItemDetails({ ...l, item_code }, m) : l)));
-    void stock.checkLine(idx, item_code, qty);
+    const stamped = m
+      ? stampItemDetails({ ...(lines[idx] ?? { item_code, qty, rate: 0 }), item_code, delivery_date: lines[idx]?.delivery_date || deliveryDate }, m)
+      : undefined;
+    if (stamped) setLines((ls) => ls.map((l, i) => (i === idx ? stamped : l)));
+    void stock.checkLine(idx, item_code, qty, stamped?.warehouse);
   }
 
   function applyMapped(mapped: Record<string, unknown>) {
@@ -241,7 +250,7 @@ export default function SalesOrderCreate() {
       shipping_address_name: party.shipping_address_name,
       contact_person: party.contact_person,
       ...orderDiscountFields(discountPct, discountOn),
-      items: lines.filter((l) => l.item_code).map((l) => ({ ...linePayload(l), delivery_date: deliveryDate })),
+      items: lines.filter((l) => l.item_code).map((l) => ({ ...linePayload(l), delivery_date: l.delivery_date || deliveryDate })),
     };
   }, [customer, orderDate, deliveryDate, company, emirate, taxTemplate, party, session.currency, lines, conversionRate, discountPct, discountOn]);
 
@@ -296,7 +305,7 @@ export default function SalesOrderCreate() {
             mode_of_payment: r.mode_of_payment,
           }))
         : undefined,
-      items: lines.map((l) => ({ ...linePayload(l), delivery_date: deliveryDate })),
+      items: lines.map((l) => ({ ...linePayload(l), delivery_date: l.delivery_date || deliveryDate })),
     };
     let finalName: string;
     if (isEdit && editName) {
@@ -468,7 +477,7 @@ export default function SalesOrderCreate() {
             showIndex
             onRemove={(i) => setLines((ls) => ls.filter((_, j) => j !== i))}
             addLabel={t("soc.addLine")}
-            onAdd={() => setLines((ls) => [...ls, { item_code: "", qty: 1, rate: 0 }])}
+            onAdd={() => setLines((ls) => [...ls, { item_code: "", qty: 1, rate: 0, delivery_date: deliveryDate }])}
             fields={[
               {
                 key: "item", label: t("soc.pickItem"), slot: "title", td: { minWidth: 220 },
@@ -487,13 +496,20 @@ export default function SalesOrderCreate() {
                 ),
               },
               {
+                key: "delivery", label: t("f.deliveryDate"),
+                render: (l, i) => (
+                  <input type="date" className="ctl" value={(l.delivery_date || deliveryDate || "").slice(0, 10)}
+                    onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, delivery_date: e.target.value } : x))} />
+                ),
+              },
+              {
                 key: "qty", label: t("sod.col.qty"), slot: "primary", numeric: true,
                 render: (l, i) => (
                   <input className="ctl mini nn" style={{ width: 80 }} value={l.qty}
                     onChange={(e) => {
                       const qty = parseNum(e.target.value);
                       setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty } : x));
-                      if (l.item_code) void stock.checkLine(i, l.item_code, qty);
+                      if (l.item_code) void stock.checkLine(i, l.item_code, qty, l.warehouse);
                     }} />
                 ),
               },
@@ -514,6 +530,21 @@ export default function SalesOrderCreate() {
                 key: "amount", label: t("sod.col.amount"), slot: "primary", numeric: true,
                 td: { fontWeight: 600 },
                 render: (l) => <span>{money(l.qty * l.rate)}</span>,
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={company}
+                    dateField="delivery_date"
+                    dateLabel={t("f.deliveryDate")}
+                    onChange={(patch) => {
+                      setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                      if (patch.warehouse !== undefined && l.item_code) void stock.checkLine(i, l.item_code, l.qty, patch.warehouse);
+                    }}
+                  />
+                ),
               },
             ] as LineField<TxnLine>[]}
           />

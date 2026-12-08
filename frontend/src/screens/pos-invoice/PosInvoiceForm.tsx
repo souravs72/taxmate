@@ -15,13 +15,16 @@ import { useDoc, useInsert } from "../../lib/resource";
 import { useSession } from "../../lib/session";
 import { canSubmitSales } from "../../lib/roles";
 import { money, parseNum, toIsoDate } from "../../lib/format";
+import { itemDisplayLabel, itemPickerFilters, linePayload, stampItemDetails, useItemQtyCheck, useTransactionRpc, type TxnLine } from "../../lib/txn";
 import { UAE_EMIRATES } from "../../types/uae";
+import LineItems, { type LineField } from "../../components/LineItems";
+import { StockShortHint, TxnLineDetails } from "../../components/txnFields";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead, SumRow } from "../../components/ui";
 import { FormActions, FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
 
-type Line = { item_code: string; qty: number; rate: number };
+type Line = TxnLine;
 type Payment = { mode_of_payment: string; amount: number };
 
 type Doc = {
@@ -31,7 +34,7 @@ type Doc = {
   posting_date?: string;
   vat_emirate?: string;
   docstatus?: number;
-  items?: { item_code?: string; qty?: number; rate?: number }[];
+  items?: { item_code?: string; item_name?: string; qty?: number; rate?: number; warehouse?: string; uom?: string }[];
   payments?: { mode_of_payment?: string; amount?: number }[];
   selling_price_list?: string;
 };
@@ -58,6 +61,8 @@ export default function PosInvoiceForm() {
 
   const insert = useInsert();
   const canSubmit = canSubmitSales(session.roles);
+  const stock = useItemQtyCheck(session.company);
+  const txn = useTransactionRpc({ doctype: DT.posInvoice, side: "selling", company: session.company });
 
   useEffect(() => {
     if (!isNew && existing.data) {
@@ -66,7 +71,14 @@ export default function PosInvoiceForm() {
       setPosProfile(d.pos_profile ?? "");
       setPostingDate(d.posting_date ?? toIsoDate(new Date()));
       setVatEmirate(d.vat_emirate ?? "");
-      setLines((d.items ?? []).map((l) => ({ item_code: l.item_code ?? "", qty: l.qty ?? 1, rate: l.rate ?? 0 })));
+      setLines((d.items ?? []).map((l) => ({
+        item_code: l.item_code ?? "",
+        item_name: l.item_name,
+        qty: l.qty ?? 1,
+        rate: l.rate ?? 0,
+        warehouse: l.warehouse,
+        uom: l.uom,
+      })));
       setPayments((d.payments ?? []).map((p) => ({ mode_of_payment: p.mode_of_payment ?? "Cash", amount: p.amount ?? 0 })));
       setPriceList(d.selling_price_list ?? "");
     }
@@ -80,9 +92,21 @@ export default function PosInvoiceForm() {
   const netTotal = lines.reduce((s, l) => s + l.qty * l.rate, 0);
 
   function addLine() { setLines((ls) => [...ls, { item_code: "", qty: 1, rate: 0 }]); }
-  function removeLine(i: number) { setLines((ls) => ls.filter((_, j) => j !== i)); }
-  function setLine<K extends keyof Line>(i: number, k: K, v: Line[K]) {
-    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+
+  async function pickItem(idx: number, item_code: string) {
+    setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, item_code } : l)));
+    if (!item_code) { void stock.checkLine(idx, "", 0); return; }
+    const qty = lines[idx]?.qty || 1;
+    const m = await txn.fetchItem({
+      item_code,
+      customer: customer || undefined,
+      qty,
+      transaction_date: postingDate,
+      selling_price_list: priceList || undefined,
+    });
+    const stamped = m ? stampItemDetails({ ...(lines[idx] ?? { item_code, qty, rate: 0 }), item_code }, m) : undefined;
+    if (stamped) setLines((ls) => ls.map((l, i) => (i === idx ? stamped : l)));
+    void stock.checkLine(idx, item_code, qty, stamped?.warehouse);
   }
 
   async function handleSave(andSubmit = false) {
@@ -99,9 +123,7 @@ export default function PosInvoiceForm() {
         ...(priceList ? { selling_price_list: priceList } : {}),
         items: lines.filter((l) => l.item_code).map((l) => ({
           doctype: "POS Invoice Item",
-          item_code: l.item_code,
-          qty: l.qty,
-          rate: l.rate,
+          ...linePayload(l),
         })),
         payments: payments.filter((p) => p.mode_of_payment).map((p) => ({
           doctype: "Sales Invoice Payment",
@@ -143,24 +165,72 @@ export default function PosInvoiceForm() {
             </select>
           </Field>
         </Card>
-        <Card title={t("pos.col.items")}>
-          {lines.map((ln, i) => (
-            <div key={i} className="flex gap-2 mb-2 items-end">
-              <Field label={i === 0 ? t("inv.col.item") : ""}>
-                <LinkField doctype={DT.item} value={ln.item_code} onChange={(v) => setLine(i, "item_code", v)} placeholder={t("pos.ph.item")} />
-              </Field>
-              <Field label={i === 0 ? t("inv.col.qty") : ""}>
-                <input className="inp" type="number" min={0.001} step={0.001} value={ln.qty}
-                  onChange={(e) => setLine(i, "qty", parseNum(e.target.value))} />
-              </Field>
-              <Field label={i === 0 ? t("inv.col.rate") : ""}>
-                <input className="inp" type="number" min={0} step={0.01} value={ln.rate}
-                  onChange={(e) => setLine(i, "rate", parseNum(e.target.value))} />
-              </Field>
-              <button type="button" className="btn btn-ghost text-red-500" onClick={() => removeLine(i)} aria-label={t("common.remove")}>✕</button>
-            </div>
-          ))}
-          <button type="button" className="btn btn-ghost text-sm mt-1" onClick={addLine}>+ {t("common.addLine")}</button>
+        <Card title={t("pos.col.items")} bodyClass={null as unknown as string}>
+          <LineItems<Line>
+            rows={lines}
+            showIndex
+            onRemove={(i) => setLines((ls) => ls.filter((_, j) => j !== i))}
+            addLabel={`+ ${t("common.addLine")}`}
+            onAdd={addLine}
+            fields={[
+              {
+                key: "item", label: t("inv.col.item"), slot: "title", td: { minWidth: 180 },
+                render: (l, i) => (
+                  <>
+                    <LinkField doctype={DT.item} value={l.item_code} displayValue={itemDisplayLabel(l.item_code, l.item_name)}
+                      filters={itemPickerFilters(session.company, "selling")} onChange={(v) => void pickItem(i, v)} />
+                    <StockShortHint hint={stock.hints[i]} />
+                  </>
+                ),
+              },
+              {
+                key: "warehouse", label: t("dn.warehouse"), td: { minWidth: 150 },
+                render: (l, i) => (
+                  <LinkField doctype={DT.warehouse} value={l.warehouse || ""}
+                    filters={session.company ? [["company", "=", session.company], ["is_group", "=", 0]] : undefined}
+                    onChange={(v) => {
+                      setLines((ls) => ls.map((x, j) => j === i ? { ...x, warehouse: v } : x));
+                      if (l.item_code) void stock.checkLine(i, l.item_code, l.qty, v);
+                    }} />
+                ),
+              },
+              {
+                key: "qty", label: t("inv.col.qty"), slot: "primary", numeric: true,
+                render: (l, i) => (
+                  <input className="ctl mini nn" style={{ width: 80 }} value={l.qty}
+                    onChange={(e) => {
+                      const qty = parseNum(e.target.value);
+                      setLines((ls) => ls.map((x, j) => j === i ? { ...x, qty } : x));
+                      if (l.item_code) void stock.checkLine(i, l.item_code, qty, l.warehouse);
+                    }} />
+                ),
+              },
+              {
+                key: "rate", label: t("inv.col.rate"), numeric: true,
+                render: (l, i) => (
+                  <input className="ctl mini nn" style={{ width: 96 }} value={l.rate}
+                    onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, rate: parseNum(e.target.value) } : x))} />
+                ),
+              },
+              {
+                key: "amount", label: t("sod.col.amount"), slot: "primary", numeric: true,
+                render: (l) => <span>{money(l.qty * l.rate)}</span>,
+              },
+              {
+                key: "details", label: "", slot: "detail",
+                render: (l, i) => (
+                  <TxnLineDetails
+                    line={l}
+                    company={session.company}
+                    onChange={(patch) => {
+                      setLines((ls) => ls.map((x, j) => j === i ? { ...x, ...patch } : x));
+                      if (patch.warehouse !== undefined && l.item_code) void stock.checkLine(i, l.item_code, l.qty, patch.warehouse);
+                    }}
+                  />
+                ),
+              },
+            ] as LineField<Line>[]}
+          />
           <SumRow k={t("inv.col.net")} v={money(netTotal)} />
         </Card>
         <Card title={t("pos.col.payments")}>

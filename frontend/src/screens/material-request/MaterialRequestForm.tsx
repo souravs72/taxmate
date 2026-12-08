@@ -120,6 +120,7 @@ export default function MaterialRequestForm() {
         item_code,
         item_name: m.item_name ? String(m.item_name) : lines[idx]?.item_name,
         uom: m.uom ? String(m.uom) : lines[idx]?.uom,
+        warehouse: m.warehouse ? String(m.warehouse) : lines[idx]?.warehouse || setWarehouse || "",
       });
     } catch { /* itemCall.error */ }
   }
@@ -249,6 +250,14 @@ export default function MaterialRequestForm() {
               {
                 key: "uom", label: t("mr.uom"),
                 render: (l) => <>{l.uom || "—"}</>,
+              },
+              {
+                key: "warehouse", label: t("mr.warehouse"), td: { minWidth: 160 },
+                render: (l, i) => (
+                  <LinkField doctype={DT.warehouse} filters={whFilters as never}
+                    value={l.warehouse || setWarehouse || ""}
+                    onChange={(v) => setLine(i, { warehouse: v })} />
+                ),
               },
               {
                 /* Per-line required-by date — the reason a line exists on a

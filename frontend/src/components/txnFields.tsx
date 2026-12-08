@@ -1,14 +1,17 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { useFrappePostCall } from "frappe-react-sdk";
 
 import LinkField from "./LinkField";
 import { Field, SumRow } from "./ui";
-import { DT } from "../lib/frappe";
+import { DT, METHOD } from "../lib/frappe";
 import { money, parseNum } from "../lib/format";
 import { t } from "../i18n/strings";
 import { useSession } from "../lib/session";
 import {
   applyLineDiscountPct,
+  availableQty,
   type DiscountBasis,
+  type ItemQtyMessage,
   type PartyDetails,
   type TxnLine,
   type TxnSide,
@@ -409,6 +412,159 @@ export function TxnTotals({
       {children}
     </>
   );
+}
+
+/**
+ * Child-row fields Desk keeps behind the grid pencil: warehouse, dates,
+ * UOM, description, tax template, and the company account.
+ * Called from the item grids on SalesOrderCreate, QuotationForm, InvoiceForm,
+ * DeliveryNoteForm, PurchaseOrderForm, PurchaseInvoiceForm, PurchaseReceiptForm,
+ * and SupplierQuotationForm. No other component edits those child fields together.
+ * Writes warehouse, delivery_date or schedule_date, uom, description,
+ * item_tax_template, income_account or expense_account, and cost_center
+ * onto the line that linePayload already saves.
+ */
+export function TxnLineDetails({
+  line,
+  company,
+  side = "selling",
+  disabled,
+  dateField,
+  dateLabel,
+  fallbackWarehouse,
+  onChange,
+}: {
+  line: TxnLine;
+  company?: string | null;
+  side?: TxnSide;
+  disabled?: boolean;
+  dateField?: "delivery_date" | "schedule_date";
+  dateLabel?: string;
+  /** Header warehouse Desk copies onto a line that has none of its own. */
+  fallbackWarehouse?: string;
+  onChange: (patch: Partial<TxnLine>) => void;
+}) {
+  const companyFilters = company
+    ? [["company", "=", company], ["is_group", "=", 0]]
+    : [["is_group", "=", 0]];
+  const dateValue = (dateField ? line[dateField] : "") || "";
+  const warehouse = line.warehouse || fallbackWarehouse || "";
+  const onHand = useWarehouseQty(line.item_code, warehouse, company);
+  return (
+    <div className="grid3">
+      <Field label={t("dn.warehouse")}>
+        <LinkField
+          doctype={DT.warehouse}
+          value={warehouse}
+          disabled={disabled}
+          filters={companyFilters}
+          onChange={(v) => onChange({ warehouse: v })}
+        />
+      </Field>
+      {onHand != null ? (
+        <Field label={t("txn.qtyWarehouse")}>
+          <input className="ctl readonly" readOnly value={String(onHand)} />
+        </Field>
+      ) : null}
+      {dateField ? (
+        <Field label={dateLabel || t("f.deliveryDate")}>
+          <input
+            type="date"
+            className="ctl"
+            disabled={disabled}
+            value={dateValue.slice(0, 10)}
+            onChange={(e) => onChange({ [dateField]: e.target.value })}
+          />
+        </Field>
+      ) : null}
+      <Field label={t("item.uom")}>
+        <LinkField doctype={DT.uom} value={line.uom || ""} disabled={disabled} onChange={(v) => onChange({ uom: v })} />
+      </Field>
+      <Field label={t("item.description")}>
+        <textarea
+          className="ctl"
+          rows={2}
+          disabled={disabled}
+          value={line.description || ""}
+          onChange={(e) => onChange({ description: e.target.value })}
+        />
+      </Field>
+      <Field label={t("nav.itemTaxTemplates")}>
+        <LinkField
+          doctype={DT.itemTaxTemplate}
+          value={line.item_tax_template || ""}
+          disabled={disabled}
+          filters={company ? [["company", "=", company]] : undefined}
+          onChange={(v) => onChange({ item_tax_template: v })}
+        />
+      </Field>
+      <Field label={side === "buying" ? t("f.expenseAccount") : t("txn.incomeAccount")}>
+        <LinkField
+          doctype={DT.account}
+          value={(side === "buying" ? line.expense_account : line.income_account) || ""}
+          disabled={disabled}
+          filters={company ? [...companyFilters, ["root_type", "=", side === "buying" ? "Expense" : "Income"]] : undefined}
+          onChange={(v) => onChange(side === "buying" ? { expense_account: v } : { income_account: v })}
+        />
+      </Field>
+      <Field label={t("f.costCenter")}>
+        <LinkField
+          doctype={DT.costCenter}
+          value={line.cost_center || ""}
+          disabled={disabled}
+          filters={companyFilters}
+          onChange={(v) => onChange({ cost_center: v })}
+        />
+      </Field>
+    </div>
+  );
+}
+
+/** Desk's "Only N in stock" note. Shown only when the caller already found a shortfall. */
+export function StockShortHint({ hint }: { hint?: { avail: number; qty: number } }) {
+  if (!hint) return null;
+  return (
+    <div style={{ fontSize: 11, color: "var(--warn, #b45309)", marginTop: 4 }}>
+      {t("txn.stockLow").replace("{avail}", String(hint.avail)).replace("{qty}", String(hint.qty))}
+    </div>
+  );
+}
+
+/**
+ * On-hand qty for the line warehouse, including child warehouses.
+ * Same company wall as taxmate.api.stock.item_qty. Null for a non-stock item.
+ */
+function useWarehouseQty(item: string | undefined, warehouse: string | undefined, company?: string | null) {
+  const call = useFrappePostCall<{ message: ItemQtyMessage }>(METHOD.itemQty);
+  const [qty, setQty] = useState<number | null>(null);
+  useEffect(() => {
+    if (!item) {
+      setQty(null);
+      return;
+    }
+    let cancelled = false;
+    void call.call({
+      item_code: item,
+      company: company || undefined,
+      warehouse: warehouse || undefined,
+    }).then((r) => {
+      if (cancelled) return;
+      const message = r?.message;
+      if (!message || message.is_stock_item === 0) {
+        setQty(null);
+        return;
+      }
+      setQty(availableQty(message, warehouse || undefined));
+    }).catch(() => {
+      if (!cancelled) setQty(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // The SDK call object is not stable. The inputs are.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, warehouse, company]);
+  return qty;
 }
 
 /** Warning when projected receivables cross the customer credit limit. */

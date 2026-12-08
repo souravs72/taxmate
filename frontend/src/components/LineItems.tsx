@@ -17,7 +17,7 @@
  * 3b, the rest). JournalEntryForm has its own card layout from round 2 and is
  * not converted yet.
  */
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 
 import { t } from "../i18n/strings";
 import { useIsPhone } from "../lib/useMedia";
@@ -31,8 +31,10 @@ import "../styles/line-items.css";
  *  primary — on the face of the card, beside its siblings.
  *  more    — behind the "More" toggle. The default, so a field has to earn
  *            its place on a phone rather than arrive there by accident.
+ *  detail  — hidden on the desktop grid until the row pencil is opened,
+ *            the same place Desk puts warehouse and the rest of the child form.
  */
-export type LineSlot = "title" | "primary" | "more";
+export type LineSlot = "title" | "primary" | "more" | "detail";
 
 export type LineField<Row> = {
   /** Stable across renders; used as the React key. */
@@ -109,6 +111,15 @@ const cx = (...xs: (string | false | undefined)[]) => xs.filter(Boolean).join(" 
 
 const fill = (s: string, n: number | string) => s.split("{n}").join(String(n));
 
+function Pencil() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+         strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11.4 2.4a1.5 1.5 0 0 1 2.1 2.1L6.2 12 3 13l1-3.2 7.4-7.4z" />
+    </svg>
+  );
+}
+
 function Chevron() {
   return (
     <svg className="li-chev" width="12" height="12" viewBox="0 0 16 16" fill="none"
@@ -157,6 +168,10 @@ export default function LineItems<Row>({
 
   /* ── Desktop: the table each screen had before ────────────────────── */
   if (!phone) {
+    const columns = fields.filter((f) => f.slot !== "detail");
+    const details = fields.filter((f) => f.slot === "detail");
+    const actions = onRemove || details.length > 0;
+    const span = columns.length + (showIndex ? 1 : 0) + (actions ? 1 : 0);
     return (
       <>
         <div className="twrap">
@@ -164,34 +179,63 @@ export default function LineItems<Row>({
             <thead>
               <tr>
                 {showIndex && <th style={{ width: 26 }}>#</th>}
-                {fields.map((f) => (
+                {columns.map((f) => (
                   <th key={f.key} className={cx(f.numeric && "n", f.thClass)} style={f.th}>
                     {f.thLabel ?? f.label}
                   </th>
                 ))}
                 {/* The remove column exists only where rows can be removed —
                     a read-only table (a credit note's lines, a payment's
-                    outstanding invoices) must not grow an empty column. */}
-                {onRemove && <th />}
+                    outstanding invoices) must not grow an empty column.
+                    A pencil is the Desk row edit: warehouse and the other
+                    child fields live behind it, not as extra grid columns. */}
+                {actions && <th style={{ width: details.length ? 64 : 32 }} />}
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, i) => (
-                <tr key={i} className={rowClass?.(row, i)}>
-                  {showIndex && <td style={IDX_STYLE}>{i + 1}</td>}
-                  {fields.map((f) => (
-                    <td key={f.key} className={cx(f.numeric && "n", f.tdClass)} style={f.td}>
-                      {(!f.when || f.when(row)) ? f.render(row, i) : null}
-                    </td>
-                  ))}
-                  {onRemove && (
-                    <td>
-                      <button type="button" className="rm" aria-label={t("inv.remove")}
-                        onClick={() => removeAt(i)}>✕</button>
-                    </td>
-                  )}
-                </tr>
-              ))}
+              {rows.map((row, i) => {
+                const openDetails = details.filter((f) => !f.when || f.when(row));
+                return (
+                  <Fragment key={i}>
+                    <tr className={rowClass?.(row, i)}>
+                      {showIndex && <td style={IDX_STYLE}>{i + 1}</td>}
+                      {columns.map((f) => (
+                        <td key={f.key} className={cx(f.numeric && "n", f.tdClass)} style={f.td}>
+                          {(!f.when || f.when(row)) ? f.render(row, i) : null}
+                        </td>
+                      ))}
+                      {actions && (
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          {openDetails.length > 0 && (
+                            <button type="button" className="li-edit" aria-label={t("li.edit")} aria-expanded={!!open[i]}
+                              onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
+                              <Pencil />
+                            </button>
+                          )}
+                          {onRemove && (
+                            <button type="button" className="rm" aria-label={t("inv.remove")}
+                              onClick={() => removeAt(i)}>✕</button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    {openDetails.length > 0 && open[i] && (
+                      <tr>
+                        <td colSpan={span}>
+                          <div style={{ padding: "8px 4px 12px" }}>
+                            {openDetails.map((f) => (
+                              <div key={f.key}>
+                                {f.label ? <label className="lbl">{f.label}</label> : null}
+                                {f.render(row, i)}
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
             {footer && <tfoot>{footer}</tfoot>}
           </table>
@@ -253,7 +297,7 @@ export default function LineItems<Row>({
                     <div className="li-extra">
                       {more.map((f) => (
                         <div className={`li-f${f.numeric ? " li-num" : ""}${f.tdClass ? " " + f.tdClass : ""}`} key={f.key}>
-                          <label>{f.label}</label>
+                          {f.label ? <label>{f.label}</label> : null}
                           {f.render(row, i)}
                         </div>
                       ))}
