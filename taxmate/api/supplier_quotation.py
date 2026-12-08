@@ -29,7 +29,11 @@ def make_purchase_order(source_name: str) -> dict:
 	if not frappe.has_permission("Purchase Order", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Purchase Order")), frappe.PermissionError)
 
-	from erpnext.buying.doctype.supplier_quotation.supplier_quotation import make_purchase_order as _make_po
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make_po = load_erp(
+		"erpnext.buying.doctype.supplier_quotation.supplier_quotation", "make_purchase_order"
+	)
 
 	po = _make_po(source_name)
 	return po.as_dict()
@@ -54,8 +58,8 @@ def make_quotation(source_name: str) -> dict:
 		frappe.throw(_("Submit the Supplier Quotation before creating a Quotation."))
 	if not frappe.has_permission("Quotation", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Quotation")), frappe.PermissionError)
-	from erpnext.buying.doctype.supplier_quotation.supplier_quotation import (
-		make_quotation as erp_make,
-	)
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp("erpnext.buying.doctype.supplier_quotation.supplier_quotation", "make_quotation")
 
 	return erp_make(source_name).as_dict()

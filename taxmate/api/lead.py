@@ -18,7 +18,9 @@ def convert_to_customer(lead_name: str) -> dict:
 	if not frappe.has_permission("Lead", "write", lead_name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	from erpnext.crm.doctype.lead.lead import _make_customer
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make_customer = load_erp("erpnext.crm.doctype.lead.lead", "_make_customer")
 
 	customer = _make_customer(lead_name, ignore_permissions=False)
 	return customer.as_dict()
@@ -41,6 +43,8 @@ def make_quotation(lead_name: str) -> dict:
 		frappe.throw(_("Lead {0} is already a customer.").format(lead_name))
 	if not frappe.has_permission("Quotation", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Quotation")), frappe.PermissionError)
-	from erpnext.crm.doctype.lead.lead import make_quotation as erp_make
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp("erpnext.crm.doctype.lead.lead", "make_quotation")
 
 	return erp_make(lead_name).as_dict()

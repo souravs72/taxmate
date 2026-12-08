@@ -60,7 +60,9 @@ def make_opportunity_from_customer(source_name: str) -> dict:
 	_load("Customer", source_name)
 	assert_allowed_doctype("Opportunity")
 	_require_create("Opportunity")
-	from erpnext.selling.doctype.customer.customer import make_opportunity
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_opportunity = load_erp("erpnext.selling.doctype.customer.customer", "make_opportunity")
 
 	return _payload(make_opportunity(source_name), "Opportunity")
 
@@ -74,7 +76,9 @@ def make_opportunity_from_lead(source_name: str) -> dict:
 		frappe.throw(_("Lead {0} is already a customer.").format(source_name))
 	assert_allowed_doctype("Opportunity")
 	_require_create("Opportunity")
-	from erpnext.crm.doctype.lead.lead import make_opportunity
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_opportunity = load_erp("erpnext.crm.doctype.lead.lead", "make_opportunity")
 
 	return _payload(make_opportunity(source_name), "Opportunity")
 
@@ -88,7 +92,9 @@ def make_quotation_from_opportunity(source_name: str) -> dict:
 		frappe.throw(_("Opportunity is lost"))
 	assert_allowed_doctype("Quotation")
 	_require_create("Quotation")
-	from erpnext.crm.doctype.opportunity.opportunity import make_quotation
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_quotation = load_erp("erpnext.crm.doctype.opportunity.opportunity", "make_quotation")
 
 	return _payload(make_quotation(source_name), "Quotation")
 
@@ -104,7 +110,11 @@ def make_supplier_quotation_from_opportunity(source_name: str) -> dict:
 		frappe.throw(_("Add items before creating a supplier quotation"))
 	assert_allowed_doctype("Supplier Quotation")
 	_require_create("Supplier Quotation")
-	from erpnext.crm.doctype.opportunity.opportunity import make_supplier_quotation
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_supplier_quotation = load_erp(
+		"erpnext.crm.doctype.opportunity.opportunity", "make_supplier_quotation"
+	)
 
 	return _payload(make_supplier_quotation(source_name), "Supplier Quotation")
 
@@ -120,7 +130,11 @@ def make_rfq_from_opportunity(source_name: str) -> dict:
 		frappe.throw(_("Add items before creating a request for quotation"))
 	assert_allowed_doctype("Request for Quotation")
 	_require_create("Request for Quotation")
-	from erpnext.crm.doctype.opportunity.opportunity import make_request_for_quotation
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_request_for_quotation = load_erp(
+		"erpnext.crm.doctype.opportunity.opportunity", "make_request_for_quotation"
+	)
 
 	return _payload(make_request_for_quotation(source_name), "Request for Quotation")
 
@@ -136,7 +150,11 @@ def make_rfq_from_material_request(source_name: str) -> dict:
 		frappe.throw(_("Material Request is fully ordered"))
 	assert_allowed_doctype("Request for Quotation")
 	_require_create("Request for Quotation")
-	from erpnext.stock.doctype.material_request.material_request import make_request_for_quotation
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_request_for_quotation = load_erp(
+		"erpnext.stock.doctype.material_request.material_request", "make_request_for_quotation"
+	)
 
 	return _payload(make_request_for_quotation(source_name), "Request for Quotation")
 
@@ -186,8 +204,11 @@ def make_supplier_quotation_from_rfq(source_name: str, for_supplier: str) -> dic
 		frappe.throw(_("Supplier is not on this Request for Quotation"))
 	assert_allowed_doctype("Supplier Quotation")
 	_require_create("Supplier Quotation")
-	from erpnext.buying.doctype.request_for_quotation.request_for_quotation import (
-		make_supplier_quotation_from_rfq as erp_make,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp(
+		"erpnext.buying.doctype.request_for_quotation.request_for_quotation",
+		"make_supplier_quotation_from_rfq",
 	)
 
 	return _payload(erp_make(source_name, for_supplier=for_supplier), "Supplier Quotation")
@@ -221,7 +242,9 @@ def make_shipment_from_delivery_note(source_name: str) -> dict:
 	_open_delivery_note(source_name)
 	assert_allowed_doctype("Shipment")
 	_require_create("Shipment")
-	from erpnext.stock.doctype.delivery_note.delivery_note import make_shipment
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_shipment = load_erp("erpnext.stock.doctype.delivery_note.delivery_note", "make_shipment")
 
 	shipment = make_shipment(source_name)
 	row = shipment_delivery_row(
@@ -243,7 +266,11 @@ def make_installation_note_from_delivery_note(source_name: str) -> dict:
 		frappe.throw(_("Delivery Note is fully installed"))
 	assert_allowed_doctype("Installation Note")
 	_require_create("Installation Note")
-	from erpnext.stock.doctype.delivery_note.delivery_note import make_installation_note
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_installation_note = load_erp(
+		"erpnext.stock.doctype.delivery_note.delivery_note", "make_installation_note"
+	)
 
 	return _payload(make_installation_note(source_name), "Installation Note")
 
@@ -257,7 +284,9 @@ def make_delivery_trip_from_delivery_note(source_name: str) -> dict:
 		frappe.throw(_("Delivery Note is completed"))
 	assert_allowed_doctype("Delivery Trip")
 	_require_create("Delivery Trip")
-	from erpnext.stock.doctype.delivery_note.delivery_note import make_delivery_trip
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_delivery_trip = load_erp("erpnext.stock.doctype.delivery_note.delivery_note", "make_delivery_trip")
 
 	return _payload(make_delivery_trip(source_name), "Delivery Trip")
 
@@ -328,7 +357,11 @@ def make_subcontracting_order_from_purchase_order(source_name: str) -> dict:
 		frappe.throw(_("Purchase Order has no quantity left to subcontract"))
 	assert_allowed_doctype("Subcontracting Order")
 	_require_create("Subcontracting Order")
-	from erpnext.buying.doctype.purchase_order.purchase_order import make_subcontracting_order
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_subcontracting_order = load_erp(
+		"erpnext.buying.doctype.purchase_order.purchase_order", "make_subcontracting_order"
+	)
 
 	return _payload(make_subcontracting_order(source_name, save=False, submit=False), "Subcontracting Order")
 
@@ -344,6 +377,10 @@ def make_subcontracting_inward_from_sales_order(source_name: str) -> dict:
 		frappe.throw(_("Sales Order has no quantity left to subcontract"))
 	assert_allowed_doctype("Subcontracting Inward Order")
 	_require_create("Subcontracting Inward Order")
-	from erpnext.selling.doctype.sales_order.sales_order import make_subcontracting_inward_order
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_subcontracting_inward_order = load_erp(
+		"erpnext.selling.doctype.sales_order.sales_order", "make_subcontracting_inward_order"
+	)
 
 	return _payload(make_subcontracting_inward_order(source_name), "Subcontracting Inward Order")

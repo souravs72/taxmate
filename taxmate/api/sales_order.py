@@ -199,8 +199,10 @@ def make_sales_invoice(source_name: str):
 			title=_("Already Complete"),
 		)
 
-	from erpnext.selling.doctype.sales_order.sales_order import (
-		make_sales_invoice as erp_make_sales_invoice,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_sales_invoice = load_erp(
+		"erpnext.selling.doctype.sales_order.sales_order", "make_sales_invoice"
 	)
 	from taxmate.utils.mapped_taxes import keep_source_tax
 
@@ -231,8 +233,10 @@ def make_delivery_note(source_name: str, for_reserved_stock=1):
 			title=_("Already Complete"),
 		)
 
-	from erpnext.selling.doctype.sales_order.sales_order import (
-		make_delivery_note as erp_make_delivery_note,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_delivery_note = load_erp(
+		"erpnext.selling.doctype.sales_order.sales_order", "make_delivery_note"
 	)
 
 	return _as_data(
@@ -354,7 +358,9 @@ def make_pick_list(source_name: str):
 
 	if has_reserved_stock("Sales Order", name):
 		frappe.throw(_("Sales Order {0} has reserved stock.").format(name))
-	from erpnext.selling.doctype.sales_order.sales_order import create_pick_list
+	from taxmate.utils.erp_mapper import load_erp
+
+	create_pick_list = load_erp("erpnext.selling.doctype.sales_order.sales_order", "create_pick_list")
 
 	return _as_data(create_pick_list(name))
 
@@ -374,8 +380,10 @@ def make_material_request(source_name: str):
 			_("Nothing left on {0} to put on a {1}.").format(name, _("Material Request")),
 			title=_("Already Complete"),
 		)
-	from erpnext.selling.doctype.sales_order.sales_order import (
-		make_material_request as erp_make_material_request,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_material_request = load_erp(
+		"erpnext.selling.doctype.sales_order.sales_order", "make_material_request"
 	)
 
 	return _as_data(erp_make_material_request(name))
@@ -417,7 +425,9 @@ def make_work_orders(source_name: str, items) -> dict:
 			frappe.throw(_("Please select Qty against item {0}").format(row.get("item_code")))
 	import json
 
-	from erpnext.selling.doctype.sales_order.sales_order import make_work_orders as erp_make
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp("erpnext.selling.doctype.sales_order.sales_order", "make_work_orders")
 
 	names = erp_make(json.dumps({"items": items}), name, doc.company, doc.get("project"))
 	return {"names": names or []}

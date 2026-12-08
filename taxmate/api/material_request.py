@@ -33,7 +33,11 @@ def make_purchase_order(source_name: str, supplier: str | None = None) -> dict[s
 		or flt(request.per_ordered) >= 100
 	):
 		frappe.throw(_("Material Request {0} is {1}.").format(source_name, _(request.status or "")))
-	from erpnext.stock.doctype.material_request.material_request import make_purchase_order as _make
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make = load_erp(
+		"erpnext.stock.doctype.material_request.material_request", "make_purchase_order"
+	)
 
 	args = {"supplier": supplier} if supplier else None
 	doc = _make(source_name, args=args)
@@ -47,8 +51,10 @@ def get_item_default_suppliers(source_name: str) -> list[dict[str, Any]]:
 	assert_allowed_doctype("Material Request")
 	if not frappe.has_permission("Material Request", "read", source_name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	from erpnext.stock.doctype.material_request.material_request import (
-		get_item_default_suppliers as _get,
+	from taxmate.utils.erp_mapper import load_erp
+
+	_get = load_erp(
+		"erpnext.stock.doctype.material_request.material_request", "get_item_default_suppliers"
 	)
 
 	return _get(source_name)
@@ -74,8 +80,11 @@ def make_purchase_orders_by_supplier(source_name: str, item_suppliers=None) -> l
 		frappe.throw(_("Material Request {0} is {1}.").format(source_name, _(request.status or "")))
 	if not frappe.has_permission("Purchase Order", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	from erpnext.stock.doctype.material_request.material_request import (
-		make_purchase_orders_by_supplier as _make,
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make = load_erp(
+		"erpnext.stock.doctype.material_request.material_request",
+		"make_purchase_orders_by_supplier",
 	)
 
 	return _make(source_name, item_suppliers)
@@ -89,7 +98,9 @@ def make_stock_entry(source_name: str) -> dict[str, Any]:
 	assert_allowed_doctype("Stock Entry")
 	if not frappe.has_permission("Material Request", "read", source_name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	from erpnext.stock.doctype.material_request.material_request import make_stock_entry as _make
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make = load_erp("erpnext.stock.doctype.material_request.material_request", "make_stock_entry")
 
 	doc = _make(source_name)
 	return doc.as_dict()
@@ -117,8 +128,10 @@ def make_supplier_quotation(source_name: str) -> dict[str, Any]:
 		frappe.throw(_("Material Request {0} is {1}.").format(source_name, _(request.status or "")))
 	if not frappe.has_permission("Supplier Quotation", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Supplier Quotation")), frappe.PermissionError)
-	from erpnext.stock.doctype.material_request.material_request import (
-		make_supplier_quotation as erp_make,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp(
+		"erpnext.stock.doctype.material_request.material_request", "make_supplier_quotation"
 	)
 
 	return erp_make(source_name).as_dict()
@@ -150,8 +163,10 @@ def make_pick_list(source_name: str) -> dict[str, Any]:
 		frappe.throw(_("Material Request {0} is {1}.").format(source_name, _(request.status or "")))
 	if not frappe.has_permission("Pick List", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Pick List")), frappe.PermissionError)
-	from erpnext.stock.doctype.material_request.material_request import (
-		create_pick_list as erp_make,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp(
+		"erpnext.stock.doctype.material_request.material_request", "create_pick_list"
 	)
 
 	return erp_make(source_name).as_dict()

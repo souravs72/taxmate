@@ -55,8 +55,10 @@ def make_sales_invoice(source_name: str) -> dict[str, Any]:
 			title=_("Already Complete"),
 		)
 
-	from erpnext.stock.doctype.delivery_note.delivery_note import (
-		make_sales_invoice as erp_make_sales_invoice,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_sales_invoice = load_erp(
+		"erpnext.stock.doctype.delivery_note.delivery_note", "make_sales_invoice"
 	)
 	from taxmate.utils.mapped_taxes import keep_source_tax
 
@@ -83,8 +85,10 @@ def make_return(source_name: str) -> dict:
 	if not frappe.has_permission("Delivery Note", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Delivery Note")), frappe.PermissionError)
 
-	from erpnext.stock.doctype.delivery_note.delivery_note import (
-		make_sales_return as erp_make_sales_return,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_sales_return = load_erp(
+		"erpnext.stock.doctype.delivery_note.delivery_note", "make_sales_return"
 	)
 
 	return _as_data(erp_make_sales_return(name))
@@ -146,8 +150,10 @@ def make_from_sales_invoice(source_name: str) -> dict[str, Any]:
 		)
 	if not frappe.has_permission("Delivery Note", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Delivery Note")), frappe.PermissionError)
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
-		make_delivery_note as erp_make_delivery_note,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_delivery_note = load_erp(
+		"erpnext.accounts.doctype.sales_invoice.sales_invoice", "make_delivery_note"
 	)
 
 	return _as_data(erp_make_delivery_note(name))

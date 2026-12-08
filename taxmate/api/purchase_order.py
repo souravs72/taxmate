@@ -62,8 +62,10 @@ def make_purchase_receipt(source_name: str) -> dict[str, Any]:
 			_("Nothing left on {0} to put on a {1}.").format(name, _("Purchase Receipt")),
 			title=_("Already Complete"),
 		)
-	from erpnext.buying.doctype.purchase_order.purchase_order import (
-		make_purchase_receipt as erp_make_purchase_receipt,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_purchase_receipt = load_erp(
+		"erpnext.buying.doctype.purchase_order.purchase_order", "make_purchase_receipt"
 	)
 
 	return _as_data(erp_make_purchase_receipt(name, target_doc=None))
@@ -80,8 +82,10 @@ def make_purchase_invoice(source_name: str) -> dict[str, Any]:
 			_("Nothing left on {0} to put on a {1}.").format(name, _("Purchase Invoice")),
 			title=_("Already Complete"),
 		)
-	from erpnext.buying.doctype.purchase_order.purchase_order import (
-		make_purchase_invoice as erp_make_purchase_invoice,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_purchase_invoice = load_erp(
+		"erpnext.buying.doctype.purchase_order.purchase_order", "make_purchase_invoice"
 	)
 
 	from taxmate.utils.mapped_taxes import keep_source_tax

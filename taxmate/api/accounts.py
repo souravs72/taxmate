@@ -725,7 +725,9 @@ def make_sales_return(source_name: str):
 		frappe.throw(_("Nothing left on {0} to return.").format(source_name))
 	if not frappe.has_permission("Sales Invoice", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Sales Invoice")), frappe.PermissionError)
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return as erp_make
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp("erpnext.accounts.doctype.sales_invoice.sales_invoice", "make_sales_return")
 
 	return _as_data(erp_make(source_name))
 
@@ -750,7 +752,11 @@ def make_purchase_return(source_name: str):
 		frappe.throw(_("Nothing left on {0} to return.").format(source_name))
 	if not frappe.has_permission("Purchase Invoice", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Purchase Invoice")), frappe.PermissionError)
-	from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_debit_note = load_erp(
+		"erpnext.accounts.doctype.purchase_invoice.purchase_invoice", "make_debit_note"
+	)
 
 	return _as_data(make_debit_note(source_name))
 

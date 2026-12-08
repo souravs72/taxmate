@@ -37,7 +37,9 @@ def make_sales_order(source_name: str, delivery_date: str | None = None) -> dict
 		frappe.throw(_("Quotation {0} is {1}.").format(source_name, _(doc.status)))
 	if not frappe.has_permission("Sales Order", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Sales Order")), frappe.PermissionError)
-	from erpnext.selling.doctype.quotation.quotation import make_sales_order as _make
+	from taxmate.utils.erp_mapper import load_erp
+
+	_make = load_erp("erpnext.selling.doctype.quotation.quotation", "make_sales_order")
 
 	doc = _make(source_name)
 	_stamp_delivery_date(doc, delivery_date)
@@ -105,7 +107,9 @@ def make_from_customer(source_name: str) -> dict[str, Any]:
 	customer.check_permission("read")
 	if not frappe.has_permission("Quotation", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Quotation")), frappe.PermissionError)
-	from erpnext.selling.doctype.customer.customer import make_quotation
+	from taxmate.utils.erp_mapper import load_erp
+
+	make_quotation = load_erp("erpnext.selling.doctype.customer.customer", "make_quotation")
 
 	return make_quotation(source_name).as_dict()
 

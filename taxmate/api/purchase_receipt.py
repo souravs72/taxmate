@@ -50,8 +50,10 @@ def make_purchase_invoice(source_name: str) -> dict[str, Any]:
 			title=_("Already Complete"),
 		)
 
-	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
-		make_purchase_invoice as erp_make_purchase_invoice,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_purchase_invoice = load_erp(
+		"erpnext.stock.doctype.purchase_receipt.purchase_receipt", "make_purchase_invoice"
 	)
 	from taxmate.utils.mapped_taxes import keep_source_tax
 
@@ -78,8 +80,10 @@ def make_return(source_name: str) -> dict:
 	if not frappe.has_permission("Purchase Receipt", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Purchase Receipt")), frappe.PermissionError)
 
-	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
-		make_purchase_return as erp_make_purchase_return,
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make_purchase_return = load_erp(
+		"erpnext.stock.doctype.purchase_receipt.purchase_receipt", "make_purchase_return"
 	)
 
 	return _as_data(erp_make_purchase_return(name))
@@ -98,9 +102,9 @@ def make_stock_entry(source_name: str) -> dict[str, Any]:
 		frappe.throw(_("Nothing left on {0} to put on a {1}.").format(name, _("Stock Entry")))
 	if not frappe.has_permission("Stock Entry", "create"):
 		frappe.throw(_("Not permitted to create {0}").format(_("Stock Entry")), frappe.PermissionError)
-	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
-		make_stock_entry as erp_make,
-	)
+	from taxmate.utils.erp_mapper import load_erp
+
+	erp_make = load_erp("erpnext.stock.doctype.purchase_receipt.purchase_receipt", "make_stock_entry")
 
 	return _as_data(erp_make(name))
 
