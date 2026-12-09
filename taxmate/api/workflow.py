@@ -131,14 +131,14 @@ def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 		for row in frappe.get_all(
 			"Workflow Document State",
 			filters={"parent": ["in", names]},
-			fields=["parent", "count(name) as cnt"],
+			fields=["parent", {"COUNT": "name", "as": "cnt"}],
 			group_by="parent",
 		):
 			states_by_wf[row.parent] = cint(row.cnt)
 		for row in frappe.get_all(
 			"Workflow Transition",
 			filters={"parent": ["in", names]},
-			fields=["parent", "count(name) as cnt"],
+			fields=["parent", {"COUNT": "name", "as": "cnt"}],
 			group_by="parent",
 		):
 			transitions_by_wf[row.parent] = cint(row.cnt)
