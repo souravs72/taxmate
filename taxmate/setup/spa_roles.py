@@ -408,7 +408,7 @@ def apply_spa_roles(
 	if "System Manager" in frappe.get_roles(user):
 		frappe.throw(frappe._("System managers cannot be changed from TaxMate"), frappe.PermissionError)
 
-	doc = frappe.get_doc("User", user)
+	doc = frappe.get_doc("User", user, for_update=True)
 	addon_set = frozenset(ADDON_ROLES)
 	required_standard = {
 		name
