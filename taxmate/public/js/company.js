@@ -15,7 +15,7 @@ frappe.ui.form.on("Company", {
 frappe.provide("taxmate");
 
 taxmate.show_uae_readiness = function (frm) {
-	if (!frm.doc.name || frm.doc.country !== "United Arab Emirates") {
+	if (frm.is_new() || !frm.doc.name || frm.doc.country !== "United Arab Emirates") {
 		frm.dashboard.clear_headline();
 		return;
 	}

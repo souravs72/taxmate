@@ -276,14 +276,17 @@ def assign_master_company(doc, method=None) -> None:
 		preserve_other_company_accounts(doc)
 	if not getattr(doc, "meta", None) or not doc.meta.has_field("custom_company"):
 		return
-	if doc.get("custom_company"):
-		return
 	if doc.doctype == "Mode of Payment":
 		# One account row tags the mode to that company. Several companies share
-		# the mode; tagging it would hide it from the others.
+		# the mode; tagging it would hide it from the others, so clear the tag
+		# whenever a second company is linked.
 		companies = {row.get("company") for row in (doc.get("accounts") or []) if row.get("company")}
-		if len(companies) == 1:
+		if len(companies) > 1:
+			doc.custom_company = None
+		elif len(companies) == 1 and not doc.get("custom_company"):
 			doc.custom_company = next(iter(companies))
+		return
+	if doc.get("custom_company"):
 		return
 	if doc.doctype == "Batch" and doc.get("item"):
 		item_co = None

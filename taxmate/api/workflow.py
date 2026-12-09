@@ -8,10 +8,15 @@ from frappe import _
 from frappe.client import cancel as client_cancel
 from frappe.utils import cint
 
-from taxmate.api.resource import _require_doc, assert_allowed_doctype, require_login
+from taxmate.api.resource import (
+	_require_doc,
+	assert_allowed_doctype,
+	assert_company_read,
+	require_login,
+)
+from taxmate.billing.entitlement import require_company_entitlement
 from taxmate.setup.spa_roles import STANDARD_ROLE_FOR_SPA, spa_role_of
 from taxmate.utils.company import get_default_company
-from taxmate.workflow.company_workflow import get_workflow_name
 
 
 def _require_login() -> None:
@@ -48,6 +53,7 @@ def _assert_can_cancel() -> None:
 def submit(doc):
 	"""Submit by name. Reloads so clients need not send `modified`."""
 	require_login()
+	require_company_entitlement()
 	_assert_can_submit()
 	doc = _require_doc(doc)
 	name = doc.get("name")
@@ -62,6 +68,7 @@ def submit(doc):
 @frappe.whitelist(methods=["POST", "PUT"])
 def cancel(doctype, name):
 	require_login()
+	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
 	return client_cancel(doctype, name)
@@ -70,6 +77,7 @@ def cancel(doctype, name):
 @frappe.whitelist(methods=["POST"])
 def amend(doctype: str, name: str):
 	require_login()
+	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
 	source = frappe.get_doc(doctype, name)
@@ -92,6 +100,7 @@ def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 	"""Return workflows available to the company (both entity-scoped and global)."""
 	_require_login()
 	active_company = company or get_default_company()
+	assert_company_read(active_company)
 
 	has_company_col = frappe.db.has_column("Workflow", "company")
 	filters: dict[str, Any] = {}
@@ -115,10 +124,27 @@ def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 		order_by="modified desc",
 	)
 
+	names = [wf.name for wf in workflows]
+	states_by_wf: dict[str, int] = {}
+	transitions_by_wf: dict[str, int] = {}
+	if names:
+		for row in frappe.get_all(
+			"Workflow Document State",
+			filters={"parent": ["in", names]},
+			fields=["parent", "count(name) as cnt"],
+			group_by="parent",
+		):
+			states_by_wf[row.parent] = cint(row.cnt)
+		for row in frappe.get_all(
+			"Workflow Transition",
+			filters={"parent": ["in", names]},
+			fields=["parent", "count(name) as cnt"],
+			group_by="parent",
+		):
+			transitions_by_wf[row.parent] = cint(row.cnt)
+
 	out = []
 	for wf in workflows:
-		states_count = frappe.db.count("Workflow Document State", {"parent": wf.name})
-		transitions_count = frappe.db.count("Workflow Transition", {"parent": wf.name})
 		wf_company = wf.get("company") if has_company_col else None
 		out.append(
 			{
@@ -128,8 +154,8 @@ def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 				"is_active": cint(wf.is_active),
 				"company": wf_company or None,
 				"is_entity_specific": bool(wf_company),
-				"states_count": states_count,
-				"transitions_count": transitions_count,
+				"states_count": states_by_wf.get(wf.name, 0),
+				"transitions_count": transitions_by_wf.get(wf.name, 0),
 				"modified": str(wf.modified),
 			}
 		)
@@ -145,6 +171,9 @@ def get_workflow(name: str) -> dict[str, Any]:
 		frappe.throw(_("Workflow {0} not found").format(name))
 
 	doc = frappe.get_doc("Workflow", name)
+	doc.check_permission("read")
+	if doc.get("company"):
+		assert_company_read(doc.get("company"))
 
 	states = []
 	for s in doc.states:
@@ -190,10 +219,12 @@ def get_workflow(name: str) -> dict[str, Any]:
 def get_document_transitions(doctype: str, name: str) -> list[dict[str, Any]]:
 	"""Return available workflow transitions for a document in the active user context."""
 	_require_login()
+	assert_allowed_doctype(doctype)
 	if not frappe.db.exists(doctype, name):
 		return []
 
 	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
 	from frappe.model.workflow import get_transitions
 
 	transitions = get_transitions(doc) or []
@@ -221,11 +252,13 @@ def get_document_transitions(doctype: str, name: str) -> list[dict[str, Any]]:
 def apply_document_workflow(doctype: str, name: str, action: str) -> dict[str, Any]:
 	"""Apply a workflow action to advance the document state."""
 	_require_login()
+	require_company_entitlement()
+	assert_allowed_doctype(doctype)
 	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
 	from frappe.model.workflow import apply_workflow
 
 	updated = apply_workflow(doc, action)
-	frappe.db.commit()
 	return updated.as_dict()
 
 
@@ -233,10 +266,12 @@ def apply_document_workflow(doctype: str, name: str, action: str) -> dict[str, A
 def toggle_active(name: str, is_active: int) -> dict[str, Any]:
 	"""Toggle the is_active status of a workflow."""
 	_require_login()
+	require_company_entitlement()
 	doc = frappe.get_doc("Workflow", name)
+	if doc.get("company"):
+		assert_company_read(doc.get("company"))
 	doc.is_active = cint(is_active)
 	doc.save()
-	frappe.db.commit()
 	return {"name": doc.name, "is_active": doc.is_active}
 
 
@@ -262,9 +297,11 @@ def ensure_workflow_action(action_name: str) -> None:
 def create_template_workflow(template_key: str, company: str | None = None) -> dict[str, Any]:
 	"""Quickly scaffold a high-value approval workflow template for an entity."""
 	_require_login()
+	require_company_entitlement(company)
 	active_company = company or get_default_company()
 	if not active_company:
 		frappe.throw(_("Active company required to scaffold workflow"))
+	assert_company_read(active_company)
 
 	abbr = frappe.db.get_value("Company", active_company, "abbr") or "TM"
 
@@ -309,7 +346,6 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			}
 		)
 		doc.insert()
-		frappe.db.commit()
 		return {"name": doc.name, "created": True}
 
 	elif template_key == "purchase_order_approval":
@@ -349,7 +385,6 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			}
 		)
 		doc.insert()
-		frappe.db.commit()
 		return {"name": doc.name, "created": True}
 
 	frappe.throw(_("Unknown template key: {0}").format(template_key))
@@ -364,9 +399,11 @@ def create_custom_workflow(
 ) -> dict[str, Any]:
 	"""Create a new custom workflow for an entity with standard approval lifecycle states."""
 	_require_login()
+	require_company_entitlement(company)
 	active_company = company or get_default_company()
 	if not active_company:
 		frappe.throw(_("Active company required to create workflow"))
+	assert_company_read(active_company)
 
 	if frappe.db.exists("Workflow", workflow_name):
 		frappe.throw(_("Workflow '{0}' already exists").format(workflow_name))
@@ -404,5 +441,4 @@ def create_custom_workflow(
 		}
 	)
 	doc.insert()
-	frappe.db.commit()
 	return {"name": doc.name, "created": True}

@@ -51,6 +51,9 @@ def _is_new_party_record(doc) -> bool:
 def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not doc:
 		return True
+	user = user or frappe.session.user
+	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):
+		return True
 	company = _document_company(doc)
 	if not company and _is_new_party_record(doc):
 		# ERPNext's create_primary_address / create_primary_contact insert before
@@ -64,11 +67,13 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not company:
 		from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
 
-		if getattr(doc, "doctype", None) in STRICT_CUSTOM_COMPANY:
+		doctype = getattr(doc, "doctype", None)
+		if doctype in ("Customer", "Supplier"):
+			is_new = getattr(doc, "is_new", None)
+			if callable(is_new) and is_new():
+				return bool(_user_companies(user))
+		if doctype in STRICT_CUSTOM_COMPANY:
 			return False
-		return True
-	user = user or frappe.session.user
-	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):
 		return True
 	companies = _user_companies(user)
 	if companies is None:
@@ -128,7 +133,7 @@ def _document_company(doc) -> str | None:
 	getter = doc.get if hasattr(doc, "get") else None
 	if getter is None:
 		return None
-	for key in ("company", "representative_company", "custom_company"):
+	for key in ("company", "representative_company", "custom_company", "pickup_company"):
 		value = getter(key)
 		if value:
 			return cstr(value)

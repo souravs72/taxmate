@@ -6,11 +6,12 @@ draft, is decided in taxmate.idp.desk.
 
 from __future__ import annotations
 
+from typing import Any
+
 import frappe
 
 from taxmate.api.resource import require_login
 from taxmate.idp.desk import (
-	attach_item_codes,
 	diffs_from_compare,
 	diffs_from_update,
 	draft_instructions,

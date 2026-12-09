@@ -32,8 +32,13 @@ def _permitted(user: str) -> list[str]:
 	return [p.get("doc") for p in perms if p.get("doc")]
 
 
-def _unrestricted(user: str) -> bool:
-	"""Administrator and System Manager, matching taxmate.uae.permissions."""
+def _unrestricted(user: str | None = None) -> bool:
+	"""Administrator and System Manager, matching taxmate.uae.permissions.
+
+	``user`` defaults to the session. Desk company setup saves Mode of Payment
+	without a user argument, and a required argument crashed that save.
+	"""
+	user = user or getattr(frappe.session, "user", None)
 	if not user or user == "Guest":
 		return False
 	if user == "Administrator":

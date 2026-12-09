@@ -18,10 +18,14 @@ from __future__ import annotations
 
 from typing import Any
 import frappe
-from frappe import _
 from frappe.utils import cint
 
 from taxmate.utils.company import get_default_company
+
+
+@frappe.request_cache
+def _has_workflow_company_column() -> bool:
+	return bool(frappe.db.has_column("Workflow", "company"))
 
 
 def before_insert(doc: Any, method: str | None = None) -> None:
@@ -37,7 +41,7 @@ def before_insert(doc: Any, method: str | None = None) -> None:
 
 def validate(doc: Any, method: str | None = None) -> None:
 	"""Scope active workflow uniqueness to (document_type, company)."""
-	if not frappe.db.has_column("Workflow", "company"):
+	if not _has_workflow_company_column():
 		return
 
 	if not doc.flags.get("is_global") and not doc.get("company"):
@@ -75,7 +79,7 @@ def get_workflow_name(doctype: str, company: str | None = None) -> str | None:
 	1. Company-specific active workflow: (doctype, company, is_active=1)
 	2. Global fallback active workflow: (doctype, company is null/empty, is_active=1)
 	"""
-	if not frappe.db.has_column("Workflow", "company"):
+	if not _has_workflow_company_column():
 		return frappe.db.get_value("Workflow", {"document_type": doctype, "is_active": 1}, "name")
 
 	if not company:
@@ -115,7 +119,7 @@ def install_workflow_patch() -> None:
 	if _ORIGINAL_GET_WORKFLOW_NAME is None:
 		_ORIGINAL_GET_WORKFLOW_NAME = frappe.model.workflow.get_workflow_name
 
-		def patched_get_workflow_name(doctype: str, doc: "Document | dict | None" = None) -> str | None:
+		def patched_get_workflow_name(doctype: str, doc: Any = None) -> str | None:
 			# If the caller has a current document with a company field, use it
 			company = None
 			if doc and hasattr(doc, "get") and doc.get("company"):

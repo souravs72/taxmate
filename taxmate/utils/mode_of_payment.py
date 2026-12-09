@@ -94,7 +94,9 @@ def preserve_other_company_accounts(doc, method=None) -> None:
 	from taxmate.utils.company import _unrestricted
 
 	flags = getattr(doc, "flags", None)
-	scoped = bool(flags and flags.get("taxmate_company_scoped_save")) or not _unrestricted()
+	scoped = bool(flags and flags.get("taxmate_company_scoped_save")) or not _unrestricted(
+		frappe.session.user
+	)
 	if not scoped:
 		return
 	active = get_default_company()
