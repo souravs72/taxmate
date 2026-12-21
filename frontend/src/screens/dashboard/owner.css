@@ -1,0 +1,282 @@
+/* Business Owner dashboard. Shared cards and chart primitives live alongside it. */
+.owner-body,
+.owner-details-body {
+	display: grid;
+	gap: 20px;
+	min-inline-size: 0;
+}
+
+.owner-overview {
+	display: grid;
+	grid-template-columns: minmax(0, 2.15fr) minmax(18rem, 1fr);
+	gap: 20px;
+}
+
+.owner-panel {
+	min-inline-size: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--r);
+	background: var(--surface);
+}
+
+.owner-filters {
+	border-block: 1px solid var(--border);
+	padding-inline: 0;
+}
+
+.owner-live {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.owner-live:empty {
+	display: none;
+}
+
+.owner-panel-header {
+	display: flex;
+	align-items: start;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	padding: 20px 24px 0;
+}
+
+.owner-panel-header h2,
+.owner-filing h3 {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+}
+
+.owner-panel-header p {
+	margin: 3px 0 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.owner-views {
+	display: flex;
+	gap: 12px;
+}
+
+.owner-views button {
+	min-block-size: 44px;
+	padding: 0 4px;
+	border: 0;
+	border-block-end: 2px solid transparent;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.owner-views button[aria-pressed="true"] {
+	border-block-end-color: var(--brand);
+	color: var(--text);
+	font-weight: 650;
+}
+
+.owner-views button:hover {
+	color: var(--brand);
+}
+
+.owner-metrics {
+	display: grid;
+	grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	margin: 0;
+	padding: 22px 24px;
+	align-items: start;
+}
+
+.owner-metrics > div {
+	min-inline-size: 0;
+	padding-inline-start: 16px;
+	border-inline-start: 1px solid var(--border);
+}
+
+.owner-metrics > div:first-child {
+	padding-inline-start: 0;
+	border: 0;
+}
+
+.owner-metrics :is(dt, small),
+.owner-balance :is(span, small) {
+	font-size: 12px;
+	color: var(--muted);
+}
+
+.owner-metrics dt small {
+	margin-inline-start: 3px;
+}
+
+.owner-metrics dd {
+	margin: 2px 0;
+	font-size: 1.375rem;
+	font-weight: 650;
+	letter-spacing: -0.035em;
+	overflow-wrap: anywhere;
+}
+
+.owner-metrics > div:first-child dd {
+	font-size: 1.875rem;
+}
+
+.owner-statement > .card {
+	border: 0;
+	border-block-start: 1px solid var(--border);
+	border-radius: 0 0 var(--r) var(--r);
+	box-shadow: none;
+}
+
+.odash-owner .fin-trend {
+	box-shadow: none;
+}
+
+.owner-balance {
+	display: grid;
+	gap: 4px;
+	margin: 18px 24px 0;
+	padding-block-end: 16px;
+	border-block-end: 1px solid var(--border);
+}
+
+.owner-balance strong {
+	font-size: 1.5rem;
+	letter-spacing: -0.03em;
+	overflow-wrap: anywhere;
+}
+
+.owner-negative {
+	color: var(--bad);
+}
+
+.owner-obligations {
+	margin: 0 24px;
+}
+
+.owner-obligations > div,
+.owner-filing button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-block-size: 48px;
+	border-block-end: 1px solid var(--border);
+	font-size: 13px;
+}
+
+.owner-obligations dt {
+	min-inline-size: 0;
+	color: var(--muted);
+}
+
+.owner-obligations dd {
+	margin: 0;
+	text-align: end;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+
+.owner-obligations button,
+.owner-filing button {
+	background: transparent;
+	border: 0;
+	color: var(--text);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.owner-obligations button {
+	min-block-size: 44px;
+	padding: 4px 0;
+	text-decoration: underline;
+	text-decoration-color: var(--border-2);
+	text-underline-offset: 3px;
+}
+
+.owner-filing {
+	margin: 20px 24px 16px;
+}
+
+.owner-filing button {
+	width: 100%;
+	padding: 4px 0;
+	font-size: 13px;
+}
+
+.owner-obligations button:hover,
+.owner-filing button:hover {
+	color: var(--brand);
+}
+
+.owner-filing small {
+	display: block;
+	color: var(--muted);
+}
+
+.owner-filing button > :last-child {
+	text-align: end;
+}
+
+.owner-details > summary {
+	min-block-size: 48px;
+	padding: 14px 20px;
+	cursor: pointer;
+	font-weight: 650;
+}
+
+.owner-details-body {
+	padding: 0 16px 16px;
+}
+
+@media (max-width: 1120px) {
+	.owner-overview {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 600px) {
+	.owner-panel-header {
+		padding-inline: 16px;
+	}
+
+	.owner-metrics {
+		padding: 14px 16px 18px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.owner-metrics > div:first-child {
+		grid-column: 1 / -1;
+	}
+
+	.owner-metrics > div:nth-child(2) {
+		padding-inline-start: 0;
+		border: 0;
+	}
+
+	.owner-balance,
+	.owner-obligations,
+	.owner-filing {
+		margin-inline: 16px;
+	}
+}
+
+.owner-filing button + button {
+	border-block-start: 1px solid var(--border);
+}
+
+@media (max-width: 600px) {
+	.owner-overview,
+	.owner-body {
+		gap: 14px;
+	}
+
+	.odash-owner .fin-plot {
+		height: 156px;
+	}
+}

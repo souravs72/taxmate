@@ -32,7 +32,6 @@
 	border-radius: 14px;
 	padding: 26px 0;
 }
-.fin-result,
 .fin-portfolio {
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -59,9 +58,6 @@
 	letter-spacing: -0.035em;
 	line-height: 1.16;
 	align-self: flex-start;
-}
-.fin-band .fin-loss {
-	color: var(--fin-coral);
 }
 .fin-band small {
 	font-size: 12px;
@@ -94,8 +90,7 @@
 	flex-direction: column;
 }
 .fin-trend header,
-.fin-fixes header,
-.fin-reconcile {
+.fin-fixes header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -187,41 +182,13 @@
 	font-size: 12px;
 }
 .fin-trend footer span,
-.fin-fixes header span,
-.fin-reconcile span {
+.fin-fixes header span {
 	color: var(--muted);
 }
 .fin-trend footer b {
 	display: block;
 	font-size: 14px;
 	margin-block-start: 3px;
-}
-.fin-reconcile {
-	font-size: 13px;
-}
-.fin-reconcile:empty {
-	display: none;
-}
-.fin-reconcile button {
-	flex: 1 1 225px;
-	align-self: stretch;
-	border: 1px solid var(--border);
-	border-radius: 12px;
-	background: var(--surface);
-	color: inherit;
-	font: inherit;
-	text-align: start;
-	padding: 12px 16px;
-	cursor: pointer;
-}
-.fin-reconcile button:hover {
-	border-color: var(--brand);
-}
-.fin-reconcile strong {
-	display: block;
-	color: var(--brand);
-	font-size: 16px;
-	margin-block-start: 4px;
 }
 .fin-inspect {
 	display: none;
@@ -386,7 +353,6 @@
 	.fin-controls {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.fin-result,
 	.fin-portfolio {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		row-gap: 22px;
@@ -557,27 +523,11 @@
 .odash .card .chead {
 	min-height: 50px;
 }
-.odash .fin-result > :first-child {
-	border-inline-end-color: var(--fin-gold);
-}
-.odash .fin-result > :first-child strong:not(.fin-loss) {
-	color: var(--fin-gold);
-}
-.fin-result > :first-child strong {
-	font-size: clamp(1.65rem, 2.8vw, 2.5rem);
-}
 .fin-ring circle + circle {
 	stroke: var(--fin-gold);
 }
 .fin-trend footer {
 	align-items: start;
-}
-.fin-reconcile button {
-	border-radius: 9px;
-	box-shadow: 0 2px 8px var(--fin-shadow);
-}
-.fin-reconcile button:hover {
-	background: var(--hover);
 }
 .odash .cd-tile,
 .odash .ad-q {
@@ -604,26 +554,12 @@
 .fin-loading-panel {
 	min-height: 340px;
 }
-@media (min-width: 1161px) {
-	.fin-result {
-		grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-	}
-	.odash-owner .fin-pair {
-		grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-	}
-}
 @media (max-width: 600px) {
 	.odash .phead h1 {
 		font-size: 1.35rem;
 	}
 	.odash .od-body {
 		gap: 16px;
-	}
-	.fin-result > :first-child strong {
-		font-size: clamp(1.25rem, 5.9vw, 1.65rem);
-	}
-	.fin-reconcile button {
-		flex-basis: 100%;
 	}
 }
 
@@ -641,11 +577,6 @@
 	}
 }
 
-.odash .fin-scope {
-	margin: 0;
-	color: var(--muted);
-	font-size: 12px;
-}
 .odash .fin-secondary > summary {
 	cursor: pointer;
 	min-block-size: 44px;
@@ -658,31 +589,4 @@
 .odash .fin-secondary > summary:focus-visible {
 	outline: 2px solid var(--brand);
 	outline-offset: -2px;
-}
-
-@media (max-width: 600px) {
-	.odash .fin-reconcile {
-		gap: 0;
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		overflow: hidden;
-	}
-	.odash .fin-reconcile > button {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		min-block-size: 48px;
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-	}
-	.odash .fin-reconcile > button + button {
-		border-block-start: 1px solid var(--border);
-	}
-	.odash .fin-reconcile strong {
-		margin: 0;
-		font-size: 14px;
-		text-align: end;
-	}
 }

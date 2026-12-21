@@ -29,6 +29,7 @@ import ClientsDashboard from "./ClientsDashboard";
 import { DashSwitch, useDashMode } from "./DashSwitch";
 import "./dashboard.css";
 import "./financial.css";
+import "./owner.css";
 import Performance from "./Performance";
 import { margin, orderedAccounts } from "./financial";
 import { canWrite } from "../../lib/roles";
@@ -126,26 +127,13 @@ function daysText(days: number | null): string {
 }
 
 /** One line the owner can act on. Uses only figures already on the payload. */
-function ownerFinding(d: Payload, cur: string): string | null {
-  const filing = d.deadlines[0];
-  if (filing?.days != null && filing.days <= 14) {
-    const label = t(filing.kind === "ct" ? "od.k.ct" : "od.k.vat");
-    return `${label} · ${daysText(filing.days)}`;
-  }
-  const overdue = d.ageing.receivable?.overdue ?? 0;
-  if (overdue > 0) return `${cur} ${money(overdue)} · ${t("cd.col.receivables")}`;
-  if (d.bills_due.length > 0) return t("od.billsDue");
-  return null;
-}
-
-/* ── Screen ──────────────────────────────────────────────────────────── */
-
 /** Home screen: the owner, the accountant, or the all-clients view (see DashSwitch). */
 export default function Dashboard() {
   const mode = useDashMode();
+  const session = useSession();
   if (!mode) return <div className="odash"><DashboardLoading /></div>;
   if (mode === "clients") return <ClientsDashboard />;
-  return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard />;
+  return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard key={JSON.stringify([session.user, session.company])} />;
 }
 
 function OwnerDashboard() {
@@ -170,13 +158,13 @@ function OwnerDashboard() {
     METHOD.ownerDashboard,
     { period, cost_center: costCenter || undefined },
     session.user ? JSON.stringify(["owner-dashboard", session.user, session.company, period, costCenter]) : null,
+    { keepPreviousData: true },
   );
   const d = res.data?.message;
   const cur = d?.currency || session.currency || "";
   const headTitle = d?.company || session.company || t("nav.dashboard");
-  const headSub = d
-    ? (ownerFinding(d, cur) || periodLabel(d.period))
-    : "\u00a0";
+  const pending = !!d && (d.period.key !== period || (d.cost_center ?? "") !== costCenter);
+  const headSub = t("owner.overview");
 
   return (
     <div className="odash odash-owner">
@@ -202,12 +190,12 @@ function OwnerDashboard() {
 
       {phone && <button type="button" className="fin-toggle" aria-expanded={expanded} aria-controls="dashboard-filters"
         onClick={()=>setExpanded(!expanded)}>
-        <span>{d ? periodLabel(d.period) : t("od.p."+period)} · {t("od.v."+view)}
+        <span>{d ? periodLabel(d.period) : t("od.p."+period)}
           {costCenter && <small>{costCenter}</small>}
         </span>
         <b>{t("fin.filters")} {expanded ? "−" : "+"}</b>
       </button>}
-      <div className="card od-filters" id="dashboard-filters" hidden={phone && !expanded}>
+      <div className="owner-filters od-filters" id="dashboard-filters" hidden={phone && !expanded}>
         <div className="od-fgroup">
           <span className="od-flabel">{t("od.period")}</span>
           <div className="seg" role="group" aria-label={t("od.period")}>
@@ -217,7 +205,6 @@ function OwnerDashboard() {
               </button>
             ))}
           </div>
-          {d && <span className="od-plabel">{periodLabel(d.period)}</span>}
         </div>
         {(d?.cost_centers.length ?? 0) > 0 && (
           <div className="od-fgroup">
@@ -228,59 +215,49 @@ function OwnerDashboard() {
             </select>
           </div>
         )}
-        <div className="od-fgroup od-push">
-          <span className="od-flabel">{t("od.view")}</span>
-          <div className="seg" role="group" aria-label={t("od.view")}>
-            {VIEWS.map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setParam("view", v, "growth")}>
-                {t(`od.v.${v}`)}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
+      <div className="owner-live" role="status">
+        {pending && (res.error ? t("owner.previousSelection") : t("owner.updating"))}
+      </div>
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
       {!d && res.isLoading && <DashboardLoading />}
-      {d && <Body d={d} view={view} cur={cur} busy={res.isValidating} />}
+      {d && <Body d={d} view={view} setView={(v) => setParam("view", v, "growth")} cur={cur} busy={res.isValidating} />}
     </div>
   );
 }
 
 /* ── Body ────────────────────────────────────────────────────────────── */
 
-function Body({ d, view, cur, busy }: { d: Payload; view: View; cur: string; busy: boolean }) {
+function Body({ d, view, setView, cur, busy }: { d: Payload; view: View; setView: (view: View) => void; cur: string; busy: boolean }) {
   const nav = useNavigate();
   const scoped = !!d.cost_center;
 
   return (
-    <div className="od-body" aria-busy={busy}>
-      <ProfitCard d={d} cur={cur} />
-      {scoped && <p className="fin-scope">{t("fin.companyBalances")}</p>}
-      <div className="fin-reconcile">
-        {d.ageing.receivable && (
-          <button type="button" onClick={() => nav("/receivables")}>
-            <span>{t("cd.col.receivables")} · {t("od.today")}</span>
-            <strong>{cur} <bdi dir="ltr">{money(d.ageing.receivable.overdue)}</bdi> ↗</strong>
-          </button>
-        )}
-        {d.ageing.payable && (
-          <button type="button" onClick={() => nav("/payables")}>
-            <span>{t("fin.payables")} · {t("od.today")}</span>
-            <strong>{cur} <bdi dir="ltr">{money(d.ageing.payable.overdue)}</bdi> ↗</strong>
-          </button>
-        )}
-        {d.ageing.payable?.due_soon != null && (
-          <button type="button" onClick={() => nav("/payables")}>
-            <span>{t("fin.dueNext7")}</span>
-            <strong>{cur} <bdi dir="ltr">{money(d.ageing.payable.due_soon)}</bdi> ↗</strong>
-          </button>
-        )}
+    <div className="owner-body" aria-busy={busy}>
+      <div className="owner-overview">
+        <section className="owner-panel owner-statement">
+          <div className="owner-panel-header">
+            <div>
+              <h2>{t("owner.performance")}</h2>
+              <p>{periodLabel(d.period)}{d.cost_center && ` · ${d.cost_centers.find(c => c.name === d.cost_center)?.label ?? d.cost_center}`}</p>
+            </div>
+            <div className="owner-views" role="group" aria-label={t("od.view")}>
+              {VIEWS.map(v => (
+                <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>{t(`od.v.${v}`)}</button>
+              ))}
+            </div>
+          </div>
+          <ProfitCard d={d} cur={cur} />
+          <PnlCard d={d} view={view} cur={cur} />
+        </section>
+        <LiquidityPanel d={d} cur={cur} />
       </div>
-      <div className="fin-pair">
-        <PnlCard d={d} view={view} cur={cur} />
-        <CashCard d={d} cur={cur} />
-      </div>
+      <CashCard d={d} cur={cur} />
+
+      <details className="owner-panel owner-details">
+        <summary>{t("owner.supporting")}</summary>
+        <div className="owner-details-body">
       <div className="od-row od-row-1-1">
         <AgeCard title={t("od.ar")} data={d.ageing.receivable} cur={cur} link={t("od.viewAr")} onLink={() => nav("/receivables")} />
         <AgeCard title={t("od.ap")} data={d.ageing.payable} cur={cur} link={t("od.viewAp")} onLink={() => nav("/payables")} />
@@ -335,7 +312,52 @@ function Body({ d, view, cur, busy }: { d: Payload; view: View; cur: string; bus
         <BankCard d={d} cur={cur} scoped={scoped} />
         <ComplianceStrip d={d} cur={cur} />
       </div>
+        </div>
+      </details>
     </div>
+  );
+}
+
+function LiquidityPanel({ d, cur }: { d: Payload; cur: string }) {
+  const nav = useNavigate();
+  const rows = [
+    { label: t("cd.col.receivables"), value: d.ageing.receivable?.overdue, path: "/receivables" },
+    { label: t("fin.payables"), value: d.ageing.payable?.overdue, path: "/payables" },
+    { label: t("fin.dueNext7"), value: d.ageing.payable?.due_soon, path: "/payables" },
+  ];
+  const allFilings = d.deadlines;
+  return (
+    <section className="owner-panel owner-liquidity">
+      <div className="owner-panel-header">
+        <div><h2>{t("owner.liquidity")}</h2><p>{date(d.today)}{d.cost_center && ` · ${t("owner.companyWide")}`}</p></div>
+      </div>
+      <div className="owner-balance">
+        <span>{t("od.bank")}</span>
+        <strong className={d.bank && d.bank.total < 0 ? "owner-negative" : undefined}>
+          {d.bank?.accounts.length ? <>{cur} <bdi dir="ltr">{money(d.bank.total)}</bdi></> : "—"}
+        </strong>
+        {!d.bank?.accounts.length && <small>{t(d.bank ? "od.noBank" : "od.noAccess")}</small>}
+      </div>
+      <dl className="owner-obligations">
+        {rows.map(({ label, value, path }) => (
+          <div key={label}>
+            <dt>{value == null ? label : <button type="button" onClick={() => nav(path)}>{label}</button>}</dt>
+            <dd>{value == null ? <span className="od-muted">{t("owner.unavailable")}</span> : <>{cur} <bdi dir="ltr">{money(value)}</bdi></>}</dd>
+          </div>
+        ))}
+      </dl>
+      {allFilings.length > 0 && (
+        <div className="owner-filing">
+          <h3>{t("owner.filing")}</h3>
+          {allFilings.map(f => (
+            <button type="button" key={f.name} onClick={() => nav(`${f.kind === "ct" ? "/ct-filings" : "/vat-201"}/${encodeURIComponent(f.name)}`)}>
+              <span>{t(f.kind === "ct" ? "od.k.ct" : "od.k.vat")} <small>{date(f.due_date)}</small></span>
+              <span className={f.days != null && f.days < 0 ? "owner-negative" : undefined}>{daysText(f.days)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -348,20 +370,22 @@ function ProfitCard({ d, cur }: { d: Payload; cur: string }) {
     { label: t("od.np"), value: profit, prev: previous },
     { label: t("od.revenue"), value: p?.revenue, prev: p?.prev.revenue },
     { label: t("od.expenses"), value: p?.expenses, prev: p?.prev.expenses },
-    { label: t("od.bank"), value: d.bank?.accounts.length ? d.bank.total : null, prev: null },
   ];
-  return <section className="fin-band fin-result">
-    {metrics.map(({label,value,prev}, i) => (
-      <div key={label}>
-        <span>{label} · {cur}</span>
-        <strong dir="ltr" className={value != null && value < 0 ? "fin-loss" : ""}>{value == null ? "—" : money(value)}</strong>
-        <small>{i === 3 ? !d.bank ? t("od.noAccess") : !d.bank.accounts.length ? t("od.noBank") : [t("od.today"), date(d.today), d.cost_center && t("od.companyWide")].filter(Boolean).join(" · ")
-          : value == null || prev == null ? t("od.noLedger")
-          : i === 0 ? t("od.netMargin") + " " + (netMargin == null ? "—" : pctText(netMargin))
-          : <>{deltaText(change(value, prev))} · {fill(t("od.vsPrev"), {v: money(prev)})}</>}</small>
-      </div>
-    ))}
-  </section>;
+  return (
+    <dl className="owner-metrics">
+      {metrics.map(({ label, value, prev }, i) => (
+        <div key={label}>
+          <dt>{label} <small>{cur}</small></dt>
+          <dd className={value != null && value < 0 ? "owner-negative" : undefined}>
+            <bdi dir="ltr">{value == null ? "—" : money(value)}</bdi>
+          </dd>
+          <small>{value == null || prev == null ? t("od.noLedger")
+            : i === 0 ? `${t("od.netMargin")} ${netMargin == null ? "—" : pctText(netMargin)}`
+            : `${prev ? deltaText(change(value, prev)) + " · " : ""}${fill(t("od.vsPrev"), { v: money(prev) })}`}</small>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function BankCard({ d, cur, scoped }: { d: Payload; cur: string; scoped: boolean }) {
@@ -439,7 +463,7 @@ function PnlCard({ d, view, cur }: { d: Payload; view: View; cur: string }) {
 
 function CashCard({ d, cur }: { d: Payload; cur: string }) {
   if (!d.bank?.movement) {
-    return <Card title={t("fin.cashMovement")}><p className="od-note">{t(d.bank ? "od.noBank" : "od.noLedger")}</p></Card>;
+    return <Card title={t("fin.cashMovement")}><p className="od-note">{t(!d.bank ? "od.noLedger" : d.bank.accounts.length ? "owner.unavailable" : "od.noBank")}</p></Card>;
   }
   return <Performance title={t("fin.cashMovement")} months={d.months} end={d.today} unit={cur}
     series={[{ label: t("fin.netCashMovement"), values: d.bank.movement, colour: C.cashIn }]} />;
