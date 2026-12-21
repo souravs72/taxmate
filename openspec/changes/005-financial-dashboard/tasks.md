@@ -1,3 +1,5 @@
 - [x] Inspect live owner, accountant and portfolio screens
 - [x] Implement role-specific views and test calculations
 - [x] Verify layouts, interactions, permissions and build
+- [x] Build the accountant overview, ageing visualization, close controls and focused record views.
+- [x] Verify local figures, routes, themes and responsive layouts on port 8001.
