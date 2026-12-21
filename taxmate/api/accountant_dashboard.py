@@ -25,7 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_last_day, getdate, today
 
-from taxmate.api.owner_dashboard import AGE_BUCKETS, _filing_row, age_bucket
+from taxmate.api.owner_dashboard import AGE_BUCKETS, _filing_row, age_bucket, invoice_balance
 from taxmate.api.resource import assert_company_read, require_login
 from taxmate.setup.spa_roles import require_spa_role
 from taxmate.utils.company import get_default_company
@@ -206,7 +206,10 @@ class _Ctx:
 		cache = self.__dict__.setdefault("_perm", {})
 		for d in doctypes:
 			if d not in cache:
-				cache[d] = bool(frappe.db.exists("DocType", d) and frappe.has_permission(d, "read"))
+				if frappe.db.exists("DocType", d):
+					cache[d] = frappe.has_permission(d, "read")
+				else:
+					cache[d] = False
 			if not cache[d]:
 				return False
 		return True
@@ -286,7 +289,7 @@ class _Ctx:
 			f.append(["bank_account", "in", [b.name for b in accts] or [""]])
 		return f + (extra or [])
 
-	def _in_company_currency(self, row: dict) -> float:
+	def _in_company_currency(self, row: dict) -> float | None:
 		"""An invoice group's summed ``outstanding_amount`` (``v``) in company currency.
 
 		ERPNext keeps outstanding_amount in the party account's currency; a
@@ -295,10 +298,7 @@ class _Ctx:
 		"""
 		if "_company_cur" not in self.__dict__:
 			self._company_cur = frappe.get_cached_value("Company", self.company, "default_currency")
-		cur = row.get("party_account_currency")
-		if cur and cur != self._company_cur:
-			return flt(row.get("v")) * (flt(row.get("conversion_rate")) or 1.0)
-		return flt(row.get("v"))
+		return invoice_balance(row, self._company_cur)
 
 	def _count(self, doctype: str, filters: list) -> int:
 		rows = frappe.get_list(doctype, filters=filters, fields=[{"COUNT": "*", "as": "n"}], limit=1)
@@ -460,9 +460,12 @@ class _Ctx:
 			limit_page_length=0,
 		)
 		oldest = min((getdate(x.oldest) for x in r if x.oldest), default=None)
+		amounts = [self._in_company_currency(x) for x in r]
+		if None in amounts:
+			return None
 		late = {
 			"count": sum(cint(x.n) for x in r),
-			"amount": round(sum(self._in_company_currency(x) for x in r), 2),
+			"amount": round(sum(amounts), 2),
 			"oldest_days": (self.on - oldest).days if oldest else None,
 		}
 		return late
@@ -1235,19 +1238,13 @@ class _Ctx:
 			order_by=party,
 			limit_page_length=0,
 		)
-		data = ageing_by_party(
-			[
-				{
-					"party": r[party],
-					"label": r.label,
-					"due_date": r.due_date,
-					"v": self._in_company_currency(r),
-				}
-				for r in rows
-			],
-			self.on,
-		)
-		return data
+		converted = []
+		for row in rows:
+			value = self._in_company_currency(row)
+			if value is None:
+				return None
+			converted.append({"party": row[party], "label": row.label, "due_date": row.due_date, "v": value})
+		return ageing_by_party(converted, self.on)
 
 	# ── e-invoicing (this calendar month) ──
 

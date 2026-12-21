@@ -1,7 +1,7 @@
 /**
  * Accountant dashboard — design v1, 21 Sep 2026 (claude/dashboard-scope.md).
  *
- * Queues first, then the books. One server call
+ * Close progress, exceptions and supporting records. One server call
  * (taxmate.api.accountant_dashboard.get_accountant_dashboard) carries every
  * figure; this screen only presents it.
  *
@@ -13,6 +13,7 @@
  * as zero.
  */
 
+import { overdue } from "./financial";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
@@ -166,15 +167,15 @@ export default function AccountantDashboard() {
   const res = useFrappeGetCall<{ message: Payload }>(
     METHOD.accountantDashboard,
     { month: month || undefined },
-    session.user ? `accountant-dashboard-${month}` : null,
-    { keepPreviousData: true },
+    session.user ? JSON.stringify(["accountant-dashboard", session.user, session.company, month]) : null,
   );
   const d = res.data?.message;
   const cur = d?.currency || session.currency || "";
   const openQueues = d ? Object.values(d.queues).filter((q) => q && ("total" in q ? q.total : q.count) > 0).length : 0;
+  const limited = d && Object.values(d.queues).some(q => q == null);
   const headTitle = d?.company || session.company || t("nav.dashboard");
   const headSub = d
-    ? (openQueues ? fill(t("ad.queuesOpen"), { n: openQueues }) : t("ad.queuesClear"))
+    ? (openQueues ? fill(t("ad.queuesOpen"), { n: openQueues }) : limited ? t("fin.limited") : t("ad.queuesClear"))
     : "\u00a0";
 
   const setMonth = (key: string, latest: string) => {
@@ -193,7 +194,7 @@ export default function AccountantDashboard() {
            doing: on a phone it stays under the title instead of taking a whole
            row of the action bar. Unchanged on a desktop. */
         viewControls={<DashSwitch />}
-        actions={
+        actions={canWrite(session) &&
           <>
             <span className="dash-acts-sec">
               <button type="button" className="btn ghost" onClick={openBankRec}>{t("ad.reconcileBank")}</button>
@@ -210,11 +211,15 @@ export default function AccountantDashboard() {
       {!d && res.isLoading && <Loading />}
       {d && (
         <div className={`od-body${res.isValidating ? " od-busy" : ""}`}>
-          <Queues d={d} cur={cur} />
           <MonthBar d={d} onPick={(k) => setMonth(k, d.months[d.months.length - 1].key)} />
+          <ControlReview d={d} cur={cur} />
+          <Queues d={d} cur={cur} />
           <div className="ad-row3">
             <CloseCard d={d} cur={cur} />
-            <VatCard d={d} cur={cur} />
+            <div className="fin-stack">
+              <VatCard d={d} cur={cur} />
+              <Exposure ageing={d.ageing} cur={cur} />
+            </div>
             <HealthCard health={d.health} cur={cur} />
           </div>
           <div className="od-row od-row-1-1">
@@ -238,6 +243,62 @@ export default function AccountantDashboard() {
 }
 
 /* ── Queue tiles ─────────────────────────────────────────────────────── */
+
+function Exposure({ageing,cur}: {ageing:Payload["ageing"];cur:string}) {
+  const nav = useNavigate();
+  return <section className="card">
+    <div className="chead"><h2>{t("od.overdue")} · {t("od.today")}</h2><span>{cur}</span></div>
+    {(["receivable","payable"] as const).map(side => {
+      const data = ageing[side]?.total;
+      const late = data && overdue(data.buckets);
+      const target = side==="receivable" ? "/receivables" : "/payables";
+      return <button type="button" key={side} className="fin-age" disabled={!data} onClick={()=>nav(target)}>
+        <span>{t(side==="receivable" ? "od.ar" : "od.ap")}</span>
+        <b>{late==null ? t("fin.ageUnavailable") : money(late)}</b>
+        {data && late!=null && data.total>0 && <>
+          <span className="fin-track"><i style={{width:Math.min(100,Math.max(0,100*late/data.total))+"%"}} /></span>
+          <small>{t("od.total")} · {money(data.total)}</small>
+        </>}
+      </button>;
+    })}
+  </section>;
+}
+
+function ControlReview({ d, cur }: { d: Payload; cur: string }) {
+  const {done,total} = d.close;
+  const issues = d.health?.filter(h => !h.ok && !h.na);
+  const fixes = d.fixes?.checks.filter(c=>c.count>0).sort((a,b)=>b.count-a.count);
+  const max = fixes?.[0]?.count || 1;
+  return <div className="fin-controls">
+    <section className="fin-band fin-close">
+      <button type="button" onClick={()=>scrollTo("fin-close")}>
+        <span className="fin-ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="44" pathLength="100" />
+            <circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${total ? done/total*100 : 0} 100`} />
+          </svg>
+          <strong>{total ? done+"/"+total : "—"}</strong>
+        </span>
+        <span>{monthName(d.close.month,true)}<b>{t("fin.close")}</b>
+          <small>{!total ? t("od.noAccess") : total===done ? t("ad.close.done") : fill(t("ad.close.left"),{n:total-done})}</small>
+        </span>
+      </button>
+      <button type="button" onClick={()=>scrollTo("fin-health")}>
+        <span>{t("ad.health")}<b>{!issues ? t("od.noAccess") : issues.length ? fill(t("ad.h.toFix"), {n:issues.length}) : t("ad.h.allClear")}</b>
+        {issues?.[0] && <small>{healthText(issues[0],cur)}</small>}</span>
+      </button>
+    </section>
+    <section className="card fin-fixes">
+      <header><h2>{t("ad.fixes")}{d.fixes && " · "+d.fixes.count}</h2><span>{d.fixes ? date(d.fixes.since)+" – "+date(d.today) : "—"}</span></header>
+      {!fixes?.length && <p>{fixes ? t("ad.fixes.clean") : t("od.noAccess")}</p>}
+      {fixes?.slice(0,4).map(c=><button key={c.key} type="button" onClick={()=>scrollTo("ad-fixes")}>
+        <span>{t("ad.f."+c.key)}</span>
+        <span className="fin-track"><i className={c.severity} style={{width:c.count/max*100+"%"}} /></span>
+        <b>{c.count}</b>
+      </button>)}
+    </section>
+  </div>;
+}
 
 function Queues({ d, cur }: { d: Payload; cur: string }) {
   const nav = useNavigate();
@@ -285,6 +346,8 @@ function Queues({ d, cur }: { d: Payload; cur: string }) {
 
   /* Only surface queues that need attention — zero tiles just add clutter. */
   const open = tiles.filter((tl) => (tl.value ?? 0) > 0);
+  if (open.length === 1 && open[0].key === "data" && d.fixes?.count) return null;
+  if (!open.length && tiles.some(tile => tile.value == null)) return <p>{t("fin.limited")}</p>;
   if (open.length === 0) {
     return (
       <div className="ad-queues-clear" role="status">
@@ -377,7 +440,7 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
   };
   const pct = c.total ? (c.done / c.total) * 100 : 0;
   return (
-    <section className="card ad-close">
+    <section className="card ad-close" id="fin-close">
       <div className="chead">
         <h2>{fill(t("ad.close"), { m: monthName(c.month, true) })}</h2>
         <span className="ad-count"><b>{c.done}</b> / {c.total}</span>
@@ -389,7 +452,7 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
         {c.done === c.total ? t("ad.close.done") : fill(t("ad.close.left"), { n: c.total - c.done })}
       </p>
       <div>
-        {c.steps.map((s) => {
+        {[...c.steps].sort((a,b)=>Number(a.ok)-Number(b.ok)).map((s) => {
           const tx = stepText(s, cur);
           const a = action(s);
           return (
@@ -513,15 +576,15 @@ function healthText(h: Health, cur: string): string {
 function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
   const nav = useNavigate();
   if (!health) return <Card title={t("ad.health")}><p className="od-note">{t("od.noAccess")}</p></Card>;
-  const bad = health.filter((h) => !h.ok).length;
+  const bad = health.filter((h) => !h.ok && !h.na).length;
   return (
-    <section className="card">
+    <section className="card" id="fin-health">
       <div className="chead">
         <h2>{t("ad.health")}</h2>
         <Pill cls={bad ? "p-overdue" : "p-done"}>{bad ? fill(t("ad.h.toFix"), { n: bad }) : t("ad.h.allClear")}</Pill>
       </div>
       <div>
-        {health.map((h) => (
+        {[...health].sort((a,b)=>Number(a.ok)-Number(b.ok)).map((h) => (
           <div key={h.key} className="ad-hrow">
             <span className={`ad-hdot ${h.ok ? "ok" : "bad"}`} aria-hidden="true" />
             <span className="ad-step-t">
@@ -718,7 +781,7 @@ function PartyAgeCard({ title, col, data, base, link, to }: {
         <h2>{title}</h2>
         <button type="button" className="btn quiet sm" onClick={() => nav(to)}>{link}</button>
       </div>
-      {!data ? <div className="cbody"><p className="od-note">{t("od.noAccess")}</p></div>
+      {!data ? <div className="cbody"><p className="od-note">{t("fin.ageUnavailable")}</p></div>
         : data.parties === 0 ? <Empty label={t("ad.age.none")} />
         : (
           <>

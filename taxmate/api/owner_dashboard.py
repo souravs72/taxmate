@@ -91,6 +91,16 @@ def bucket_by_month(rows: list[dict], keys: list[str], date_field: str, value_fi
 	return [round(totals[k], 2) for k in keys]
 
 
+def invoice_balance(row: dict, company_currency: str) -> float | None:
+	"""Use the booked rate once, only for balances held in a foreign party account."""
+	cur = row.get("party_account_currency")
+	value = flt(row.get("v"))
+	if cur and cur != company_currency:
+		rate = flt(row.get("conversion_rate"))
+		return value * rate if rate > 0 else None
+	return value
+
+
 def age_bucket(due: date | None, on: date) -> str:
 	"""Which ageing bucket an outstanding amount falls in, by days past due."""
 	if not due:
@@ -442,29 +452,42 @@ class _Ctx:
 		if current is None:
 			open_rows = [r for r in rows if r.status != "Filed" and r.filing_due_date]
 			current = min(open_rows, key=lambda r: getdate(r.filing_due_date)) if open_rows else rows[0]
-		return {**_filing_row(current, self.on), "company_wide": True}
+		return {
+			**_filing_row(current, self.on),
+			"company_wide": True,
+			"filed": current.status == "Filed" or current.deadline_status == "Filed",
+			"currency": current.tax_currency,
+		}
 
 	def ageing(self, doctype: str) -> dict | None:
 		"""Outstanding today, by days past due. Point in time — ignores the period.
 
 		An invoice with no due date counts as current, not overdue.
 
-		``outstanding_amount`` is in the party account's currency, which for a
-		UAE company billing in AED is the company currency.
+		Group by currency and rate before converting each group into company currency.
 		"""
 		if not self._can(doctype):
 			return None
 		rows = frappe.get_list(
 			doctype,
 			filters=self._doc_filters(doctype, [["outstanding_amount", ">", 0]]),
-			fields=["due_date", {"SUM": "outstanding_amount", "as": "v"}],
-			group_by="due_date",
+			fields=[
+				"due_date",
+				"party_account_currency",
+				"conversion_rate",
+				{"SUM": "outstanding_amount", "as": "v"},
+			],
+			group_by="due_date, party_account_currency, conversion_rate",
 			order_by="due_date",
 			limit_page_length=0,
 		)
+		currency = frappe.get_cached_value("Company", self.company, "default_currency")
 		buckets = dict.fromkeys(AGE_BUCKETS, 0.0)
 		for r in rows:
-			buckets[age_bucket(getdate(r.due_date) if r.due_date else None, self.on)] += flt(r.v)
+			value = invoice_balance(r, currency)
+			if value is None:
+				return None
+			buckets[age_bucket(getdate(r.due_date) if r.due_date else None, self.on)] += value
 		total = sum(buckets.values())
 		return {
 			"total": round(total, 2),
@@ -582,7 +605,7 @@ class _Ctx:
 				"Sales Invoice",
 				[["outstanding_amount", ">", 0], ["due_date", "is", "set"], ["due_date", "<", self.on]],
 			),
-			fields=["name", "customer", "customer_name", "due_date", "outstanding_amount", "currency"],
+			fields=["name", "customer", "customer_name", "due_date", "outstanding_amount", "party_account_currency"],
 			order_by="outstanding_amount desc",
 			limit=5,
 		)
@@ -591,7 +614,7 @@ class _Ctx:
 				"name": r.name,
 				"party": r.customer_name or r.customer,
 				"amount": flt(r.outstanding_amount),
-				"currency": r.currency,
+				"currency": r.party_account_currency,
 				"due_date": str(r.due_date),
 				"days": (self.on - getdate(r.due_date)).days,
 			}
@@ -611,7 +634,7 @@ class _Ctx:
 					["due_date", "between", [self.on, self.on + timedelta(days=6)]],
 				],
 			),
-			fields=["name", "supplier", "supplier_name", "due_date", "outstanding_amount", "currency"],
+			fields=["name", "supplier", "supplier_name", "due_date", "outstanding_amount", "party_account_currency"],
 			order_by="due_date asc",
 			limit=5,
 		)
@@ -620,7 +643,7 @@ class _Ctx:
 				"name": r.name,
 				"party": r.supplier_name or r.supplier,
 				"amount": flt(r.outstanding_amount),
-				"currency": r.currency,
+				"currency": r.party_account_currency,
 				"due_date": str(r.due_date),
 				"days": (getdate(r.due_date) - self.on).days,
 			}

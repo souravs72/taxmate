@@ -18,6 +18,7 @@ from taxmate.api.owner_dashboard import (
 	age_bucket,
 	bucket_by_month,
 	get_owner_dashboard,
+	invoice_balance,
 	month_keys,
 	period_bounds,
 	prorate,
@@ -54,6 +55,20 @@ class TestPeriodBounds(unittest.TestCase):
 
 
 class TestHelpers(unittest.TestCase):
+	def test_invoice_balance_is_converted_only_once(self):
+		for currency, rate, expected in (
+			("USD", 3.6725, 367.25),
+			("AED", 3.6725, 100),
+			(None, 3.6725, 100),
+		):
+			row = {"party_account_currency": currency, "conversion_rate": rate, "v": 100}
+			self.assertAlmostEqual(invoice_balance(row, "AED"), expected)
+
+	def test_unpriced_foreign_balances_are_unavailable(self):
+		for rate in (None, 0, -1):
+			row = {"party_account_currency": "USD", "conversion_rate": rate, "v": 100}
+			self.assertIsNone(invoice_balance(row, "AED"))
+
 	def test_month_keys(self):
 		keys = month_keys(D(2026, 1, 5))
 		self.assertEqual((len(keys), keys[0], keys[-1]), (12, "2025-02", "2026-01"))

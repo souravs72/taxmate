@@ -1,0 +1,558 @@
+.odash {
+	font-variant-numeric: tabular-nums;
+	--faint: var(--muted);
+}
+.odash .card,
+.odash .od-kpis {
+	border-radius: 14px;
+}
+.odash .phead .sub {
+	color: var(--muted);
+}
+.odash .seg button,
+.odash button.btn,
+.odash select.ctl {
+	min-height: 44px;
+}
+.odash button:focus-visible {
+	outline: 3px solid var(--brand);
+	outline-offset: -3px;
+}
+.odash :is(.card, .od-kpis, .fin-band, .od-body) {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.odash .od-filters {
+	padding: 10px 14px;
+}
+.fin-band {
+	display: grid;
+	color: var(--fin-ink);
+	background: linear-gradient(110deg, var(--fin-panel), var(--fin-depth));
+	border-radius: 16px;
+	padding: 22px 0;
+}
+.fin-result,
+.fin-portfolio {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fin-band > * {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 7px;
+	padding: 0 clamp(14px, 1.5vw, 28px);
+	min-width: 0;
+	border: 0;
+	border-inline-end: 1px solid var(--fin-divider);
+	color: var(--fin-caption);
+	font-size: 13px;
+	font-weight: 500;
+}
+.fin-band > :last-child {
+	border: 0;
+}
+.fin-band strong {
+	color: var(--fin-ink);
+	font-size: clamp(20px, 1.92vw, 34px);
+	font-weight: 650;
+	letter-spacing: -0.035em;
+	line-height: 1.16;
+	align-self: flex-start;
+}
+.fin-band .fin-loss {
+	color: var(--fin-coral);
+}
+.fin-band small {
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--fin-caption);
+}
+.fin-band button {
+	text-align: start;
+	background: transparent;
+	cursor: pointer;
+	font-family: inherit;
+}
+.fin-band button:is(:hover, [aria-pressed="true"]) {
+	background: var(--fin-divider);
+}
+.odash .fin-band button:focus-visible {
+	outline-color: var(--fin-mint);
+}
+.fin-pair,
+.fin-controls {
+	display: grid;
+	gap: 16px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fin-trend,
+.fin-fixes {
+	padding: 16px 20px;
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+}
+.fin-trend header,
+.fin-fixes header,
+.fin-reconcile {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.fin-trend h2,
+.fin-fixes h2 {
+	font-weight: 650;
+	font-size: 16px;
+	margin: 0;
+	letter-spacing: -0.025em;
+}
+.fin-trend .seg button {
+	padding: 0 9px;
+	min-width: 44px;
+}
+.fin-legend {
+	display: flex;
+	gap: 6px 16px;
+	flex-wrap: wrap;
+	color: var(--muted);
+	font-size: 12px;
+	margin: 12px 0 14px;
+}
+.fin-legend b {
+	margin-inline-start: auto;
+}
+.fin-legend i {
+	width: 10px;
+	height: 10px;
+	display: inline-block;
+	margin-inline-end: 6px;
+	border-radius: 3px;
+}
+.fin-legend i.line {
+	width: 15px;
+	height: 3px;
+	vertical-align: middle;
+}
+.fin-plot {
+	position: relative;
+	height: 190px;
+	margin: 0 0 36px 49px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.fin-plot svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.fin-axis {
+	position: absolute;
+	right: calc(100% + 8px);
+	transform: translateY(-50%);
+}
+.fin-months {
+	position: absolute;
+	inset: 0 0 -32px;
+	display: flex;
+}
+.fin-months button {
+	width: 100%;
+	min-width: 0;
+	display: flex;
+	justify-content: center;
+	align-items: end;
+	font: inherit;
+	color: inherit;
+	padding: 0 0 6px;
+	background: none;
+	border: none;
+	cursor: pointer;
+}
+.fin-months button[aria-pressed="true"] {
+	color: var(--brand);
+	font-weight: 700;
+}
+.fin-trend footer {
+	margin-top: auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding-top: 14px;
+	border-top: 1px solid var(--border);
+	font-size: 12px;
+}
+.fin-trend footer span,
+.fin-fixes header span,
+.fin-reconcile span {
+	color: var(--muted);
+}
+.fin-trend footer b {
+	display: block;
+	font-size: 14px;
+	margin-block-start: 3px;
+}
+.fin-reconcile {
+	font-size: 13px;
+}
+.fin-reconcile:empty {
+	display: none;
+}
+.fin-reconcile button {
+	flex: 1 1 225px;
+	align-self: stretch;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--surface);
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	padding: 12px 16px;
+	cursor: pointer;
+}
+.fin-reconcile button:hover {
+	border-color: var(--brand);
+}
+.fin-reconcile strong {
+	display: block;
+	color: var(--brand);
+	font-size: 16px;
+	margin-block-start: 4px;
+}
+.fin-inspect {
+	display: none;
+}
+@container (max-width: 590px) {
+	.fin-trend:has(.fin-months button:nth-child(12)) .fin-inspect {
+		display: block;
+		min-height: 44px;
+		width: 100%;
+		margin-block-end: 12px;
+	}
+}
+.odash .od-lines {
+	max-height: 175px;
+	overflow: auto;
+}
+.odash .od-kpi-v {
+	overflow-wrap: anywhere;
+}
+.odash .od-kpi .delta.up {
+	color: var(--muted);
+}
+.odash .od-kpi .delta.down {
+	color: var(--muted);
+}
+.fin-close {
+	grid-template-columns: 1.2fr 1fr;
+	align-items: stretch;
+}
+.fin-close button {
+	flex-direction: row;
+	align-items: center;
+	justify-content: start;
+	gap: 16px;
+}
+.fin-close b {
+	font-size: 19px;
+	letter-spacing: -0.03em;
+	display: block;
+	margin: 5px 0;
+	color: var(--fin-ink);
+}
+.fin-ring {
+	width: clamp(68px, 6vw, 104px);
+	position: relative;
+	flex-shrink: 0;
+	display: grid;
+	place-items: center;
+}
+.fin-ring svg {
+	display: block;
+	width: 100%;
+	transform: rotate(-90deg);
+}
+.fin-ring circle {
+	fill: none;
+	stroke-width: 8;
+	stroke: var(--fin-divider);
+}
+.fin-ring circle + circle {
+	stroke: var(--fin-mint);
+	stroke-linecap: round;
+}
+.fin-ring strong {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	height: 100%;
+	font-size: 19px;
+}
+.fin-fixes header {
+	font-size: 12px;
+	margin-bottom: 8px;
+}
+.fin-fixes button {
+	display: grid;
+	grid-template-columns: 1fr 1fr 35px;
+	gap: 10px;
+	align-items: center;
+	min-height: 44px;
+	text-align: start;
+	font: inherit;
+	color: var(--text);
+	border: 0;
+	background: transparent;
+	padding: 0;
+	cursor: pointer;
+}
+.fin-fixes button:hover {
+	background: var(--sunk);
+}
+.fin-fixes button b {
+	text-align: end;
+}
+.fin-track {
+	height: 9px;
+	border-radius: 6px;
+	background: var(--track);
+	overflow: hidden;
+	display: block;
+}
+.fin-track i {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--fin-expense);
+}
+.fin-track i.bad {
+	background: var(--bad);
+}
+.fin-portfolio .fin-track {
+	background: var(--fin-divider);
+}
+.fin-portfolio i.bad {
+	background: var(--fin-coral);
+}
+.fin-portfolio i.warn {
+	background: var(--fin-gold);
+}
+.fin-portfolio i.ok {
+	background: var(--fin-mint);
+}
+.odash .ad-queues {
+	grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+	gap: 12px;
+}
+.odash .ad-queues button:only-child {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 14px;
+	flex-wrap: wrap;
+	padding: 10px 18px;
+}
+.odash .ad-queues button:only-child .ad-q-s {
+	margin-inline-start: auto;
+}
+.odash .ad-queues button:only-child .ad-q-n {
+	font-size: 21px;
+}
+.odash .cd-tile-big {
+	font-size: clamp(17px, 1.42vw, 25px);
+	overflow-wrap: anywhere;
+}
+.odash .cd-tile-big small {
+	font-size: 12px;
+}
+.odash .ad-step-t > span {
+	display: block;
+}
+@container (max-width:460px) {
+	.fin-months:has(:nth-child(12)) button:nth-child(odd) {
+		font-size: 0;
+	}
+	.fin-trend footer strong {
+		width: 100%;
+	}
+}
+@media (max-width: 1160px) {
+	.fin-pair,
+	.fin-controls {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.fin-result,
+	.fin-portfolio {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		row-gap: 22px;
+	}
+	.fin-band > :nth-child(even) {
+		border: 0;
+	}
+}
+@media (max-width: 600px) {
+	.fin-band {
+		padding: 16px 0;
+		border-radius: 12px;
+	}
+	.fin-band > * {
+		padding: 0 12px;
+		font-size: 12px;
+	}
+	.fin-band strong {
+		font-size: clamp(16px, 4.2vw, 20px);
+	}
+	.fin-trend,
+	.fin-fixes {
+		padding: 14px;
+	}
+	.fin-close {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.fin-close button {
+		border: 0;
+		padding-inline: 18px;
+	}
+	.fin-close button + button {
+		border-top: 1px solid var(--fin-divider);
+		padding-top: 14px;
+	}
+	.fin-legend {
+		gap: 6px 10px;
+	}
+	.fin-trend footer b {
+		font-size: 13px;
+	}
+	.odash .ad-queues button:only-child .ad-q-s {
+		margin-inline-start: 0;
+		display: block;
+	}
+}
+.fin-axis {
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+.odash .card {
+	overflow-wrap: normal;
+}
+.odash .cd-stack {
+	overflow-wrap: break-word;
+}
+.fin-breakdown > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 8px 0;
+}
+.fin-breakdown > div:nth-child(odd) {
+	font-weight: 650;
+}
+.fin-breakdown > div:last-child {
+	border-top: 1px solid var(--border);
+	font-size: 16px;
+}
+.fin-stack {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+.fin-age {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	padding: 16px;
+	align-items: center;
+	gap: 9px;
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	text-align: start;
+	cursor: pointer;
+}
+.fin-age:hover {
+	background: var(--hover);
+}
+.fin-age .fin-track,
+.fin-age small {
+	grid-column: 1/-1;
+}
+.fin-age small {
+	color: var(--muted);
+}
+.fin-age + .fin-age {
+	border-top: 1px solid var(--border);
+}
+.fin-toggle {
+	padding: 12px 14px;
+	background: var(--surface);
+	color: var(--text);
+	border: 1px solid var(--border);
+	border-radius: var(--r);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	text-align: start;
+	font: inherit;
+	min-height: 48px;
+}
+.fin-toggle b {
+	color: var(--brand);
+	white-space: nowrap;
+}
+.fin-toggle small {
+	display: block;
+}
+.odash .od-filters[hidden] {
+	display: none;
+}
+.odash section[id] {
+	scroll-margin-block-start: 82px;
+}
+.odash .od-kpi:disabled {
+	cursor: default;
+}
+@media (min-width: 761px) and (max-width: 1280px) {
+	.odash .acts:has(> .dash-acts-sec) {
+		display: flex;
+		max-inline-size: 100%;
+		flex-wrap: wrap;
+	}
+	.odash .acts > :is(.dash-acts-sec, .dash-acts-pri) {
+		min-inline-size: 0;
+	}
+	.odash .acts > .dash-acts-sec:empty {
+		display: none;
+	}
+}
+@media (max-width: 600px) {
+	.fin-months button {
+		font-size: 11px;
+	}
+	.fin-trend .seg {
+		margin-inline-start: auto;
+	}
+	.odash .od-filters {
+		gap: 10px;
+	}
+	.odash .od-fgroup {
+		margin: 0;
+	}
+	.odash .od-plabel {
+		display: none;
+	}
+	.odash .od-fgroup .od-flabel {
+		min-width: 50px;
+	}
+	.odash .od-fgroup .seg button {
+		padding-inline: 8px;
+	}
+}

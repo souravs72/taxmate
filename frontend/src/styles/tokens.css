@@ -115,3 +115,33 @@
   --c-billed: #4ADE80;
   --track: #1E293B;
 }
+
+/* Financial statements and comparison charts */
+:root {
+  --fin-panel: #102644;
+  --fin-depth: #183b5c;
+  --fin-ink: #ffffff;
+  --fin-caption: #c2d5eb;
+  --fin-divider: #41607e;
+  --fin-mint: #5fe0c6;
+  --fin-coral: #ffad9f;
+  --fin-gold: #ffcc73;
+  --fin-revenue: #3976df;
+  --fin-income: #0b998a;
+  --fin-expense: #dc8137;
+  --fin-line: #24375e;
+}
+:root[data-theme="dark"] {
+  --fin-line: #e0e9ff;
+  --fin-revenue: #689eff;
+  --fin-income: #37cdb4;
+  --fin-expense: #f2a965;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fin-line: #e0e9ff;
+    --fin-revenue: #689eff;
+    --fin-income: #37cdb4;
+    --fin-expense: #f2a965;
+  }
+}

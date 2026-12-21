@@ -25,6 +25,8 @@
 import { useMemo, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
+import { portfolioCurrency } from "./financial";
+import { useSession } from "../../lib/session";
 import { METHOD } from "../../lib/frappe";
 import { hardNavigate } from "../../mobile/platform";
 import { date, money } from "../../lib/format";
@@ -225,10 +227,11 @@ function exportCsv(rows: Row[], th: Thresholds, filename: string): void {
 /* ── Screen ──────────────────────────────────────────────────────────── */
 
 export default function ClientsDashboard() {
+  const session = useSession();
   const res = useFrappeGetCall<{ message: Payload }>(
     METHOD.clientsDashboard,
     undefined,
-    "clients-dashboard",
+    session.user ? "clients-dashboard-"+session.user : null,
   );
   const d = res.data?.message;
 
@@ -339,7 +342,18 @@ export default function ClientsDashboard() {
             </p>
           )}
 
-          <Tiles totals={d.totals} th={d.thresholds} month={d.month} active={tile}
+          <div className="fin-band fin-portfolio">
+            <div><span>{t("company.allClients")}</span><strong>{d.rows.length}</strong><small>{date(d.today)}</small></div>
+            {(["bad","warn","ok"] as const).map(key => (
+              <button key={key} type="button" aria-pressed={status===key}
+                onClick={()=>{setStatus(status===key ? "" : key);setTile("");}}>
+                <span>{t("cd.st."+key+"Short")}</span>
+                <strong>{d.totals.status[key]}</strong>
+                <span className="fin-track"><i className={key} style={{width:d.totals.status[key]/Math.max(1,d.rows.length)*100+"%"}} /></span>
+              </button>
+            ))}
+          </div>
+          <Tiles currency={portfolioCurrency(d.rows)} totals={d.totals} th={d.thresholds} month={d.month} active={tile}
             onPick={(k) => { setTile(tile === k ? "" : k); setStatus(""); }} />
 
           <FilterBar>
@@ -420,9 +434,10 @@ export default function ClientsDashboard() {
  * because it is a toggle, and the table is its live region.
  */
 function Tiles({
-  totals, th, month, active, onPick,
+  totals, th, month, active, onPick, currency,
 }: {
   totals: Payload["totals"];
+  currency: string | null;
   th: Thresholds;
   month: string;
   active: TileKey | "";
@@ -450,7 +465,7 @@ function Tiles({
     {
       key: "receivables",
       label: t("cd.tile.receivables"),
-      big: money(totals.receivables.overdue),
+      big: currency ? <><small>{currency}</small> {money(totals.receivables.overdue)}</> : fill(t("cd.tile.clients"), { n: totals.receivables.clients }),
       sub: fill(t("cd.tile.sixtyPlus"), {
         n: totals.receivables.sixty_plus_invoices,
         d: th.receivable_late_days,
@@ -622,7 +637,7 @@ function buildColumns(th: Thresholds): Column<Row>[] {
         if (!v) return <span className="cd-dash">{t("od.noAccess")}</span>;
         return (
           <span className="cd-stack cd-end">
-            <span className="cd-count num">{amt(v.overdue)}</span>
+            <span className="cd-count num">{v.overdue != null && r.currency} {amt(v.overdue)}</span>
             {v.sixty_plus_invoices
               ? (
                 <span className="cd-sub">

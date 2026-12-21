@@ -1,0 +1,3 @@
+- [x] Inspect live owner, accountant and portfolio screens
+- [x] Implement role-specific views and test calculations
+- [x] Verify layouts, interactions, permissions and build
