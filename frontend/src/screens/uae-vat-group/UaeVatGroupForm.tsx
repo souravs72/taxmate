@@ -2,6 +2,7 @@
  * UaeVatGroupForm — Phase 22. Create/edit UAE VAT Group.
  * Callers: App.tsx /uae-vat-groups/new, /:name/edit, /:name
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -20,6 +21,7 @@ export default function UaeVatGroupForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc(DT.uaeVatGroup, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -41,6 +43,7 @@ export default function UaeVatGroupForm() {
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const ready = !!form.representative_company && members.some((m) => m.company && m.from_date);
   const payload = {
+    ...extra.payload,
     ...form,
     members: members.filter((m) => m.company && m.from_date).map(({ _key: _drop, ...m }) => m),
   };
@@ -70,6 +73,14 @@ export default function UaeVatGroupForm() {
         title={isNew ? t("uvg.new") : (form.representative_company || name)}
       />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        doctype={DT.uaeVatGroup}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={[...Object.keys(form), ..."members".split(" ")]}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -100,6 +111,7 @@ export default function UaeVatGroupForm() {
         </Card>
         <FormActions onSave={() => void saveFn()} onDiscard={() => nav(isNew ? "/uae-vat-groups" : `/uae-vat-groups/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -4,6 +4,7 @@
  * API: taxmate.api.resource.insert/save on "Payment Terms Template"
  * Child table "Payment Term" (fieldname: terms) rows are included in payload.
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -54,6 +55,7 @@ export default function PaymentTermsTemplateForm() {
   const nav = useNavigate();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.paymentTerms, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -98,6 +100,7 @@ export default function PaymentTermsTemplateForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         template_name: templateName,
         terms: rows.map(({ _key: _k, ...r }) => r),
       };
@@ -129,6 +132,14 @@ export default function PaymentTermsTemplateForm() {
         title={isNew ? t("ptt.newTitle") : templateName || name}
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.paymentTerms}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), template_name: templateName }}
+        managed={"template_name terms".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -223,6 +234,7 @@ export default function PaymentTermsTemplateForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

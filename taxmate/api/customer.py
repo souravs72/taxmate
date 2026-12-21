@@ -48,10 +48,16 @@ def print_selected(
 
 
 def _customer(name: str, permission: str = "read"):
+	return _party(name, "Customer", permission)
+
+
+def _party(name: str, party_type: str, permission: str = "read"):
+	if party_type not in ("Customer", "Supplier"):
+		frappe.throw(_("Invalid party type"))
 	require_login()
 	require_company_entitlement()
-	_refuse_outside_active_company("Customer", name)
-	doc = frappe.get_doc("Customer", name)
+	_refuse_outside_active_company(party_type, name)
+	doc = frappe.get_doc(party_type, name)
 	doc.check_permission(permission)
 	return doc
 
@@ -68,7 +74,16 @@ def attach_pdf(name: str) -> None:
 
 
 @frappe.whitelist(methods=["GET"])
-def overview(name: str, period: str = "Current Fiscal Year") -> dict[str, Any]:
+def overview(name: str, period: str = "Current Fiscal Year", party_type: str = "Customer") -> dict[str, Any]:
+	if party_type == "Supplier":
+		from erpnext.buying.doctype.supplier import supplier_overview
+
+		_party(name, party_type)
+		company = get_default_company()
+		if company not in supplier_overview.get_supplier_companies(name):
+			return {"empty": True}
+		return supplier_overview.get_supplier_overview(name, company, period)
+
 	from erpnext.selling.doctype.customer.customer_overview import (
 		get_customer_companies,
 		get_customer_overview,
@@ -88,7 +103,14 @@ def overview(name: str, period: str = "Current Fiscal Year") -> dict[str, Any]:
 
 
 @frappe.whitelist(methods=["GET"])
-def receivables(name: str) -> dict[str, Any] | None:
+def receivables(name: str, party_type: str = "Customer") -> dict[str, Any] | None:
+	if party_type == "Supplier":
+		from erpnext.buying.doctype.supplier import supplier_overview
+
+		_party(name, party_type)
+		company = get_default_company()
+		return supplier_overview.get_supplier_payables(name, company)
+
 	from erpnext.selling.doctype.customer.customer_overview import get_customer_receivables
 
 	_customer(name)
@@ -96,7 +118,14 @@ def receivables(name: str) -> dict[str, Any] | None:
 
 
 @frappe.whitelist(methods=["GET"])
-def transactions(name: str, kind: str = "All", limit: int = 20) -> list:
+def transactions(name: str, kind: str = "All", limit: int = 20, party_type: str = "Customer") -> list:
+	if party_type == "Supplier":
+		from erpnext.buying.doctype.supplier import supplier_overview
+
+		_party(name, party_type)
+		company = get_default_company()
+		return supplier_overview.get_supplier_transactions(name, company, kind, max(1, min(limit, 100)))
+
 	from erpnext.selling.doctype.customer.customer_overview import get_customer_transactions
 
 	_customer(name)
@@ -104,19 +133,20 @@ def transactions(name: str, kind: str = "All", limit: int = 20) -> list:
 
 
 @frappe.whitelist(methods=["GET"])
-def items(name: str) -> dict[str, Any]:
+def items(name: str, party_type: str = "Customer") -> dict[str, Any]:
 	from erpnext.selling.doctype.party_specific_item.party_specific_item import (
 		get_frequently_ordered_items,
 		get_party_specific_items,
 	)
 
-	doc = _customer(name)
+	doc = _party(name, party_type)
 	write = doc.has_permission("write")
 	return {
-		"frequent": get_frequently_ordered_items("Customer", name)
-		if frappe.has_permission("Sales Order") and frappe.has_permission("Item")
+		"frequent": get_frequently_ordered_items(party_type, name)
+		if frappe.has_permission("Purchase Order" if party_type == "Supplier" else "Sales Order")
+		and frappe.has_permission("Item")
 		else None,
-		"rules": get_party_specific_items("Customer", name)
+		"rules": get_party_specific_items(party_type, name)
 		if frappe.has_permission("Party Specific Item")
 		else None,
 		"create": write and frappe.has_permission("Party Specific Item", "create"),
@@ -125,11 +155,13 @@ def items(name: str) -> dict[str, Any]:
 
 
 @frappe.whitelist(methods=["POST"])
-def change_item(name: str, kind: str = "", value: str = "", remove: str = "") -> None:
-	_customer(name, "write")
+def change_item(
+	name: str, kind: str = "", value: str = "", remove: str = "", party_type: str = "Customer"
+) -> None:
+	_party(name, party_type, "write")
 	if remove:
 		rule = frappe.get_doc("Party Specific Item", remove)
-		if rule.party_type != "Customer" or rule.party != name:
+		if rule.party_type != party_type or rule.party != name:
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		rule.check_permission("delete")
 		rule.delete()
@@ -141,7 +173,7 @@ def change_item(name: str, kind: str = "", value: str = "", remove: str = "") ->
 	frappe.get_doc(
 		{
 			"doctype": "Party Specific Item",
-			"party_type": "Customer",
+			"party_type": party_type,
 			"party": name,
 			"restrict_based_on": kind,
 			"based_on_value": value,

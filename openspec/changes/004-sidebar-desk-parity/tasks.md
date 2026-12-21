@@ -1,0 +1,4 @@
+- [x] Audit role combinations, lists and forms
+- [x] Correct shared metadata, navigation and grid rendering
+- [x] Run local unit, browser and integration tests
+- [ ] Verify the merged build on production

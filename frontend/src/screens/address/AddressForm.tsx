@@ -6,6 +6,7 @@
  *         city, state, emirate, pincode, country, email_id, phone,
  *         links[{link_doctype, link_name}]
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -13,7 +14,6 @@ import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { UAE_EMIRATES } from "../../types/uae";
 import { t } from "../../i18n/strings";
 import { Card, CheckField, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
-import DocTabShell from "../../components/DocTabShell";
 import DocHistory from "../../components/DocHistory";
 import { FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
@@ -50,6 +50,7 @@ export default function AddressForm() {
   const nav = useNavigate();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>("Address", isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -130,6 +131,7 @@ export default function AddressForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         ...form,
         links: links.filter((l) => l.link_name).map(({ _key: _k2, ...l }) => l),
       };
@@ -181,8 +183,15 @@ export default function AddressForm() {
         }
       />
 
-      <DocTabShell editDetails doctype={"Address"} name={isNew ? "" : name} doc={existing.data as Record<string, unknown> | undefined}>
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={"Address"}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={[...Object.keys(form), ..."links".split(" ")]}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -332,7 +341,7 @@ export default function AddressForm() {
           </button>
         </Card>
       </FormLayout>
-      </DocTabShell>
+      </TransactionTabs>
     </>
   );
 }

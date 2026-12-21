@@ -58,6 +58,16 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		sort_order = "desc"
 	# Desk ListView only surfaces columns the user can read at that permlevel.
 	readable_levels = set(meta.get_permlevel_access("read"))
+	readable_levels.add(0)  # read permission above includes shared documents
+
+	def readable(name):
+		df = meta.get_field(name)
+		return not df or (not df.get("mask") and cint(df.permlevel) in readable_levels)
+
+	if title_field and not readable(title_field):
+		title_field = None
+	if not readable(sort_field):
+		sort_field = "modified"
 
 	# Columns: title (or name) first, then in_list_view fields in DocType order.
 	seen: set[str] = set()
@@ -101,26 +111,32 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 	add_column("name", force_label=_("ID") if title_field else _("Name"))
 
 	for df in meta.fields:
-		if _is_list_view_field(df, readable_levels):
+		if readable(df.fieldname) and _is_list_view_field(df, readable_levels):
 			add_column(df)
 
 	# Standard filters: DocType fields flagged in_standard_filter.
 	standard_filters: list[dict[str, Any]] = []
 	for df in meta.fields:
-		if not df.in_standard_filter or getattr(df, "is_virtual", None):
+		if not readable(df.fieldname) or not df.in_standard_filter or getattr(df, "is_virtual", None):
 			continue
 		if df.fieldtype in no_value_fields:
 			continue
-		if cint(df.permlevel or 0) not in readable_levels:
+		if not readable(df.fieldname):
 			continue
 		standard_filters.append(_field_meta(df))
 
-	if doctype == "Customer" and not any(f["fieldname"] == "on_hold" for f in standard_filters):
+	if (
+		doctype == "Customer"
+		and readable("on_hold")
+		and not any(f["fieldname"] == "on_hold" for f in standard_filters)
+	):
 		standard_filters.append(_field_meta(meta.get_field("on_hold")))
 
 	search_fields = []
 	if meta.search_fields:
-		search_fields = [f.strip() for f in meta.search_fields.split(",") if f.strip()]
+		search_fields = [
+			f.strip() for f in meta.search_fields.split(",") if f.strip() and readable(f.strip())
+		]
 
 	# Fields to fetch for the current column set + always-needed keys.
 	fetch: set[str] = {"name"}
@@ -144,52 +160,53 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 	if meta.has_field("status"):
 		fetch.add("status")
 
+	available = [
+		df
+		for df in meta.fields
+		if not df.hidden
+		and df.fieldname
+		and not df.is_virtual
+		and not df.get("mask")
+		and cint(df.permlevel) in readable_levels
+		and df.fieldtype
+		in (
+			"Data",
+			"Select",
+			"Link",
+			"Check",
+			"Date",
+			"Datetime",
+			"Int",
+			"Float",
+			"Currency",
+			"Percent",
+			"Small Text",
+			"Phone",
+		)
+	]
+	permissions = {}
+	for action in ("create", "write", "delete", "print", "export"):
+		allowed = frappe.has_permission(doctype, action)
+		permissions[action] = bool(allowed)
 	customer_tools = {}
 	if doctype == "Customer":
 		from taxmate.api.customer import BATCH_FIELDS
 
 		writable = set(meta.get_permitted_fieldnames(permission_type="write"))
-		available = [
-			df
-			for df in meta.fields
-			if not df.hidden
-			and not df.is_virtual
-			and not df.get("mask")
-			and cint(df.permlevel) in readable_levels
-			and df.fieldtype
-			in (
-				"Data",
-				"Select",
-				"Link",
-				"Check",
-				"Date",
-				"Datetime",
-				"Int",
-				"Float",
-				"Currency",
-				"Percent",
-				"Small Text",
-				"Phone",
-			)
-		]
-		permissions = {}
-		for action in ("create", "write", "delete", "print", "export"):
-			allowed = frappe.has_permission(doctype, action)
-			permissions[action] = bool(allowed)
 		customer_tools = {
-			"extra_columns": [_column_from_df(df) for df in available if df.fieldname not in seen],
 			"editable": [
 				df.fieldname
 				for df in available
 				if df.fieldname in writable and df.fieldname in BATCH_FIELDS and not df.read_only
 			],
-			"permissions": permissions,
 			"admin": frappe.session.user == "Administrator",
 			"developer": bool(frappe.conf.developer_mode and frappe.session.user == "Administrator"),
 		}
 
 	return {
 		**customer_tools,
+		"permissions": permissions,
+		"extra_columns": [_column_from_df(df) for df in available if df.fieldname not in seen],
 		"doctype": doctype,
 		"title_field": title_field,
 		"search_fields": search_fields,
@@ -199,6 +216,6 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		"is_submittable": int(meta.is_submittable or 0),
 		"columns": columns,
 		"standard_filters": standard_filters,
-		"fields": sorted(fetch),
+		"fields": sorted(f for f in fetch if readable(f)),
 		"today": frappe.utils.today() if doctype == "Customer" else None,
 	}

@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Sales Order create/edit. Catalog txn helpers + get-items-from.
  * Routes: /orders/new, /orders/:name/edit
@@ -111,6 +112,7 @@ export default function SalesOrderCreate() {
   const txn = useTransactionRpc({ doctype: DT.salesOrder, side: "selling", company });
   const stock = useItemQtyCheck(company);
 
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall<{ message: { name: string } }>(METHOD.submit);
@@ -280,6 +282,7 @@ export default function SalesOrderCreate() {
 
   async function save(shouldSubmit: boolean) {
     const doc = {
+      ...extra.payload,
       customer,
       transaction_date: orderDate,
       delivery_date: deliveryDate,
@@ -348,6 +351,14 @@ export default function SalesOrderCreate() {
       {txn.pricingError && <ErrorBox error={txn.pricingError} />}
       {txn.partyCall.error && <ErrorBox error={txn.partyCall.error} />}
 
+      <TransactionTabs
+        doctype={DT.salesOrder}
+        name={editName || ""}
+        doc={{ ...existing.data, company, customer, transaction_date: orderDate }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person customer customer_address selling_price_list shipping_address_name vat_emirate additional_discount_percentage apply_discount_on discount_amount payment_terms_template payment_schedule transaction_date delivery_date po_no".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -551,6 +562,7 @@ export default function SalesOrderCreate() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

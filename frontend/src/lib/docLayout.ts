@@ -11,6 +11,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import { METHOD } from "./frappe";
 
 export type LayoutField = {
+  allow_on_submit?: number;
   fieldname: string;
   label: string;
   fieldtype: string;
@@ -21,7 +22,8 @@ export type LayoutField = {
   depends_on?: string | null;
   mandatory_depends_on?: string | null;
   searchMethod?: string;
-  rowActions?: boolean;
+  row_fields?: LayoutField[];
+  read_only_depends_on?: string | null;
   initialCompany?: string;
   filterByCompany?: boolean;
   link_filters?: unknown;
@@ -31,6 +33,7 @@ export type LayoutField = {
 };
 
 export type LayoutSection = {
+  depends_on?: string | null;
   hidden?: boolean;
   collapsible?: boolean;
   collapsible_depends_on?: string;
@@ -40,6 +43,8 @@ export type LayoutSection = {
 };
 
 export type DocTab = {
+  depends_on?: string | null;
+  hidden?: boolean;
   id: string;
   label: string;
   fieldname: string;

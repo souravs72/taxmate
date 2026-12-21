@@ -46,7 +46,6 @@ export function customerTabs(
     if (f.desk_reqd !== undefined) f.reqd = f.desk_reqd;
     if (f.fieldtype === "Read Only") f.read_only = 1;
     if (f.columns) {
-      f.rowActions = true;
       f.columns = f.columns.map(control);
       if (company && ["accounts", "credit_limits", "supplier_numbers"].includes(f.fieldname)) {
         f.initialCompany = company;

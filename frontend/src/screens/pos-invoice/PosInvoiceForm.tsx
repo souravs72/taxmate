@@ -6,6 +6,7 @@
  *   items[item_code, qty, rate], payments[mode_of_payment, amount].
  * User: "Implement the plan… complete all the to-dos."
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -44,6 +45,7 @@ export default function PosInvoiceForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.posInvoice, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -114,6 +116,7 @@ export default function PosInvoiceForm() {
     setSaving(true); setSaveError(null);
     try {
       const body: Record<string, unknown> = {
+        ...extra.payload,
         doctype: DT.posInvoice,
         is_pos: 1,
         posting_date: postingDate,
@@ -144,6 +147,14 @@ export default function PosInvoiceForm() {
     <>
       <PageHead title={isNew ? t("pos.new") : name} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/pos-invoices")}>{t("pos.title")}</button>} />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.posInvoice}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), customer, is_pos: 1, pos_profile: posProfile }}
+        managed={"is_pos posting_date vat_emirate customer pos_profile selling_price_list items payments".split(" ")}
+        extra={extra}
+        busy={saving}
+      >
       <FormLayout>
         <Card title={t("pos.title")}>
           <Field label={t("posp.col.priceList")}>
@@ -263,6 +274,7 @@ export default function PosInvoiceForm() {
           busy={saving}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

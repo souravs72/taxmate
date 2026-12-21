@@ -31,7 +31,7 @@ from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_
 from taxmate.api.spa_routes import spa_list_path
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def open_count(doctype: str, name: str) -> dict[str, Any]:
 	"""Grouped connection counts for a document, with SPA list paths."""
 	require_login()
@@ -41,8 +41,7 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 	if not frappe.has_permission(doctype, "read", doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	if doctype == "Customer":
-		_refuse_outside_active_company(doctype, name)
+	_refuse_outside_active_company(doctype, name)
 
 	meta = frappe.get_meta(doctype)
 	dash = meta.get_dashboard_data() or {}
@@ -69,7 +68,7 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 		label = group.get("label") or ""
 		items_out = []
 		for linked in group.get("items") or []:
-			if doctype == "Customer" and not frappe.has_permission(linked, "read"):
+			if not frappe.db.exists("DocType", linked, cache=True) or not frappe.has_permission(linked, "read"):
 				continue
 			row = by_dt.get(linked) or {}
 			items_out.append(
@@ -81,10 +80,36 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 					"fieldname": non_standard.get(linked) or fieldname,
 				}
 			)
-		groups.append({"label": _(label) if label else "", "items": items_out})
+		if items_out:
+			groups.append({"label": _(label) if label else "", "items": items_out})
 
 	return {
 		"groups": groups,
 		"fieldname": fieldname,
 		"desk_fallback": doctype == "Customer" and frappe.session.user == "Administrator",
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def work_order_links(name: str, tab: str) -> list[dict[str, Any]]:
+	from taxmate.api.resource import require_company_entitlement
+	from taxmate.utils.company import get_default_company
+
+	require_login()
+	require_company_entitlement()
+	kind = {
+		"stock_entry_tab": "Stock Entry",
+		"job_card_tab": "Job Card",
+		"material_request_tab": "Material Request",
+	}.get(tab)
+	if not kind or not name or not frappe.has_permission(kind, "read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	_refuse_outside_active_company("Work Order", name)
+	frappe.get_doc("Work Order", name).check_permission("read")
+	return frappe.get_list(
+		kind,
+		filters={"company": get_default_company(), "work_order": name},
+		fields=["name", "stock_entry_type" if kind == "Stock Entry" else "status"],
+		order_by="creation desc",
+		limit_page_length=0,
+	)

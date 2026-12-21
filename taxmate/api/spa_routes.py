@@ -9,6 +9,19 @@ from __future__ import annotations
 from urllib.parse import quote
 
 SPA_DOC_ROUTES: dict[str, str] = {
+	"Employee": "/employees/{name}",
+	"Department": "/departments/{name}",
+	"Designation": "/designations/{name}",
+	"Branch": "/branches/{name}",
+	"Leave Application": "/leave-applications/{name}",
+	"Attendance": "/attendances/{name}",
+	"Payroll Entry": "/payroll-entries/{name}",
+	"Salary Slip": "/salary-slips/{name}",
+	"Salary Structure": "/salary-structures/{name}",
+	"Salary Component": "/salary-components/{name}",
+	"WPS Salary File": "/wps-salary-files/{name}",
+	"WPS Agent": "/wps-agents/{name}",
+	"WPS Refund Request": "/wps-refund-requests/{name}",
 	"Customer": "/customers/{name}",
 	"Supplier": "/suppliers/{name}",
 	"Sales Order": "/orders/{name}",
@@ -82,7 +95,7 @@ SPA_DOC_ROUTES: dict[str, str] = {
 	"Subcontracting Inward Order": "/subcontracting-inward-orders/{name}",
 	"Cost Center": "/cost-centers/{name}",
 	"Period Closing Voucher": "/period-closing/{name}",
-	"UAE E-Invoice Log": "/e-invoice-log",
+	"UAE E-Invoice Log": "/e-invoice-log/{name}",
 }
 
 

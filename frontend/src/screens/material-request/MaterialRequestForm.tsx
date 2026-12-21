@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Material Request form (new + edit).
  * Importers: App.tsx routes /material-requests/new and /material-requests/:name/edit.
@@ -54,6 +55,7 @@ export default function MaterialRequestForm() {
   const canSubmit = canSubmitSales(session.roles);
 
   const existing = useDoc<Doc>(DT.materialRequest, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall(METHOD.submit);
@@ -131,6 +133,7 @@ export default function MaterialRequestForm() {
     try {
       const isTransfer = mrType === "Material Transfer";
       const payload = {
+        ...extra.payload,
         company: session.company,
         material_request_type: mrType,
         transaction_date: txDate,
@@ -182,6 +185,14 @@ export default function MaterialRequestForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.materialRequest}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, material_request_type: mrType, customer }}
+        managed={"material_request_type transaction_date schedule_date set_warehouse from_warehouse customer items".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout aside={<ReadinessCard checks={checks} title={t("soc.ready")} caption={t("soc.readyCap")} />}>
         <Card num={1} title={t("mr.purpose")}>
           <div className="grid2">
@@ -285,6 +296,7 @@ export default function MaterialRequestForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

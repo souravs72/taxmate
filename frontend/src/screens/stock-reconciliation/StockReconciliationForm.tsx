@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 // Importers: App.tsx. API: taxmate.api.resource.insert/save, taxmate.api.workflow.submit.
 // Schema: purpose, company, posting_date, items[{item_code,warehouse,qty,valuation_rate}].
 // User: "Implement the plan as specified… complete all the to-dos."
@@ -52,6 +53,7 @@ export default function StockReconciliationForm() {
   const existing = useDoc<Doc>(DT.stockReconciliation, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall(METHOD.submit);
@@ -155,6 +157,7 @@ export default function StockReconciliationForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         company: session.company,
         purpose,
         posting_date: postingDate,
@@ -214,6 +217,14 @@ export default function StockReconciliationForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.stockReconciliation}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, purpose }}
+        managed={"purpose posting_date set_posting_time difference_account items".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <ReadinessCard checks={checks} title={t("soc.ready")} caption={t("sr.readyCap")} />
@@ -345,6 +356,7 @@ export default function StockReconciliationForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

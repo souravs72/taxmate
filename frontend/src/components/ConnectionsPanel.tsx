@@ -108,3 +108,30 @@ export default function ConnectionsPanel({ doctype, name, filterValue }: Props) 
     </div>
   );
 }
+
+const workOrderPaths: Record<string, string> = {
+  job_card_tab: "/desk/job-card",
+  material_request_tab: "/material-requests",
+  stock_entry_tab: "/stock-entries",
+};
+
+export function WorkOrderLinks({ name, tab }: { name: string; tab: string }) {
+  const path = workOrderPaths[tab];
+  const { data, error, isLoading } = useFrappeGetCall<{
+    message: { name: string; status?: string; stock_entry_type?: string }[];
+  }>("taxmate.api.connections.work_order_links", { name, tab }, path ? JSON.stringify(["wo-links", name, tab]) : null);
+  if (!path) return null;
+  if (isLoading) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  const rows = data?.message ?? [];
+  return <div className="card cbody">
+    {!rows.length && <p>{t("list.emptyGeneric")}</p>}
+    {rows.map(row => {
+      const href = path + "/" + encodeURIComponent(row.name);
+      return <p key={row.name}>
+        {tab === "job_card_tab" ? <a href={href}>{row.name}</a> : <Link to={href}>{row.name}</Link>}
+        {" · "}{row.status || row.stock_entry_type}
+      </p>;
+    })}
+  </div>;
+}

@@ -4,6 +4,7 @@
  * API: taxmate.api.resource.insert/save on "Mode of Payment".
  * Schema: { name, type, enabled, accounts: [{ company, default_account }] }
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -35,6 +36,7 @@ export default function ModeOfPaymentForm() {
   const isNew = name === "new";
   const company = session.company || "";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.modeOfPayment, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -87,6 +89,7 @@ export default function ModeOfPaymentForm() {
     try {
       if (isNew) {
         const doc = (await create.createDoc(DT.modeOfPayment, {
+          ...extra.payload,
           doctype: DT.modeOfPayment,
           name: form.mode_of_payment,
           type: form.type,
@@ -96,6 +99,7 @@ export default function ModeOfPaymentForm() {
         nav(`/modes-of-payment/${encodeURIComponent(doc.name)}`);
       } else {
         await update.updateDoc(DT.modeOfPayment, name, {
+          ...extra.payload,
           type: form.type,
           enabled: form.enabled,
           accounts: child,
@@ -128,6 +132,14 @@ export default function ModeOfPaymentForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.modeOfPayment}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={[...Object.keys(form), ..."accounts".split(" ")]}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -222,6 +234,7 @@ export default function ModeOfPaymentForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -24,6 +24,7 @@ import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { ActionMenu, CreateMenu } from "../../components/ActionMenu";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
+import { Overview, CustomerItems } from "../customer/CustomerPanels";
 import PartyAddressContact from "../../components/PartyAddressContact";
 import { useSession } from "../../lib/session";
 
@@ -221,7 +222,11 @@ export default function SupplierForm() {
         name={isNew ? "" : name}
         doc={values}
         onChange={setField}
-        tabPanels={isNew ? undefined : { contact_and_address_tab: <PartyAddressContact doctype={DT.supplier} name={name} /> }}
+        tabPanels={isNew ? undefined : {
+          overview_tab: <Overview name={name} supplier />,
+          items_tab: <CustomerItems name={name} supplier />,
+          contact_and_address_tab: <PartyAddressContact doctype={DT.supplier} name={name} />,
+        }}
         after={
           isNew ? (
             <Card title={t("supp.primaryAddressContact")} hint={t("supp.primaryHint")}>

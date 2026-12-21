@@ -1,0 +1,1 @@
+Derive field access, required states, list actions and navigation from Frappe metadata. Apply shared responsive tabs and section dependencies. Retain custom transaction editors. Test production via read-only requests and compare role matrices without exporting record values.

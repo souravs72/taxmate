@@ -5,6 +5,7 @@
  * Fields: account_name, company, parent_account, account_type,
  *         root_type, account_currency, is_group=0
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -52,6 +53,7 @@ export default function AccountForm() {
   const session = useSession();
   const company = session.company || "";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.account, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -104,7 +106,8 @@ export default function AccountForm() {
     setBusy(true);
     setSaveError(null);
     try {
-      const payload = { ...form };
+      const payload = {
+        ...extra.payload, ...form };
       if (isNew) {
         const doc = (await create.createDoc(DT.account, payload)) as { name: string };
         nav(`/accounts/${encodeURIComponent(doc.name)}`);
@@ -138,6 +141,14 @@ export default function AccountForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.account}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -220,6 +231,7 @@ export default function AccountForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

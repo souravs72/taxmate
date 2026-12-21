@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Purchase Receipt create/edit. Catalog txn helpers + get-items-from.
  */
@@ -52,6 +53,7 @@ export default function PurchaseReceiptForm() {
 
   const templates = useDocList<{ name: string }>(DT.purchaseTaxTemplate, { fields: ["name"], limit: 50 });
   const txn = useTransactionRpc({ doctype: DT.purchaseReceipt, side: "buying", company });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall<{ message: { name: string } }>(METHOD.submit);
@@ -170,6 +172,7 @@ export default function PurchaseReceiptForm() {
 
   function buildBody() {
     return {
+      ...extra.payload,
       supplier,
       posting_date: postingDate,
       set_posting_time: 1,
@@ -231,6 +234,14 @@ export default function PurchaseReceiptForm() {
         }
       />
       {err && <ErrorBox error={err} />}
+      <TransactionTabs
+        doctype={DT.purchaseReceipt}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, supplier, posting_date: postingDate }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person supplier supplier_address buying_price_list posting_date set_posting_time set_warehouse supplier_delivery_note rejected_warehouse".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -377,6 +388,7 @@ export default function PurchaseReceiptForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

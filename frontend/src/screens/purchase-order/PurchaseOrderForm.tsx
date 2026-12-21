@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Purchase Order create/edit. Catalog txn helpers + get-items-from.
  */
@@ -80,6 +81,7 @@ export default function PurchaseOrderForm() {
   const templates = useDocList<{ name: string }>(DT.purchaseTaxTemplate, { fields: ["name"], limit: 50 });
   const termsList = useDocList<{ name: string }>(DT.paymentTerms, { fields: ["name"], limit: 50 });
   const txn = useTransactionRpc({ doctype: DT.purchaseOrder, side: "buying", company });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall<{ message: { name: string } }>(METHOD.submit);
@@ -241,6 +243,7 @@ export default function PurchaseOrderForm() {
 
   async function save(shouldSubmit: boolean) {
     const doc = {
+      ...extra.payload,
       supplier,
       transaction_date: orderDate,
       schedule_date: requiredBy,
@@ -297,6 +300,14 @@ export default function PurchaseOrderForm() {
       {(txn.pricingError || create.error || submitCall.error || txn.partyCall.error) && (
         <ErrorBox error={txn.pricingError || create.error || submitCall.error || txn.partyCall.error} />
       )}
+      <TransactionTabs
+        doctype={DT.purchaseOrder}
+        name={editName || ""}
+        doc={{ ...existing.data, company, supplier, transaction_date: orderDate }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person supplier supplier_address buying_price_list additional_discount_percentage apply_discount_on discount_amount payment_terms_template payment_schedule transaction_date schedule_date set_warehouse".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -487,6 +498,7 @@ export default function PurchaseOrderForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

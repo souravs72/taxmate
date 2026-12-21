@@ -5,13 +5,13 @@
  * Fields: first_name, last_name, email_id, phone, mobile_no, gender,
  *         links[{link_doctype, link_name}]
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
-import DocTabShell from "../../components/DocTabShell";
 import DocHistory from "../../components/DocHistory";
 import { FormActions, FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
@@ -40,6 +40,7 @@ export default function ContactForm() {
   const nav = useNavigate();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>("Contact", isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -98,6 +99,7 @@ export default function ContactForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         ...form,
         links: links.filter((l) => l.link_name).map(({ _key: _k2, ...l }) => l),
       };
@@ -136,8 +138,15 @@ export default function ContactForm() {
         }
       />
 
-      <DocTabShell editDetails doctype={"Contact"} name={isNew ? "" : name} doc={existing.data as Record<string, unknown> | undefined}>
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={"Contact"}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={[...Object.keys(form), ..."links".split(" ")]}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -243,7 +252,7 @@ export default function ContactForm() {
           ready={ready}
         />
       </FormLayout>
-      </DocTabShell>
+      </TransactionTabs>
     </>
   );
 }

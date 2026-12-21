@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Sales Invoice create/edit. Catalog: resource + workflow + accounts preview helpers.
  * Routes: /invoices/new, /invoices/:name/edit
@@ -70,6 +71,7 @@ export default function InvoiceForm() {
   });
   const defaults = useFrappePostCall<{ message: { company?: string; currency?: string; tax_id?: string } }>(METHOD.getDefaults);
   const submitCall = useFrappePostCall<{ message: InvoiceDoc }>(METHOD.submit);
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const templates = useDocList<{ name: string }>(DT.taxTemplate, { fields: ["name"], limit: 50 });
@@ -288,6 +290,7 @@ export default function InvoiceForm() {
 
   function payload() {
     return {
+      ...extra.payload,
       customer,
       posting_date: postingDate,
       due_date: dueDate || undefined,
@@ -410,6 +413,14 @@ export default function InvoiceForm() {
       )}
       <MissingSummary checks={checks} active={showMissing} summaryRef={missingRef} />
 
+      <TransactionTabs
+        doctype={DT.salesInvoice}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, customer, currency, posting_date: postingDate, update_stock: updateStock }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person customer customer_address selling_price_list shipping_address_name vat_emirate additional_discount_percentage apply_discount_on discount_amount payment_terms_template payment_schedule posting_date due_date po_no debit_to update_stock set_warehouse uae_credit_note_reason".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout aside={
         <>
           <ReadinessCard checks={checks} title={t("soc.ready")} caption={t("soc.readyCap")} />
@@ -663,6 +674,7 @@ export default function InvoiceForm() {
             />
           </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

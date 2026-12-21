@@ -4,6 +4,7 @@
  * API: taxmate.api.resource.insert / save on "Fiscal Year" (_CORE_MASTERS)
  * Schema: {year, year_start_date, year_end_date, companies: [{company}]}
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -30,6 +31,7 @@ export default function FiscalYearForm() {
   const isNew = name === "new";
   const session = useSession();
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>("Fiscal Year", isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -69,7 +71,8 @@ export default function FiscalYearForm() {
     setBusy(true);
     setSaveError(null);
     try {
-      const payload = { ...form };
+      const payload = {
+        ...extra.payload, ...form };
       if (isNew) {
         const doc = (await create.createDoc("Fiscal Year", payload)) as { name: string };
         nav(`/fiscal-years/${encodeURIComponent(doc.name)}`);
@@ -101,6 +104,14 @@ export default function FiscalYearForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={"Fiscal Year"}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -163,6 +174,7 @@ export default function FiscalYearForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -7,6 +7,7 @@
  *   expiry_duration (Int), expense_account (Link), cost_center (Link).
  * User: "Implement the plan… complete all the to-dos."
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 
@@ -16,7 +17,6 @@ import { useSession } from "../../lib/session";
 import { parseNum, toIsoDate } from "../../lib/format";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
-import DocTabShell from "../../components/DocTabShell";
 import { FormActions, FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
 
@@ -40,6 +40,7 @@ export default function LoyaltyProgramForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.loyaltyProgram, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -82,6 +83,7 @@ export default function LoyaltyProgramForm() {
     setSaving(true); setSaveError(null);
     try {
       const body: Record<string, unknown> = {
+        ...extra.payload,
         doctype: DT.loyaltyProgram,
         loyalty_program_name: lpName || (isNew ? undefined : name),
         loyalty_program_type: lpType,
@@ -107,8 +109,15 @@ export default function LoyaltyProgramForm() {
     <>
       <PageHead title={isNew ? t("lp.new") : name} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/loyalty-programs")}>{t("lp.title")}</button>} />
 
-      <DocTabShell editDetails doctype={DT.loyaltyProgram} name={isNew ? "" : name} doc={existing.data as unknown as Record<string, unknown> | undefined}>
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.loyaltyProgram}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), company, loyalty_program_type: lpType }}
+        managed={"loyalty_program_name loyalty_program_type from_date to_date conversion_factor expiry_duration expense_account cost_center".split(" ")}
+        extra={extra}
+        busy={saving}
+      >
       <FormLayout>
         <Card title={t("lp.title")}>
           <Field label={t("lp.col.name")} required>
@@ -146,7 +155,7 @@ export default function LoyaltyProgramForm() {
           busy={saving}
         />
       </FormLayout>
-      </DocTabShell>
+      </TransactionTabs>
     </>
   );
 }

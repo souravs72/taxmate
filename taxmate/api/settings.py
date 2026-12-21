@@ -12,10 +12,27 @@ from __future__ import annotations
 import frappe
 
 from taxmate.api.resource import require_login
+from taxmate.api.spa_routes import SPA_DOC_ROUTES, spa_list_path
 from taxmate.setup.spa_roles import available_addon_roles
 
 
-@frappe.whitelist()
+def _sidebar_access() -> dict[str, bool]:
+	"""A shared list (tax templates) remains available with access to either type."""
+	paths = {}
+	for dt in SPA_DOC_ROUTES:
+		path = spa_list_path(dt)
+		if not path:
+			continue
+		if path.startswith("/tax-templates/"):
+			path = "/tax-templates"
+		paths.setdefault(path, False)
+		if not paths[path] and frappe.db.exists("DocType", dt, cache=True):
+			allowed = frappe.has_permission(dt, "read")
+			paths[path] = bool(allowed)
+	return paths
+
+
+@frappe.whitelist(methods=["GET"])
 def get_feature_flags() -> dict:
 	"""Return feature flags for optional SPA modules and installed add-ons."""
 	require_login()
@@ -26,6 +43,7 @@ def get_feature_flags() -> dict:
 	wps = "uae_wps" in installed
 
 	flags: dict = {
+		"sidebar_access": _sidebar_access(),
 		"enable_pos": True,
 		"enable_serial": True,
 		"enable_loyalty": True,

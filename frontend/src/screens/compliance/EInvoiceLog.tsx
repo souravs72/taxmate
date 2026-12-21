@@ -9,7 +9,9 @@
  * User: "Implement the plan… complete all the to-dos."
  */
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useListViewSpec } from "../../lib/listMeta";
+import { canWrite } from "../../lib/roles";
+import { Link, useNavigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
 import { DT, METHOD } from "../../lib/frappe";
@@ -129,7 +131,12 @@ export default function EInvoiceLog() {
     } catch (e) { setActionError(e); } finally { setBusy(false); }
   }
 
+  const { spec } = useListViewSpec(DT.eInvoiceLog);
+  const writable = canWrite(session);
   const columns: Column<Row>[] = [
+    { key: "name", header: t("nav.eInvoiceLog"), cell: r => (
+      <Link onClick={e => e.stopPropagation()} to={"/e-invoice-log/" + encodeURIComponent(r.name)}>{r.name}</Link>
+    ) },
     {
       key: "select",
       header: <input type="checkbox" checked={selected.size === rows.length && rows.length > 0} onChange={toggleAll} aria-label={t("list.selectAll")} />,
@@ -147,14 +154,15 @@ export default function EInvoiceLog() {
 
   return (
     <>
-      <PageHead title={t("nav.eInvoiceLog")} />
+      <PageHead title={t("nav.eInvoiceLog")} actions={writable && spec?.permissions?.create
+        ? <Link className="btn" to="/e-invoice-log/new">{t("list.new")}</Link> : undefined} />
       {actionError && <ErrorBox error={actionError} />}
       <Card bodyClass={null as unknown as string}>
         <FilterBar>
           <SearchFilter value={q} onChange={(v) => set("q", v)} placeholder={t("elog.search")} />
           <SelectFilter value={statusFilter} onChange={(v) => set("status", v)} allLabel={t("elog.col.status")} options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))} />
         </FilterBar>
-        {selected.size > 0 && (
+        {writable && selected.size > 0 && (
           <div className="flex gap-2 p-2 bg-surface-muted border-b">
             <span className="text-sm text-muted self-center">{selected.size} {t("inv.bulk.selected")}</span>
             <button className="btn btn-secondary btn-sm" onClick={retrySelected} disabled={busy}>
