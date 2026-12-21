@@ -150,6 +150,8 @@ def get(doctype: str) -> dict[str, Any]:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	meta = frappe.get_meta(doctype)
+	read_levels = set(meta.get_permlevel_access("read")) if doctype == "Customer" else set()
+	write_levels = set(meta.get_permlevel_access("write")) if doctype == "Customer" else set()
 	tabs: list[dict[str, Any]] = []
 	current = _new_tab(_DETAILS_ID, "Details")
 	tabs.append(current)
@@ -175,6 +177,10 @@ def get(doctype: str) -> dict[str, Any]:
 			if not started_fields and len(current["sections"]) == 1 and not section["columns"][0]:
 				current["sections"] = []
 			section = _new_section(df)
+			if doctype == "Customer":
+				section["hidden"] = bool(df.hidden)
+				section["collapsible"] = bool(df.collapsible)
+				section["collapsible_depends_on"] = df.collapsible_depends_on
 			current["sections"].append(section)
 			col_idx = 0
 			continue
@@ -196,6 +202,12 @@ def get(doctype: str) -> dict[str, Any]:
 			section["columns"].append([])
 		fd = _field_dict(df, doctype=doctype)
 		if doctype == "Customer":
+			if int(df.permlevel or 0) not in read_levels:
+				continue
+			if int(df.permlevel or 0) not in write_levels:
+				fd["read_only"] = 1
+			if df.fieldname == "custom_company":
+				fd["desk_reqd"] = int(bool(df.reqd))
 			if df.fieldname == "represents_company":
 				fd["mandatory_depends_on"] = "is_internal_customer"
 			if df.fieldname in ("territory", "customer_group"):

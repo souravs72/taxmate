@@ -14,6 +14,7 @@ import { ActionMenu, CreateMenu } from "../../components/ActionMenu";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
 import PartyAddressContact from "../../components/PartyAddressContact";
+import { customerAdmin, copyCustomerUrl } from "./customerAdmin";
 import { useSession } from "../../lib/session";
 
 import { canWrite } from "../../lib/roles";
@@ -51,6 +52,10 @@ const EMPTY_ENTRY: QuickEntry = {
 type Row = Record<string, unknown>;
 type Group = { accounts?: Row[]; credit_limits?: Row[]; payment_terms?: string; default_price_list?: string };
 type Defaults = {
+  admin: boolean;
+  developer: boolean;
+  series: boolean;
+  series_new_only: boolean;
   create: string[];
   customer_group?: string;
   territory?: string;
@@ -116,6 +121,7 @@ function CustomerEditor({ name }: { name: string }) {
   const [showLink, setShowLink] = useState(false);
   const [supplier, setSupplier] = useState("");
   const link = useFrappePostCall(METHOD.customerLinkSupplier);
+  const card = useFrappePostCall(METHOD.customerChangeLink);
   const groupName = String(values.customer_group || "");
   const group = useDoc<Group>(DT.customerGroup, groupName, groupName ? `customer-group-${groupName}` : null);
   const partner = String(values.default_sales_partner || "");
@@ -166,7 +172,7 @@ function CustomerEditor({ name }: { name: string }) {
   }
 
   async function save(extra: Row = {}) {
-    if (busy || !writable || !ready || saving.current) return;
+    if (busy || card.loading || !writable || !ready || saving.current) return;
     saving.current = true;
     setSavedNotice(false);
     try {
@@ -185,7 +191,7 @@ function CustomerEditor({ name }: { name: string }) {
         undo.current = [];
         redo.current = [];
         setSavedNotice(true);
-        await existing.mutate();
+        await Promise.all([existing.mutate(), activity.mutate()]);
       }
     } catch {
       /* useDeskForm displays the server validation message. */
@@ -248,7 +254,8 @@ function CustomerEditor({ name }: { name: string }) {
     String(values.default_currency || settings?.currency || ""),
     METHOD.customerLookup,
     links.data?.message.addresses.map((a) => a.name) || [],
-    links.data?.message.contacts.map((c) => c.name) || []
+    links.data?.message.contacts.map((c) => c.name) || [],
+    !!settings?.series && (isNew || !settings.series_new_only)
   );
   function history(back: boolean) {
     const previous = (back ? undo : redo).current.pop();
@@ -265,6 +272,7 @@ function CustomerEditor({ name }: { name: string }) {
     return !undo.current.length || window.confirm(t("cust.unsaved"));
   }
   const menu = [
+    ...customerAdmin(settings?.admin, settings?.developer),
     { key: "jump", label: t("cust.jump"), onClick: () => setJump((v) => !v) },
     { key: "undo", label: t("cust.undo"), disabled: !undo.current.length, onClick: () => history(true) },
     { key: "redo", label: t("cust.redo"), disabled: !redo.current.length, onClick: () => history(false) },
@@ -338,7 +346,7 @@ function CustomerEditor({ name }: { name: string }) {
           {
             key: "copy",
             label: t("cust.copy"),
-            onClick: () => void navigator.clipboard.writeText(window.location.href).catch(setSaveError),
+            onClick: () => void copyCustomerUrl().catch(setSaveError),
           },
           { key: "remind", label: t("cust.remind"), onClick: () => openActivity("remind") },
         ]
@@ -349,7 +357,13 @@ function CustomerEditor({ name }: { name: string }) {
       if (event.defaultPrevented || event.altKey || event.repeat) return;
       const key = event.key.toLowerCase();
       if (event.ctrlKey || event.metaKey) {
-        if (key === "s" && !event.shiftKey) {
+        if (
+          (key === "z" || key === "y") &&
+          !(event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable]"))
+        ) {
+          event.preventDefault();
+          history(key === "z" && !event.shiftKey);
+        } else if (key === "s" && !event.shiftKey) {
           event.preventDefault();
           if (ready && writable) void save();
         } else if (key === "j") {
@@ -482,7 +496,12 @@ function CustomerEditor({ name }: { name: string }) {
               {t("soc.discard")}
             </button>
             {writable && (
-              <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>
+              <button
+                type="button"
+                className="btn"
+                disabled={card.loading || busy || !ready}
+                onClick={() => void save()}
+              >
                 {busy ? t("soc.saving") : t("form.save")}
               </button>
             )}
@@ -500,15 +519,12 @@ function CustomerEditor({ name }: { name: string }) {
             const [tab, field] = e.target.value.split(":");
             selectTab(tab);
             setJump(false);
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLElement>(
-                  `[data-fieldname="${CSS.escape(field)}"] input, [data-fieldname="${CSS.escape(
-                    field
-                  )}"] select, [data-fieldname="${CSS.escape(field)}"] textarea`
-                )
-                ?.focus()
-            );
+            requestAnimationFrame(() => {
+              const control = document.querySelector<HTMLElement>(`[data-fieldname="${CSS.escape(field)}"]`);
+              const details = control?.closest("details");
+              if (details) details.open = true;
+              control?.querySelector<HTMLElement>("input,select,textarea")?.focus();
+            });
           }}
         >
           <option disabled value="">
@@ -566,7 +582,33 @@ function CustomerEditor({ name }: { name: string }) {
                 ),
                 items_tab: <CustomerItems name={name} />,
                 contact_and_address_tab: (
-                  <PartyAddressContact canCreate={canCreate} doctype={DT.customer} name={name} />
+                  <PartyAddressContact
+                    canCreate={canCreate}
+                    doctype={DT.customer}
+                    name={name}
+                    busy={card.loading || busy}
+                    changeLink={
+                      !writable
+                        ? undefined
+                        : async (doctype, target, action) => {
+                            if (
+                              !discard() ||
+                              (action === "unlink" &&
+                                !window.confirm(t("cust.unlink") + " " + target + " · " + name + "?"))
+                            )
+                              return;
+                            try {
+                              await card.call({ name, doctype, target, action, modified: values.modified });
+                              undo.current = [];
+                              redo.current = [];
+                              await Promise.all([existing.mutate(), links.mutate(), activity.mutate()]);
+                              setSavedNotice(true);
+                            } catch (e) {
+                              setSaveError(e);
+                            }
+                          }
+                    }
+                  />
                 ),
               }
         }

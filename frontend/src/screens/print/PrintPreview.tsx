@@ -12,7 +12,7 @@
  * the document alone rather than the app chrome with it.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { METHOD } from "../../lib/frappe";
@@ -49,6 +49,8 @@ export default function PrintPreview() {
   const { doctype = "", name = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
+  const state = useLocation().state;
+  const selected = doctype === "Customer" && Array.isArray(state?.customers) ? JSON.stringify(state.customers) : "";
   const frame = useRef<HTMLIFrameElement>(null);
 
   const { lang: uiLang } = useLang();
@@ -83,8 +85,8 @@ export default function PrintPreview() {
     if (format) next.set("format", format);
     if (langChosen.current) next.set("lang", lang);
     if (!letterhead) next.set("letterhead", "0");
-    setParams(next, { replace: true });
-  }, [format, lang, letterhead, setParams]);
+    setParams(next, { replace: true, state });
+  }, [format, lang, letterhead, setParams, state]);
 
   const args = useMemo(
     () => ({
@@ -98,9 +100,9 @@ export default function PrintPreview() {
   );
 
   const { data, error, isLoading } = useFrappeGetCall<{ message: Payload }>(
-    METHOD.printRender,
-    args,
-    doctype && name ? `print-${doctype}-${name}-${format}-${lang}-${letterhead}` : null,
+    selected ? METHOD.customerPrintSelected : METHOD.printRender,
+    selected ? { names: selected, print_format: format, language: lang, letterhead: Number(letterhead) } : args,
+    doctype && name ? `print-${doctype}-${selected || name}-${format}-${lang}-${letterhead}` : null,
   );
 
   const payload = data?.message;
@@ -135,7 +137,7 @@ export default function PrintPreview() {
             {t("common.back")}
           </button>
         }
-        title={name}
+        title={selected ? t("cust.printSelected") + " · " + state.customers.length : name}
       />
       {error ? <ErrorBox error={error} /> : null}
       <div className="pv-wrap">
@@ -193,9 +195,9 @@ export default function PrintPreview() {
             <button type="button" className="btn" onClick={doPrint} disabled={!payload}>
               {t("print.print")}
             </button>
-            <a className="btn ghost" href={pdfHref} target="_blank" rel="noopener">
+            {!selected && <a className="btn ghost" href={pdfHref} target="_blank" rel="noopener">
               {t("print.pdf")}
-            </a>
+            </a>}
           </div>
         </Card>
       </div>

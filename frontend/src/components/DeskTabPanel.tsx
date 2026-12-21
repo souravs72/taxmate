@@ -4,7 +4,7 @@
  * API: form_layout sections/columns. View is read-only; onChange makes controls editable.
  */
 import { t } from "../i18n/strings";
-import { fieldVisible } from "../lib/dependsOn";
+import { fieldRequired, fieldVisible } from "../lib/dependsOn";
 import type { DocTab, LayoutField } from "../lib/docLayout";
 import DeskControl from "./DeskControl";
 
@@ -184,21 +184,31 @@ export default function DeskTabPanel({ tab, doc, onChange, disabled }: Props) {
         const allFields = sec.columns.flat().filter((f) => shown(f, data));
         if (!allFields.length) return null;
         const nCols = Math.max(1, sec.columns.length);
-        return (
-          <section
-            key={sec.id || `${tab.id}-${idx}`}
-            className={`tm-form-section${sec.label ? "" : " unlabeled"}`}
-          >
-            {sec.label ? (
-              <div className="tm-section-head">
-                <span className="tm-section-title">{sec.label}</span>
-              </div>
-            ) : null}
+        const body = (
             <div className={`tm-section-body cols-${nCols}`}>
               {sec.columns.map((col, i) => (
                 <Column key={i} fields={col} doc={data} onChange={onChange} disabled={disabled} />
               ))}
             </div>
+        );
+        if (sec.collapsible && sec.label) {
+          const expanded = (!!sec.collapsible_depends_on && fieldVisible(sec.collapsible_depends_on, data))
+            || allFields.some(f => fieldRequired(f, data) && isBlank(data[f.fieldname]));
+          return (
+            <details key={sec.id} className="tm-form-section customer-section" open={expanded}>
+              <summary className="tm-section-title">{sec.label}</summary>
+              {body}
+            </details>
+          );
+        }
+        return (
+          <section key={sec.id || `${tab.id}-${idx}`} className={`tm-form-section${sec.label ? "" : " unlabeled"}`}>
+            {sec.label ? (
+              <div className="tm-section-head">
+                <span className="tm-section-title">{sec.label}</span>
+              </div>
+            ) : null}
+            {body}
           </section>
         );
       })}

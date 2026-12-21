@@ -75,8 +75,11 @@ test("new and saved tabs, linked parties and child account filters match the Des
     },
     { fieldname: "account_manager", fieldtype: "Link", options: "User" },
     { fieldtype: "Link" },
+    { fieldname: "naming_series", fieldtype: "Select" },
   ];
   tabs[1].sections = [{ columns: [fields] }];
+  tabs[1].sections.push({ hidden: true, columns: [[{ fieldname: "hidden" }]] });
+  fields[0].desk_reqd = 0;
   const fresh = customerTabs(tabs, true, "AED", "lookup", [], []);
   assert.deepEqual(
     fresh.map((t) => t.id),
@@ -93,6 +96,14 @@ test("new and saved tabs, linked parties and child account filters match the Des
   assert.deepEqual(fresh[0].sections[0].columns[0][0].link_filters.name, ["in", [""]]);
   const saved = customerTabs(tabs, false, "USD", "lookup", ["A"], ["C"]);
   assert.equal(saved.length, 11);
+  assert.equal(saved[1].sections.length, 1);
+  assert.equal(saved[1].sections[0].columns[0][0].reqd, 0);
+  assert.equal(
+    saved[1].sections[0].columns[0].some((f) => f.fieldname === "naming_series"),
+    false
+  );
+  const series = customerTabs(tabs, true, "AED", "lookup", [], [], true);
+  assert.equal(series[0].sections[0].columns[0].at(-1).fieldname, "naming_series");
   const [contact, address, accounts, manager] = saved[1].sections[0].columns[0];
   assert.deepEqual(contact.link_filters.name, ["in", ["C"]]);
   assert.deepEqual(address.link_filters.name, ["in", ["A"]]);
@@ -100,4 +111,31 @@ test("new and saved tabs, linked parties and child account filters match the Des
   assert.equal(accounts.columns[1].link_filters.root_type, "Liability");
   assert.equal(manager.searchMethod, "lookup");
   assert.equal(fields[0].link_filters, undefined);
+});
+
+import { conditions, filterValue, customerCsv } from "../src/screens/customer/customerList.ts";
+
+test("URL filters reject malformed values, inaccessible fields and unknown operators", () => {
+  for (const raw of [
+    "",
+    "{",
+    "null",
+    '[1,[],["a","=",2],["a","="," "],["b","=","x"],["a","bad","x"],["a","is","bad"]]',
+  ]) {
+    assert.deepEqual(conditions(raw, ["a"]), []);
+  }
+  assert.deepEqual(conditions('[["a","is","set"],["a","not like","term"]]', ["a"]).map(filterValue), [
+    ["a", "is", "set"],
+    ["a", "not like", "%term%"],
+  ]);
+});
+
+test("CSV preserves quotes, Arabic and numbers, neutralizes formulas and only exports chosen fields", () => {
+  assert.equal(
+    customerCsv(
+      [{ a: 'عميل "1"', hidden: "private" }, { a: " =1" }, { a: -12 }, { a: "\tcmd" }, {}],
+      [{ fieldname: "a", label: "Client" }]
+    ),
+    '\ufeff"Client"\r\n"عميل ""1"""\r\n"\' =1"\r\n"-12"\r\n"\'\tcmd"\r\n""'
+  );
 });

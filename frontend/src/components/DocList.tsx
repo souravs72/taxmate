@@ -3,11 +3,14 @@
  * in_list_view columns, in_standard_filter filters, click-sort, pagination,
  * local column picker. API: taxmate.api.list_view.list_view_spec + resource.get_list.
  */
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useState, useCallback, useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Filter } from "frappe-react-sdk";
 
-import { onHold } from "../screens/customer/customer";
+import { CustomerListTools } from "../screens/customer/CustomerListTools";
+import { conditions, filterValue } from "../screens/customer/customerList";
+import { METHOD } from "../lib/frappe";
+import { lookupTypes, onHold } from "../screens/customer/customer";
 import { useDocList } from "../lib/resource";
 import { useFilteredCount, useListParams, type FilterTuple } from "../lib/list";
 import { searchOrFilters, useListViewSpec, type ListColumn } from "../lib/listMeta";
@@ -44,22 +47,54 @@ type Row = { name: string; docstatus?: number; status?: string; [key: string]: u
 export function statusClass(status?: string): string {
   if (!status) return "p-flat";
   const s = status.toLowerCase();
-  if ([
-    "active", "paid", "completed", "closed", "submitted", "approved", "present",
-    "accepted", "generated", "validated", "sent to bank", "enabled", "yes",
-  ].includes(s)) {
+  if (
+    [
+      "active",
+      "paid",
+      "completed",
+      "closed",
+      "submitted",
+      "approved",
+      "present",
+      "accepted",
+      "generated",
+      "validated",
+      "sent to bank",
+      "enabled",
+      "yes",
+    ].includes(s)
+  ) {
     return "p-done";
   }
-  if ([
-    "draft", "open", "to deliver and bill", "suspended", "on leave", "half day",
-    "partly paid", "partly paid and discounted", "queued",
-  ].includes(s)) {
+  if (
+    [
+      "draft",
+      "open",
+      "to deliver and bill",
+      "suspended",
+      "on leave",
+      "half day",
+      "partly paid",
+      "partly paid and discounted",
+      "queued",
+    ].includes(s)
+  ) {
     return "p-open";
   }
-  if ([
-    "cancelled", "overdue", "unpaid", "left", "inactive", "rejected", "failed", "absent",
-    "disabled", "no",
-  ].includes(s)) {
+  if (
+    [
+      "cancelled",
+      "overdue",
+      "unpaid",
+      "left",
+      "inactive",
+      "rejected",
+      "failed",
+      "absent",
+      "disabled",
+      "no",
+    ].includes(s)
+  ) {
     return "p-cxl";
   }
   return "p-flat";
@@ -68,7 +103,10 @@ export function statusClass(status?: string): string {
 function formatCell(col: ListColumn, row: Row): ReactNode {
   const raw = row[col.fieldname];
   if (raw == null || raw === "") return "—";
-  if (col.fieldname === "status" || (col.fieldtype === "Select" && col.fieldname.toLowerCase().includes("status"))) {
+  if (
+    col.fieldname === "status" ||
+    (col.fieldtype === "Select" && col.fieldname.toLowerCase().includes("status"))
+  ) {
     return <Pill cls={statusClass(String(raw))}>{tStatus(String(raw))}</Pill>;
   }
   switch (col.fieldtype) {
@@ -120,9 +158,39 @@ export function DocList({
   const nav = useNavigate();
   const session = useSession();
   const { get, set, setMany, page, setPage, start } = useListParams(PAGE);
-  const { spec, visibleColumns, isLoading: metaLoading, error: metaError, setVisibleFieldnames } =
-    useListViewSpec(doctype);
+  const {
+    spec,
+    visibleColumns,
+    isLoading: metaLoading,
+    error: metaError,
+    setVisibleFieldnames,
+  } = useListViewSpec(doctype);
 
+  const customer = doctype === "Customer";
+  const prefKey = JSON.stringify(["taxmate.quick.Customer", session.user, session.company]);
+  const [savedQuick, setSavedQuick] = useState<{ key: string; fields: string[] }>();
+  const allFields = useMemo(() => (spec ? [...spec.columns, ...(spec.extra_columns ?? [])] : []), [spec]);
+  const quick = useMemo(() => {
+    const defaults = spec?.standard_filters.map((f) => f.fieldname) ?? [];
+    if (!customer) return defaults;
+    if (savedQuick?.key === prefKey) return savedQuick.fields;
+    try {
+      const pref = JSON.parse(localStorage.getItem(prefKey) ?? "null");
+      return Array.isArray(pref) ? pref.filter((f) => typeof f === "string") : defaults;
+    } catch {
+      return defaults;
+    }
+  }, [spec, customer, prefKey, savedQuick]);
+  const quickFields = useMemo(
+    () => (customer ? allFields.filter((f) => quick.includes(f.fieldname)) : spec?.standard_filters ?? []),
+    [customer, quick, allFields, spec]
+  );
+  const advanced = customer
+    ? conditions(
+        get("filters"),
+        allFields.map((c) => c.fieldname)
+      )
+    : [];
   const q = get("q");
   const sortField = get("sort") || spec?.sort_field || "modified";
   const sortOrder = (get("order") || spec?.sort_order || "desc") as "asc" | "desc";
@@ -131,7 +199,8 @@ export function DocList({
   const linkedCustomer = get("linked_customer");
   const orderedItem = doctype === "Sales Order" ? get("ordered_item") : "";
   const filterKey = spec
-    ? spec.standard_filters.map((sf) => `${sf.fieldname}=${get(`f_${sf.fieldname}`)}`).join("&") + JSON.stringify([doctype, linkedCustomer, orderedItem])
+    ? quickFields.map((sf) => `${sf.fieldname}=${get(`f_${sf.fieldname}`)}`).join("&") +
+      JSON.stringify([doctype, linkedCustomer, orderedItem, advanced])
     : "";
   const filtersStable = useMemo(() => {
     const f: FilterTuple[] = [];
@@ -143,12 +212,27 @@ export function DocList({
       if (["Payment Entry", "Bank Account", "Subscription"].includes(doctype)) {
         f.push(["party_type", "=", "Customer"], ["party", "=", linkedCustomer]);
       } else if (doctype === "Quotation" || doctype === "Opportunity") {
-        f.push([doctype === "Quotation" ? "quotation_to" : "opportunity_from", "=", "Customer"], ["party_name", "=", linkedCustomer]);
-      } else if (["Sales Order", "Sales Invoice", "Delivery Note", "Pricing Rule", "Installation Note", "Dunning", "Project", "Issue"].includes(doctype)) {
+        f.push(
+          [doctype === "Quotation" ? "quotation_to" : "opportunity_from", "=", "Customer"],
+          ["party_name", "=", linkedCustomer]
+        );
+      } else if (
+        [
+          "Sales Order",
+          "Sales Invoice",
+          "Delivery Note",
+          "Pricing Rule",
+          "Installation Note",
+          "Dunning",
+          "Project",
+          "Issue",
+        ].includes(doctype)
+      ) {
         f.push(["customer", "=", linkedCustomer]);
       }
     }
-    for (const sf of spec.standard_filters) {
+    f.push(...advanced.map(filterValue));
+    for (const sf of quickFields) {
       const v = get(`f_${sf.fieldname}`);
       if (!v) continue;
       if (sf.fieldtype === "Data" || sf.fieldtype === "Small Text") {
@@ -163,10 +247,7 @@ export function DocList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec, filterKey]);
 
-  const orFilters = useMemo(
-    () => (spec ? searchOrFilters(spec, q) : []),
-    [spec, q],
-  );
+  const orFilters = useMemo(() => (spec ? searchOrFilters(spec, q) : []), [spec, q]);
 
   const fetchFields = useMemo(() => {
     if (!spec) return ["name"];
@@ -186,34 +267,40 @@ export function DocList({
       limit: PAGE,
       limit_start: start,
     },
-    spec ? undefined : null,
+    spec ? undefined : null
   );
-  const { total } = useFilteredCount(
+  const { total, mutate: refreshCount } = useFilteredCount(
     doctype,
     filtersStable,
     orFilters.length ? orFilters : undefined,
-    !!spec,
+    !!spec
   );
 
   const rows = list.data ?? [];
   const writable = canWrite(session);
   const mode = deleteMode ?? (spec?.is_submittable ? "draft" : "all");
-  const refreshList = useCallback(() => { void list.mutate(); }, [list]);
+  const refreshList = useCallback(() => {
+    void list.mutate();
+    void refreshCount();
+  }, [list, refreshCount]);
   const draftDelete = useDraftDelete({
     doctype,
     onDone: refreshList,
-    enabled: writable,
+    enabled: customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable,
     mode,
     clearDeps: [q, page, filterKey, sortField, sortOrder],
   });
 
-  const onSort = useCallback((field: string) => {
-    if (field === sortField) {
-      setMany({ sort: field, order: sortOrder === "asc" ? "desc" : "asc" });
-    } else {
-      setMany({ sort: field, order: "asc" });
-    }
-  }, [sortField, sortOrder, setMany]);
+  const onSort = useCallback(
+    (field: string) => {
+      if (field === sortField) {
+        setMany({ sort: field, order: sortOrder === "asc" ? "desc" : "asc" });
+      } else {
+        setMany({ sort: field, order: "asc" });
+      }
+    },
+    [sortField, sortOrder, setMany]
+  );
 
   const locked = useMemo(() => {
     const out = ["name"];
@@ -222,22 +309,30 @@ export function DocList({
   }, [spec]);
 
   const columns: Column<Row>[] = useMemo(
-    () => visibleColumns.map((c) => ({
-      key: c.fieldname,
-      header: c.label,
-      className: numericClass(c.fieldtype),
-      sortable: true,
-      role: roleFor(c, spec?.title_field),
-      cell: (row) => doctype === "Customer" && c.fieldname === (spec?.title_field || "name") && onHold(row, spec?.today || "")
-        ? <>{formatCell(c, row)} <Pill cls="p-cxl">{t("supp.onHold")}</Pill></>
-        : formatCell(c, row),
-    })),
-    [visibleColumns, spec, doctype],
+    () =>
+      visibleColumns.map((c) => ({
+        key: c.fieldname,
+        header: c.label,
+        className: numericClass(c.fieldtype),
+        sortable: true,
+        role: roleFor(c, spec?.title_field),
+        cell: (row) =>
+          doctype === "Customer" &&
+          c.fieldname === (spec?.title_field || "name") &&
+          onHold(row, spec?.today || "") ? (
+            <>
+              {formatCell(c, row)} <Pill cls="p-cxl">{t("supp.onHold")}</Pill>
+            </>
+          ) : (
+            formatCell(c, row)
+          ),
+      })),
+    [visibleColumns, spec, doctype]
   );
 
   const standardFilterControls = useMemo(() => {
     if (!spec) return null;
-    return spec.standard_filters.map((sf) => {
+    return quickFields.map((sf) => {
       const key = `f_${sf.fieldname}`;
       const value = get(key);
       const label = sf.label || sf.fieldname;
@@ -246,6 +341,7 @@ export function DocList({
           <LinkFilter
             key={sf.fieldname}
             doctype={sf.options}
+            searchMethod={customer && lookupTypes.has(sf.options) ? METHOD.customerLookup : undefined}
             value={value}
             onChange={(v) => set(key, v)}
             placeholder={label}
@@ -253,9 +349,13 @@ export function DocList({
         );
       }
       if (sf.fieldtype === "Select" && sf.options) {
-        const opts = String(sf.options).split("\n").filter(Boolean).map((o) => ({
-          value: o, label: tStatus(o) !== o ? tStatus(o) : o,
-        }));
+        const opts = String(sf.options)
+          .split("\n")
+          .filter(Boolean)
+          .map((o) => ({
+            value: o,
+            label: tStatus(o) !== o ? tStatus(o) : o,
+          }));
         return (
           <SelectFilter
             key={sf.fieldname}
@@ -306,7 +406,7 @@ export function DocList({
         />
       );
     });
-  }, [spec, get, set]);
+  }, [spec, quickFields, get, set, customer]);
 
   const loading = metaLoading || (!!spec && list.isLoading);
   const error = metaError || list.error;
@@ -316,7 +416,7 @@ export function DocList({
       <PageHead
         title={title}
         actions={
-          !hideNew ? (
+          !hideNew && (!customer || spec?.permissions?.create) ? (
             <IfCanWrite>
               <button className="btn" type="button" onClick={() => nav(`${routeBase}/new`)}>
                 {newLabel ?? t("list.new")}
@@ -326,22 +426,28 @@ export function DocList({
         }
       />
       <Card bodyClass={null as unknown as string}>
-        <div className="list-toolbar">
+        <div className={customer ? "list-toolbar customer-toolbar" : "list-toolbar"}>
           <FilterBar>
             <SearchFilter
               value={q}
               onChange={(v) => set("q", v)}
               placeholder={searchPlaceholder ?? t("list.search")}
             />
-            {orderedItem && <button type="button" className="btn ghost" onClick={() => set("ordered_item", "")}>{orderedItem} ×</button>}
-            {linkedCustomer && <button type="button" className="btn ghost" onClick={() => set("linked_customer", "")}>
-              {linkedCustomer} ×
-            </button>}
+            {orderedItem && (
+              <button type="button" className="btn ghost" onClick={() => set("ordered_item", "")}>
+                {orderedItem} ×
+              </button>
+            )}
+            {linkedCustomer && (
+              <button type="button" className="btn ghost" onClick={() => set("linked_customer", "")}>
+                {linkedCustomer} ×
+              </button>
+            )}
             {standardFilterControls}
           </FilterBar>
           {spec && (
             <ColumnPicker
-              all={spec.columns}
+              all={allFields}
               visible={visibleColumns.map((c) => c.fieldname)}
               locked={locked}
               onChange={setVisibleFieldnames}
@@ -349,13 +455,52 @@ export function DocList({
           )}
         </div>
 
-        <BulkDraftBar drafts={draftDelete} />
+        {customer && spec && (
+          <CustomerListTools
+            key={JSON.stringify([...draftDelete.picked])}
+            spec={spec}
+            fields={allFields}
+            columns={visibleColumns}
+            quick={quick}
+            setQuick={(keys) => {
+              setSavedQuick({ key: prefKey, fields: keys });
+              setMany(Object.fromEntries(quick.filter((k) => !keys.includes(k)).map((k) => ["f_" + k, ""])));
+              try {
+                localStorage.setItem(prefKey, JSON.stringify(keys));
+              } catch {
+                /* Keep the in-memory choice. */
+              }
+            }}
+            selected={draftDelete}
+            writable={writable}
+            active={advanced}
+            change={(values) => set("filters", values.length ? JSON.stringify(values) : "")}
+            reset={() =>
+              setMany({
+                q: "",
+                filters: "",
+                ...Object.fromEntries(allFields.map((c) => ["f_" + c.fieldname, ""])),
+              })
+            }
+            refresh={refreshList}
+            filters={filtersStable}
+            orFilters={orFilters}
+            order={sortField + " " + sortOrder}
+          />
+        )}
+        <BulkDraftBar drafts={draftDelete} allowDelete={!customer || (writable && !!spec?.permissions?.delete)} />
 
         <DataTable<Row>
           rows={rows}
           rowKey={(r) => r.name}
           onOpen={(r) => nav(`${routeBase}/${encodeURIComponent(r.name)}`)}
-          state={{ isLoading: loading, error, onRetry: () => { void list.mutate(); } }}
+          state={{
+            isLoading: loading,
+            error,
+            onRetry: () => {
+              void list.mutate();
+            },
+          }}
           emptyLabel={emptyLabel ?? t("list.emptyGeneric")}
           columns={columns}
           selection={draftDelete.selection(rows)}

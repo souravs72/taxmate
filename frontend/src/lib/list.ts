@@ -119,5 +119,5 @@ export function useFilteredCount(
       ? `count-${doctype}-${JSON.stringify(filters)}-${JSON.stringify(orFilters ?? [])}`
       : null,
   );
-  return { total: call.data?.message ?? 0, error: call.error };
+  return { mutate: call.mutate, total: call.data?.message ?? 0, error: call.error };
 }

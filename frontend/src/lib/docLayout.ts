@@ -16,6 +16,7 @@ export type LayoutField = {
   fieldtype: string;
   options?: string | null;
   reqd?: number;
+  desk_reqd?: number;
   read_only?: number;
   depends_on?: string | null;
   mandatory_depends_on?: string | null;
@@ -28,6 +29,9 @@ export type LayoutField = {
 };
 
 export type LayoutSection = {
+  hidden?: boolean;
+  collapsible?: boolean;
+  collapsible_depends_on?: string;
   id: string;
   label: string;
   columns: LayoutField[][];

@@ -7,13 +7,14 @@ import { t } from "../i18n/strings";
 import type { ListColumn } from "../lib/listMeta";
 
 type Props = {
+  label?: string;
   all: ListColumn[];
   visible: string[];
   locked: string[];
   onChange: (visible: string[]) => void;
 };
 
-export function ColumnPicker({ all, visible, locked, onChange }: Props) {
+export function ColumnPicker({ all, visible, locked, onChange, label = t("list.columns") }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const vis = new Set(visible);
@@ -38,13 +39,13 @@ export function ColumnPicker({ all, visible, locked, onChange }: Props) {
   };
 
   return (
-    <div className="col-picker" ref={root}>
+    <div className="col-picker" ref={root} onKeyDown={e => {if(e.key==="Escape")setOpen(false)}}>
       <button type="button" className="btn ghost" aria-expanded={open}
         aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
-        {t("list.columns")}
+        {label}
       </button>
       {open && (
-        <div className="col-picker-menu" role="dialog" aria-label={t("list.columns")}>
+        <div className="col-picker-menu" role="dialog" aria-label={label}>
           {all.map((c) => {
             const isLocked = locked.includes(c.fieldname);
             const checked = vis.has(c.fieldname) || isLocked;

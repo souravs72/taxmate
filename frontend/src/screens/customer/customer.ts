@@ -18,7 +18,7 @@ export function changeCustomer(doc: Data, key: string, value: unknown): Data {
   return next;
 }
 
-const lookupTypes = new Set([
+export const lookupTypes = new Set([
   "Gender",
   "User",
   "Tax Withholding Group",
@@ -36,10 +36,13 @@ export function customerTabs(
   currency: string,
   lookup: string,
   addresses: string[],
-  contacts: string[]
+  contacts: string[],
+  showSeries = false
 ) {
   function control(field: LayoutField): LayoutField {
     const f = { ...field };
+    // Show Desk's marker. The active company remains mandatory at save time.
+    if (f.desk_reqd !== undefined) f.reqd = f.desk_reqd;
     if (f.columns) f.columns = f.columns.map(control);
     if (f.fieldtype === "Link" && lookupTypes.has(f.options || "")) f.searchMethod = lookup;
     if (f.fieldname === "customer_primary_address" || f.fieldname === "customer_primary_contact") {
@@ -69,9 +72,13 @@ export function customerTabs(
     )
     .map((tab) => ({
       ...tab,
-      sections: tab.sections?.map((section) => ({
-        ...section,
-        columns: section.columns.map((col) => col.map(control)),
-      })),
+      sections: tab.sections
+        ?.filter((section) => !section.hidden)
+        .map((section) => ({
+          ...section,
+          columns: section.columns.map((col) =>
+            col.filter((f) => f.fieldname !== "naming_series" || showSeries).map(control)
+          ),
+        })),
     }));
 }
