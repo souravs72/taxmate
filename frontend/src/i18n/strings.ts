@@ -10,6 +10,10 @@
 import { makeT } from "../lib/i18n";
 
 const en: Record<string, string> = {
+  "flow.minimize": "Minimize chat",
+  "flow.retry": "Try again",
+  "user.clientSupport": "Chat with Flow",
+  "user.openingSupport": "Opening Flow…",
   "a11y.account": "Account",
   "a11y.logout": "Log out",
   "a11y.notifications": "Notifications",
@@ -3607,6 +3611,10 @@ const en: Record<string, string> = {
 };
 
 const ar: Record<string, string> = {
+  "flow.minimize": "تصغير المحادثة",
+  "flow.retry": "حاول مرة أخرى",
+  "user.clientSupport": "محادثة مع Flow",
+  "user.openingSupport": "جارٍ فتح Flow…",
   "a11y.account": "الحساب",
   "a11y.logout": "تسجيل الخروج",
   "a11y.notifications": "الإشعارات",

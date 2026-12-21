@@ -453,6 +453,7 @@ def get_session() -> dict[str, Any]:
 		)
 
 	provider = is_app_provider()
+	from taxmate.api.client_support import available as support_available
 	from taxmate.api.ui_prefs import read_ui_prefs
 
 	prefs = read_ui_prefs()
@@ -469,6 +470,7 @@ def get_session() -> dict[str, Any]:
 		"spa_roles": spa_roles_of(),
 		"extra_roles": addon_roles_of(),
 		"is_app_provider": provider,
+		"client_support": support_available(company),
 		"billing": session_billing(company),
 		# The SITE's today, not the browser's. Anything date-driven in the UI
 		# -- most of all whether an invoice is overdue -- has to agree with the
