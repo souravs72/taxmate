@@ -11,3 +11,7 @@
 ## Verification boundaries
 
 The site tests use temporary sessions and rollback transactions. External notification delivery, production rollout, and every possible combination of custom roles, app integrations and site configuration are outside the verified results. Administrative dialogs run in Desk. Column and quick-filter preferences use browser storage. Bulk edits use the server-approved Customer field list.
+
+### Live verification
+- [x] Compare tab labels, visible fields, required flags and tables for new and saved forms.
+- [x] Verify narrow screens, field navigation, account lookups and menu access without changing customer records.

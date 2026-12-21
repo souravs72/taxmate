@@ -58,7 +58,7 @@ export default function DocTabShell({
   if (isLoading && !tabs.length) return <Loading />;
 
   return (
-    <div className="tm-form std-form-layout">
+    <div className={`tm-form std-form-layout${doctype === "Customer" ? " customer-form" : ""}`}>
       <DocTabs tabs={tabs} active={active} onChange={onTab ?? setActive} />
       <div className="tm-form-tab-content">
         {alerts ? <div className="tm-form-alerts">{alerts}</div> : null}

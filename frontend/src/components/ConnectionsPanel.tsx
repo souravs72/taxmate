@@ -1,5 +1,5 @@
 /**
- * Desk-style Connections (form-links / document-link badges). SPA routes only.
+ * Desk-style Connections (form-links / document-link badges). SPA routes with an administrator Desk fallback.
  * Callers: DocTabShell Connections tab for sidebar DocTypes.
  * API: METHOD.connectionsOpenCount → taxmate.api.connections.open_count
  * User: keep the design of documents, tabs, and fields similar to frappe/erpnext.
@@ -29,7 +29,7 @@ type Props = {
 
 export default function ConnectionsPanel({ doctype, name, filterValue }: Props) {
   const { data, error, isLoading } = useFrappeGetCall<{
-    message: { groups: ConnGroup[]; fieldname?: string };
+    message: { groups: ConnGroup[]; fieldname?: string; desk_fallback?: boolean };
   }>(
     METHOD.connectionsOpenCount,
     { doctype, name },
@@ -73,6 +73,9 @@ export default function ConnectionsPanel({ doctype, name, filterValue }: Props) 
                 item.spa_path && field && (filterValue || name)
                   ? `${item.spa_path}?${encodeURIComponent(doctype === "Customer" ? "linked_customer" : field)}=${encodeURIComponent(filterValue || name)}`
                   : item.spa_path || null;
+              const filters = new URLSearchParams({ [field || "customer"]: name });
+              if (field === "party") filters.set("party_type", "Customer");
+              const deskPath = encodeURIComponent(item.doctype.toLowerCase().replaceAll(" ", "-"));
               const badge = (
                 <>
                   <span className="tm-conn-count">{item.count}</span>
@@ -88,6 +91,11 @@ export default function ConnectionsPanel({ doctype, name, filterValue }: Props) 
                     <Link to={href} className="tm-document-link-badge">
                       {badge}
                     </Link>
+                  ) : data?.message.desk_fallback && field ? (
+                    <a href={`/desk/${deskPath}?${filters}`} target="_blank" rel="noopener noreferrer"
+                      className="tm-document-link-badge">
+                      {badge}
+                    </a>
                   ) : (
                     <span className="tm-document-link-badge muted">{badge}</span>
                   )}

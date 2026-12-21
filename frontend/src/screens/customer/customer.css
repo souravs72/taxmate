@@ -153,3 +153,62 @@
 }
 .customer-section > summary:focus-visible { outline: 2px solid var(--brand); }
 .tm-party-cards .cust-tools .amenu-list { inset-inline: 0 auto; }
+
+/* Keep the full Desk tab set discoverable when the sidebar reduces form width. */
+.customer-jump.ctl {
+  width: min(100%, 22rem);
+  min-height: 44px;
+  margin-block-end: 8px;
+}
+/* Keep the tab strip in place when a shorter panel would clamp the scroll position. */
+.customer-form { min-height: 100dvh; }
+.customer-form .tm-form-tabs-list { position: static; }
+.customer-form .tm-form-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 8px;
+  gap: 8px;
+}
+.customer-form .tm-nav-link {
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--text);
+  border-radius: var(--r-sm);
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.customer-form .tm-nav-link:is(.active, :hover) { background: var(--sunk); }
+.customer-form .tm-nav-link.active { border-block-end-color: var(--brand); font-weight: 650; }
+.customer-form .tm-nav-link:focus-visible,
+.customer-jump.ctl:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.customer-form .tm-grid-heading-row th { white-space: normal; }
+.customer-form .tm-form-grid .btn { min-height: 44px; }
+@media (max-width: 760px) {
+  .customer-form .tm-form-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 86px), 1fr));
+    align-items: stretch;
+  }
+  .customer-form .tm-nav-link { width: 100%; height: 100%; padding-inline: 2px; }
+  .customer-form .tm-form-grid :is(table, tbody, tr, td) { display: block; width: 100%; }
+  .customer-form .tm-form-grid thead { display: none; }
+  .customer-form .tm-grid-row .tm-control-label { display: block; }
+  .customer-form .tm-grid-row td { border: 0; text-align: start; }
+  .customer-form .tm-grid-row td:first-child { background: var(--sunk); }
+}
+.customer-form .customer-row-action {
+  min-height: 44px;
+  width: 8rem;
+  max-width: 100%;
+  margin-block-end: 8px;
+}
+.customer-form .tm-grid-row-check:has(.customer-row-action) { width: 9rem; }
+@media (max-width: 760px) {
+  .customer-form .tm-grid-row-check:has(.customer-row-action) {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+}

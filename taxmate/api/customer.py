@@ -56,6 +56,17 @@ def _customer(name: str, permission: str = "read"):
 	return doc
 
 
+@frappe.whitelist(methods=["POST"])
+def attach_pdf(name: str) -> None:
+	from frappe.utils import print_format
+
+	doc = _customer(name, "write")
+	doc.check_permission("print")
+	if not hasattr(print_format, "attach_pdf"):
+		frappe.throw(_("Attaching a PDF requires a newer version of Frappe"))
+	print_format.attach_pdf("Customer", doc.name)
+
+
 @frappe.whitelist(methods=["GET"])
 def overview(name: str, period: str = "Current Fiscal Year") -> dict[str, Any]:
 	from erpnext.selling.doctype.customer.customer_overview import (
@@ -159,12 +170,15 @@ def _can_link() -> bool:
 
 @frappe.whitelist(methods=["GET"])
 def defaults() -> dict[str, Any]:
+	from frappe.utils import print_format
+
 	require_login()
 	require_company_entitlement()
 	frappe.has_permission("Customer", "read", throw=True)
 	settings = frappe.get_cached_doc("Selling Settings")
 	return {
 		"can_link": _can_link(),
+		"attach_pdf": hasattr(print_format, "attach_pdf"),
 		"series": settings.cust_master_name == "Naming Series",
 		"series_new_only": frappe.get_meta("Customer").naming_rule == 'By "Naming Series" field',
 		"admin": frappe.session.user == "Administrator",

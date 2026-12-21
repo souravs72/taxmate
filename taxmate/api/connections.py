@@ -1,4 +1,4 @@
-"""Desk-parity Connections for the SPA (open counts + SPA routes only).
+"""Desk-parity Connections for the SPA (open counts and document routes).
 
 Callers:
 - taxmate.api.get_catalog → action connections_open_count
@@ -27,7 +27,7 @@ import frappe
 from frappe import _
 from frappe.desk.notifications import get_open_count
 
-from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_doctype, require_login
 from taxmate.api.spa_routes import spa_list_path
 
 
@@ -40,6 +40,9 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 		frappe.throw(_("{0} {1} not found").format(_(doctype), name), frappe.DoesNotExistError)
 	if not frappe.has_permission(doctype, "read", doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+	if doctype == "Customer":
+		_refuse_outside_active_company(doctype, name)
 
 	meta = frappe.get_meta(doctype)
 	dash = meta.get_dashboard_data() or {}
@@ -66,6 +69,8 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 		label = group.get("label") or ""
 		items_out = []
 		for linked in group.get("items") or []:
+			if doctype == "Customer" and not frappe.has_permission(linked, "read"):
+				continue
 			row = by_dt.get(linked) or {}
 			items_out.append(
 				{
@@ -78,4 +83,8 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 			)
 		groups.append({"label": _(label) if label else "", "items": items_out})
 
-	return {"groups": groups, "fieldname": fieldname}
+	return {
+		"groups": groups,
+		"fieldname": fieldname,
+		"desk_fallback": doctype == "Customer" and frappe.session.user == "Administrator",
+	}

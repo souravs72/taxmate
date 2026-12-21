@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
+import { useSWRConfig } from "swr";
 import { DT, METHOD } from "../../lib/frappe";
 import { isValidUaeTrn } from "../../lib/trn";
 import { useOpenMapped } from "../../lib/openMapped";
@@ -23,7 +24,7 @@ import { changeCustomer, customerTabs } from "./customer";
 import { Overview, CustomerItems } from "./CustomerPanels";
 
 import { useDocLayout } from "../../lib/docLayout";
-import { fieldVisible } from "../../lib/dependsOn";
+import { shown } from "../../components/DeskTabPanel";
 import CustomerActivity, { type Activity } from "./CustomerActivity";
 import "./customer.css";
 
@@ -53,6 +54,7 @@ type Row = Record<string, unknown>;
 type Group = { accounts?: Row[]; credit_limits?: Row[]; payment_terms?: string; default_price_list?: string };
 type Defaults = {
   admin: boolean;
+  attach_pdf: boolean;
   developer: boolean;
   series: boolean;
   series_new_only: boolean;
@@ -92,11 +94,13 @@ function CustomerEditor({ name }: { name: string }) {
   const [panel, setPanel] = useState(true);
   const [mode, setMode] = useState("comment");
   const [selectedTab, selectTab] = useState("");
-  const [jump, setJump] = useState(false);
+  const jump = useRef<HTMLSelectElement>(null);
   const layout = useDocLayout(DT.customer);
   const saving = useRef(false);
   const undo = useRef<Row[]>([]);
   const redo = useRef<Row[]>([]);
+  const { mutate } = useSWRConfig();
+  const pdf = useFrappePostCall(METHOD.customerAttachPdf);
   const rename = useFrappePostCall<{ message: string }>(METHOD.customerRename);
   const remove = useFrappePostCall(METHOD.delete);
   const nav = useNavigate();
@@ -159,6 +163,7 @@ function CustomerEditor({ name }: { name: string }) {
   }, [isNew, seed, session.company, settings, duplicate.data, duplicate.isLoading]);
 
   function setField(key: string, value: unknown) {
+    if ((values[key] ?? "") === value) return;
     undo.current = [...undo.current.slice(-49), values];
     redo.current = [];
     setSavedNotice(false);
@@ -255,7 +260,8 @@ function CustomerEditor({ name }: { name: string }) {
     METHOD.customerLookup,
     links.data?.message.addresses.map((a) => a.name) || [],
     links.data?.message.contacts.map((c) => c.name) || [],
-    !!settings?.series && (isNew || !settings.series_new_only)
+    !!settings?.series && (isNew || !settings.series_new_only),
+    session.company || ""
   );
   function history(back: boolean) {
     const previous = (back ? undo : redo).current.pop();
@@ -271,11 +277,12 @@ function CustomerEditor({ name }: { name: string }) {
   function discard() {
     return !undo.current.length || window.confirm(t("cust.unsaved"));
   }
+  function openTemplates() {
+    const id = isNew ? "new-customer-1" : encodeURIComponent(name);
+    window.open(`/desk/customer/${id}?tm_customer_tool=templates`, "_blank", "noopener,noreferrer");
+  }
+  const jumpAction = { key: "jump", label: t("cust.jump"), onClick: () => jump.current?.focus() };
   const menu = [
-    ...customerAdmin(settings?.admin, settings?.developer),
-    { key: "jump", label: t("cust.jump"), onClick: () => setJump((v) => !v) },
-    { key: "undo", label: t("cust.undo"), disabled: !undo.current.length, onClick: () => history(true) },
-    { key: "redo", label: t("cust.redo"), disabled: !redo.current.length, onClick: () => history(false) },
     ...(!isNew
       ? [
           {
@@ -283,6 +290,21 @@ function CustomerEditor({ name }: { name: string }) {
             label: t("inv.print"),
             hidden: !permissions?.print,
             onClick: () => nav("/print/Customer/" + encodeURIComponent(name)),
+          },
+          {
+            key: "attachPdf",
+            label: t("cust.attachPdf"),
+            hidden: !settings?.attach_pdf || !permissions?.print || !writable,
+            disabled: pdf.loading || busy || !!undo.current.length,
+            onClick: () => {
+              if (!window.confirm(t("cust.confirmPdf"))) return;
+              void pdf
+                .call({ name })
+                .then(() => Promise.all([mutate(`attachments-Customer-${name}`), activity.mutate()]))
+                .catch(() => {
+                  /* The form renders pdf.error below. */
+                });
+            },
           },
           { key: "toggle", label: t("cust.toggle"), onClick: () => setPanel((v) => !v) },
           {
@@ -342,6 +364,7 @@ function CustomerEditor({ name }: { name: string }) {
               if (discard()) nav("/customers/new");
             },
           },
+          jumpAction,
           { key: "links", label: t("cust.links"), onClick: () => selectTab("connections_tab") },
           {
             key: "copy",
@@ -350,7 +373,16 @@ function CustomerEditor({ name }: { name: string }) {
           },
           { key: "remind", label: t("cust.remind"), onClick: () => openActivity("remind") },
         ]
-      : []),
+      : [jumpAction]),
+    { key: "undo", label: t("cust.undo"), disabled: !undo.current.length, onClick: () => history(true) },
+    { key: "redo", label: t("cust.redo"), disabled: !redo.current.length, onClick: () => history(false) },
+    {
+      key: "templates",
+      label: t("cust.templates"),
+      hidden: isNew || !settings?.admin,
+      onClick: openTemplates,
+    },
+    ...customerAdmin(settings?.admin, settings?.developer),
   ];
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -368,7 +400,7 @@ function CustomerEditor({ name }: { name: string }) {
           if (ready && writable) void save();
         } else if (key === "j") {
           event.preventDefault();
-          setJump(true);
+          jump.current?.focus();
         } else if (key === "b" && !isNew && canCreate(DT.customer)) {
           event.preventDefault();
           if (discard()) nav("/customers/new");
@@ -418,7 +450,7 @@ function CustomerEditor({ name }: { name: string }) {
                     label: t("cust.ar"),
                     onClick: () => nav(`/reports/Accounts%20Receivable?${query}`),
                   },
-                  { key: "gl", label: t("supp.ledger"), onClick: () => nav(`/reports/General%20Ledger?${query}`) },
+                  { key: "gl", label: t("cust.ledger"), onClick: () => nav(`/reports/General%20Ledger?${query}`) },
                 ]}
               />
             )}
@@ -455,18 +487,6 @@ function CustomerEditor({ name }: { name: string }) {
                     onClick: () => void quotation.open(() => makeQuote.call({ source_name: name })),
                   },
                   {
-                    key: "pricing",
-                    hidden: !canCreate("Pricing Rule"),
-                    label: t("cust.pricing"),
-                    onClick: () => nav("/pricing-rules/new", { state: { customer: name } }),
-                  },
-                  {
-                    key: "bank",
-                    hidden: !canCreate("Bank Account"),
-                    label: t("cust.bank"),
-                    onClick: () => nav("/bank-accounts/new", { state: { customer: name } }),
-                  },
-                  {
                     key: "so",
                     hidden: !canCreate("Sales Order"),
                     label: t("cust.Sales Order"),
@@ -487,6 +507,18 @@ function CustomerEditor({ name }: { name: string }) {
                     label: t("cust.Payment Entry"),
                     onClick: () => nav(`/payments/new?type=Receive&party=${encodeURIComponent(name)}`),
                   },
+                  {
+                    key: "pricing",
+                    hidden: !canCreate("Pricing Rule"),
+                    label: t("cust.pricing"),
+                    onClick: () => nav("/pricing-rules/new", { state: { customer: name } }),
+                  },
+                  {
+                    key: "bank",
+                    hidden: !canCreate("Bank Account"),
+                    label: t("cust.bank"),
+                    onClick: () => nav("/bank-accounts/new", { state: { customer: name } }),
+                  },
                 ]}
               />
             ) : null}
@@ -495,6 +527,11 @@ function CustomerEditor({ name }: { name: string }) {
             <button type="button" className="btn ghost" onClick={() => nav("/customers")}>
               {t("soc.discard")}
             </button>
+            {isNew && settings?.admin && (
+              <button type="button" className="btn ghost" onClick={openTemplates}>
+                {t("cust.templates")}
+              </button>
+            )}
             {writable && (
               <button
                 type="button"
@@ -509,41 +546,45 @@ function CustomerEditor({ name }: { name: string }) {
         }
       />
 
-      {jump && (
-        <select
-          autoFocus
-          className="ctl"
-          aria-label={t("cust.jump")}
-          defaultValue=""
-          onChange={(e) => {
-            const [tab, field] = e.target.value.split(":");
-            selectTab(tab);
-            setJump(false);
-            requestAnimationFrame(() => {
-              const control = document.querySelector<HTMLElement>(`[data-fieldname="${CSS.escape(field)}"]`);
-              const details = control?.closest("details");
-              if (details) details.open = true;
-              control?.querySelector<HTMLElement>("input,select,textarea")?.focus();
+      <select
+        ref={jump}
+        className="ctl customer-jump"
+        aria-label={t("cust.jump")}
+        defaultValue=""
+        onChange={(e) => {
+          const [tab, field] = e.target.value.split(":");
+          selectTab(tab);
+          e.target.value = "";
+          requestAnimationFrame(() => {
+            const control = document.querySelector<HTMLElement>(
+              `.customer-form [data-fieldname="${CSS.escape(field)}"]`
+            );
+            const details = control?.closest("details");
+            if (details) details.open = true;
+            if (control && !control.querySelector("input,select,textarea,button")) control.tabIndex = -1;
+            control?.scrollIntoView({ block: "center" });
+            (control?.querySelector<HTMLElement>("input,select,textarea,button") ?? control)?.focus({
+              preventScroll: true,
             });
-          }}
-        >
-          <option disabled value="">
-            {t("cust.jump")}
-          </option>
-          {tabs.map((tab) => (
-            <optgroup key={tab.id} label={tab.label}>
-              {tab.sections
-                ?.flatMap((section) => section.columns.flat())
-                .filter((f) => !f.read_only && !f.columns && fieldVisible(f.depends_on, values))
-                .map((f) => (
-                  <option value={tab.id + ":" + f.fieldname} key={f.fieldname}>
-                    {f.label}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      )}
+          });
+        }}
+      >
+        <option disabled value="">
+          {t("cust.jump")}
+        </option>
+        {tabs.map((tab) => (
+          <optgroup key={tab.id} label={tab.label}>
+            {tab.sections
+              ?.flatMap((section) => section.columns.flat())
+              .filter((f) => shown(f, values))
+              .map((f) => (
+                <option value={tab.id + ":" + f.fieldname} key={f.fieldname}>
+                  {f.label}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </select>
       <DocTabShell
         doctype={DT.customer}
         name={isNew ? "" : name}
@@ -726,6 +767,7 @@ function CustomerEditor({ name }: { name: string }) {
         {trnBad && <p role="alert">{t("cust.trnInvalid")}</p>}
         {[
           saveError,
+          pdf.error,
           opportunity.error,
           quotation.error,
           defaults.error,

@@ -21,6 +21,40 @@ async function collect(page, desk, fresh) {
   const count = fresh ? 7 : 11;
   await tabs.nth(count - 1).waitFor();
   assert.equal(await tabs.count(), count);
+  if (!desk) {
+    const original = page.viewportSize();
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => document.fonts.ready);
+      if (fresh && width === 390) {
+        await tabs
+          .first()
+          .evaluate((el) => el.scrollIntoView({ block: "start" }));
+        const settings = tabs.nth(3);
+        await settings.dblclick();
+        assert.equal(await settings.getAttribute("aria-selected"), "true");
+        await tabs.first().click();
+      }
+      assert.ok(
+        await page.locator(".tm-form-tabs").evaluate((el) => {
+          const bounds = el.getBoundingClientRect();
+          return (
+            el.scrollWidth <= el.clientWidth + 1 &&
+            [...el.querySelectorAll("button")].every((b) => {
+              const r = b.getBoundingClientRect();
+              return (
+                r.left >= Math.max(0, bounds.left) - 1 &&
+                r.right <= Math.min(innerWidth, bounds.right) + 1 &&
+                r.height >= 44
+              );
+            })
+          );
+        }),
+        `Tab overflow or clipped target at ${width}px`
+      );
+    }
+    await page.setViewportSize(original);
+  }
   const result = [];
   for (let index = 0; index < count; index++) {
     const tab = tabs.nth(index);
@@ -50,7 +84,7 @@ async function collect(page, desk, fresh) {
                 el.closest(".grid-row")
               )
                 return [];
-              return [[df.fieldname, !!Number(df.reqd)]];
+              return [[df.fieldname, !!Number(df.reqd), df.fieldtype]];
             })
           );
       }
@@ -59,7 +93,11 @@ async function collect(page, desk, fresh) {
         .evaluateAll((elements) =>
           elements
             .filter((el) => !el.closest("table"))
-            .map((el) => [el.dataset.fieldname, el.classList.contains("reqd")])
+            .map((el) => [
+              el.dataset.fieldname,
+              el.classList.contains("reqd"),
+              el.dataset.fieldtype,
+            ])
         );
     };
     const collapsed = await fields();
@@ -74,7 +112,16 @@ async function collect(page, desk, fresh) {
         await page.evaluate(() => window.jQuery(".section-body").finish());
     }
     const sort = (rows) => rows.sort(([a], [b]) => a.localeCompare(b));
-    result.push({ collapsed: sort(collapsed), expanded: sort(await fields()) });
+    const heading = (await tab.textContent()).trim().toLowerCase();
+    const grid = await page
+      .locator(desk ? ".form-grid:visible" : ".tm-form-grid-wrap:visible")
+      .count();
+    result.push({
+      heading,
+      grid,
+      collapsed: sort(collapsed),
+      expanded: sort(await fields()),
+    });
   }
   return result;
 }

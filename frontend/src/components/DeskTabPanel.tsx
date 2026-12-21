@@ -6,6 +6,7 @@
 import { t } from "../i18n/strings";
 import { fieldRequired, fieldVisible } from "../lib/dependsOn";
 import type { DocTab, LayoutField } from "../lib/docLayout";
+import { changeRows } from "../lib/gridRows";
 import DeskControl from "./DeskControl";
 
 type Props = {
@@ -38,27 +39,31 @@ function FormGrid({
 }) {
   const cols = gridColumns(field, rows);
   const editable = !!onChange && !disabled && !Number(field.read_only);
-  const child = field.options || "";
+  const customer = field.rowActions;
 
   function patch(next: Record<string, unknown>[]) {
     onChange?.(field.fieldname, next);
   }
 
   function setCell(i: number, name: string, value: unknown) {
-    const next = rows.map((r, idx) => (idx === i ? { ...r, [name]: value } : r));
+    if ((rows[i][name] ?? "") === value) return;
+    const next = rows.map((r, idx) => {
+      if (idx !== i) return r;
+      const updated = { ...r, [name]: value };
+      if (name === "company" && value !== r.company) {
+        for (const col of cols) if (col.filterByCompany) updated[col.fieldname] = "";
+      }
+      return updated;
+    });
     patch(next);
   }
 
   function addRow() {
-    patch([...rows, { doctype: child, idx: rows.length + 1 }]);
-  }
-
-  function removeRow(i: number) {
-    patch(rows.filter((_, idx) => idx !== i).map((r, idx) => ({ ...r, idx: idx + 1 })));
+    patch(changeRows(rows, field, rows.length - 1, "below"));
   }
 
   return (
-    <div className="tm-form-grid-wrap">
+    <div className="tm-form-grid-wrap" data-fieldname={field.fieldname} tabIndex={-1}>
       <div className="tm-grid-title">
         {field.label}
         {Number(field.reqd) ? <span className="tm-req" aria-hidden="true">*</span> : null}
@@ -90,6 +95,7 @@ function FormGrid({
                         field={c.filterByCompany
                           ? { ...c, link_filters: { ...c.link_filters as object, company: row.company || "" } }
                           : c}
+                        disabled={c.filterByCompany && !row.company}
                         doc={row}
                         onChange={editable ? (fn, v) => setCell(i, fn, v) : undefined}
                       />
@@ -97,7 +103,23 @@ function FormGrid({
                   ))}
                   {editable ? (
                     <td className="tm-grid-row-check">
-                      <button type="button" className="btn quiet sm" onClick={() => removeRow(i)}>
+                      {customer && (
+                        <select
+                          className="ctl customer-row-action"
+                          aria-label={`${field.label} ${i + 1} – ${t("m.actions")}`}
+                          value=""
+                          onChange={(event) => patch(changeRows(rows, field, i, event.target.value))}
+                        >
+                          <option disabled value="">{t("m.actions")}</option>
+                          {["above", "below", "duplicate", "up", "down"].map((action) => (
+                            <option key={action} value={action}
+                              disabled={(action === "up" && !i) || (action === "down" && i === rows.length - 1)}>
+                              {t("cust." + action)}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button type="button" className="btn quiet sm" onClick={() => patch(changeRows(rows, field, i, "remove"))}>
                         {t("common.remove")}
                       </button>
                     </td>
@@ -109,7 +131,7 @@ function FormGrid({
         )}
         {editable ? (
           <div className="tm-grid-actions">
-            <button type="button" className="btn ghost sm" onClick={addRow}>{t("soc.addLine")}</button>
+            <button type="button" className="btn ghost sm" onClick={addRow}>{t(customer ? "cust.addRow" : "soc.addLine")}</button>
           </div>
         ) : null}
       </div>
@@ -124,7 +146,7 @@ function isBlank(value: unknown): boolean {
 }
 
 /** Desk rule: depends_on must pass, and a read-only field with no value is not shown. */
-function shown(field: LayoutField, doc: Record<string, unknown>): boolean {
+export function shown(field: LayoutField, doc: Record<string, unknown>): boolean {
   if (!fieldVisible(field.depends_on, doc)) return false;
   if (Number(field.read_only) && field.fieldtype !== "Check" && isBlank(doc[field.fieldname])) return false;
   return true;

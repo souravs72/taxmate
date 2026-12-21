@@ -187,3 +187,72 @@ test("CSV preserves quotes, Arabic and numbers, neutralizes formulas and only ex
     '\ufeff"Client"\r\n"عميل ""1"""\r\n"\' =1"\r\n"-12"\r\n"\'\tcmd"\r\n""'
   );
 });
+
+test("read-only types and company defaults match Desk without seeding restriction rows", () => {
+  const fields = [
+    "accounts",
+    "credit_limits",
+    "supplier_numbers",
+    "allowed_companies",
+  ].map((fieldname) => ({
+    fieldname,
+    columns: [{ fieldname: "company" }, { fieldname: "other" }],
+  }));
+  fields.push({ fieldname: "email_id", fieldtype: "Read Only", read_only: 0 });
+  const tabs = [{ id: "details", sections: [{ columns: [fields] }] }];
+  const result = customerTabs(
+    tabs,
+    false,
+    "AED",
+    "lookup",
+    [],
+    [],
+    false,
+    "Active"
+  )[0].sections[0].columns[0];
+  for (const table of result.slice(0, 3)) {
+    assert.equal(table.initialCompany, "Active");
+    assert.deepEqual(table.columns[0].link_filters, { name: "Active" });
+    assert.equal(table.columns[1].link_filters, undefined);
+  }
+  assert.equal(result[3].initialCompany, undefined);
+  assert.equal(result[4].read_only, 1);
+  assert.equal(fields[4].read_only, 0);
+});
+
+import { changeRows } from "../src/lib/gridRows.ts";
+
+test("grid rows preserve identity only when moving, and retain contiguous indices", () => {
+  const field = {
+    options: "Child",
+    initialCompany: "A",
+    columns: [
+      { fieldname: "amount" },
+      { fieldname: "computed", read_only: 1 },
+      { fieldname: "virtual", is_virtual: 1 },
+      { fieldname: "unset" },
+    ],
+  };
+  const rows = [{ name: "old", idx: 1, amount: 9, computed: 3, virtual: 1 }];
+  const copy = changeRows(rows, field, 0, "duplicate");
+  assert.deepEqual(copy[1], {
+    doctype: "Child",
+    idx: 2,
+    company: "A",
+    amount: 9,
+  });
+  assert.deepEqual(changeRows(rows, {}, 0, "duplicate")[1], {
+    doctype: undefined,
+    idx: 2,
+  });
+  assert.equal(changeRows(copy, field, 0, "up"), copy);
+  assert.equal(changeRows(copy, field, 1, "down"), copy);
+  assert.equal(changeRows(copy, field, 0, "down")[1].name, "old");
+  assert.equal(changeRows(copy, field, 1, "up")[1].name, "old");
+  assert.equal(changeRows(rows, field, 0, "above")[1].idx, 2);
+  assert.deepEqual(changeRows(copy, field, 1, "remove"), rows);
+  assert.deepEqual(changeRows([], field, -1, "below"), [
+    { doctype: "Child", idx: 1, company: "A" },
+  ]);
+  assert.equal(rows.length, 1);
+});

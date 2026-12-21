@@ -421,6 +421,7 @@ def get_catalog() -> dict[str, Any]:
 			{"name": "customer_lookup", "method": "taxmate.api.customer.lookup"},
 			{"name": "customer_print_selected", "method": "taxmate.api.customer.print_selected"},
 			{"name": "customer_change_link", "method": "taxmate.api.customer.change_link"},
+			{"name": "customer_attach_pdf", "method": "taxmate.api.customer.attach_pdf"},
 			{"name": "customer_batch", "method": "taxmate.api.customer.batch"},
 			{"name": "customer_activity", "method": "taxmate.api.customer.activity"},
 			{"name": "customer_annotate", "method": "taxmate.api.customer.annotate"},
