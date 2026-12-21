@@ -68,7 +68,9 @@ def open_count(doctype: str, name: str) -> dict[str, Any]:
 		label = group.get("label") or ""
 		items_out = []
 		for linked in group.get("items") or []:
-			if not frappe.db.exists("DocType", linked, cache=True) or not frappe.has_permission(linked, "read"):
+			if not frappe.db.exists("DocType", linked, cache=True) or not frappe.has_permission(
+				linked, "read"
+			):
 				continue
 			row = by_dt.get(linked) or {}
 			items_out.append(

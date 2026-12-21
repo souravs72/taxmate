@@ -74,7 +74,9 @@ class TestFeatureFlags(FrappeTestCase):
 			self.assertIs(flags["enable_" + key], True)
 		for key in ("enable_pos_next", "enable_wps"):
 			self.assertIsInstance(flags[key], bool)
-		self.assertEqual(flags["sidebar_access"]["/customers"], bool(frappe.has_permission("Customer", "read")))
+		self.assertEqual(
+			flags["sidebar_access"]["/customers"], bool(frappe.has_permission("Customer", "read"))
+		)
 
 
 class TestPickListMapper(FrappeTestCase):
