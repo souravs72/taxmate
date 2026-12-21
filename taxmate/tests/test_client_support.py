@@ -56,6 +56,7 @@ class TestSupportScope(unittest.TestCase):
 		)
 		self.assertEqual(row["url"], "http://127.0.0.1:8001/taxmate/invoices/INV%2F001")
 		self.assertEqual(row["outstanding_amount"], 0)
+		self.assertIn("Whether the client paid is unknown", row["payment_evidence"])
 
 	def test_open_invoice_uses_verified_data(self):
 		self.site.as_json.side_effect = json.dumps

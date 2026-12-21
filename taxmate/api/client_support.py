@@ -233,6 +233,11 @@ def check_client_record(
 	row["url"] = _url(f"{ROUTES[doctype]}/{quote(row.name, safe='')}")
 	if doctype != "Payment Entry":
 		row.update(_invoice_evidence(company, doctype, row.name))
+		if row["allocations"] == []:
+			row["payment_evidence"] = (
+				"No submitted Payment Entry is allocated here. Whether the client paid is unknown. "
+				"Check unallocated receipts and bank transactions before requesting payment."
+			)
 	return row
 
 
