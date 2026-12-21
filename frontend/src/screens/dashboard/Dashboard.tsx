@@ -71,6 +71,7 @@ type Payload = {
 type Period = "month" | "quarter" | "year";
 type View = "growth" | "report" | "margin";
 const PERIODS: Period[] = ["month", "quarter", "year"];
+const DEFAULT_PERIOD: Period = "month";
 const VIEWS: View[] = ["growth", "report", "margin"];
 
 /* ── Colours (tokens; see dashboard.css) ─────────────────────────────── */
@@ -140,7 +141,7 @@ function OwnerDashboard() {
   const session = useSession();
   const [params, setParams] = useSearchParams();
 
-  const period = (PERIODS.includes(params.get("period") as Period) ? params.get("period") : "year") as Period;
+  const period = PERIODS.find(key => key === params.get("period")) ?? DEFAULT_PERIOD;
   const view = (VIEWS.includes(params.get("view") as View) ? params.get("view") : "growth") as View;
   const costCenter = params.get("cc") ?? "";
 
@@ -192,7 +193,7 @@ function OwnerDashboard() {
                 {d.cost_centers.map(c => <option key={c.name} value={c.name}>{c.label}</option>)}
               </select>
             )}
-            <select aria-label={t("od.period")} value={period} onChange={e => setParam("period", e.target.value, "year")}>
+            <select aria-label={t("od.period")} value={period} onChange={e => setParam("period", e.target.value, DEFAULT_PERIOD)}>
               {PERIODS.map(p => <option key={p} value={p}>{t(`od.p.${p}`)}</option>)}
             </select>
           </div> : d && <time dateTime={d.today}>{date(d.today)}</time>}
