@@ -1,3 +1,4 @@
+import DashboardLoading from "./DashboardLoading";
 /**
  * Owner dashboard for the active company.
  *
@@ -21,7 +22,7 @@ import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { getLocale } from "../../lib/i18n";
 import { t } from "../../i18n/strings";
-import { Card, Empty, ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
+import { Card, Empty, ErrorBox, PageHead, Pill } from "../../components/ui";
 import { SplitBar, whole } from "../../components/charts";
 import AccountantDashboard from "./AccountantDashboard";
 import ClientsDashboard from "./ClientsDashboard";
@@ -146,7 +147,7 @@ function ownerFinding(d: Payload, cur: string): string | null {
 /** Home screen: the owner, the accountant, or the all-clients view (see DashSwitch). */
 export default function Dashboard() {
   const mode = useDashMode();
-  if (!mode) return <Loading />;
+  if (!mode) return <div className="odash"><DashboardLoading /></div>;
   if (mode === "clients") return <ClientsDashboard />;
   return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard />;
 }
@@ -182,7 +183,7 @@ function OwnerDashboard() {
     : "\u00a0";
 
   return (
-    <div className="odash">
+    <div className="odash odash-owner">
       <PageHead
         title={headTitle}
         sub={headSub}
@@ -244,7 +245,7 @@ function OwnerDashboard() {
       </div>
 
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
-      {!d && res.isLoading && <Loading />}
+      {!d && res.isLoading && <DashboardLoading />}
       {d && <Body d={d} view={view} cur={cur} busy={res.isValidating} />}
     </div>
   );
@@ -257,12 +258,8 @@ function Body({ d, view, cur, busy }: { d: Payload; view: View; cur: string; bus
   const scoped = !!d.cost_center;
 
   return (
-    <div className={`od-body${busy ? " od-busy" : ""}`}>
+    <div className="od-body" aria-busy={busy}>
       <ProfitCard d={d} cur={cur} />
-      <div className="fin-pair">
-        <PnlCard d={d} view={view} cur={cur} />
-        <CashCard d={d} cur={cur} />
-      </div>
       <div className="fin-reconcile">
         {d.ageing.receivable && (
           <button type="button" onClick={() => nav("/receivables")}>
@@ -282,6 +279,10 @@ function Body({ d, view, cur, busy }: { d: Payload; view: View; cur: string; bus
             <strong>{cur} <bdi dir="ltr">{money(d.flows.received.value - d.flows.paid.value)}</bdi> ↗</strong>
           </button>
         )}
+      </div>
+      <div className="fin-pair">
+        <PnlCard d={d} view={view} cur={cur} />
+        <CashCard d={d} cur={cur} />
       </div>
       <FlowTiles d={d} view={view} cur={cur} />
       <div className={d.pnl ? "od-row od-row-3" : "od-row od-row-1-1"}>

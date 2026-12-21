@@ -1,3 +1,5 @@
 Use existing permission-checked dashboard responses. Keep period totals separate from point-in-time balances. Preserve negative values and distinguish unavailable amounts and undefined margins from zero. Use semantic chart tokens, keyboard navigation, RTL labels and responsive layouts.
 
 Apply the accountant dashboard's booked exchange rate convention to owner ageing totals. Show original party account currency on individual open invoices. Exclude filed VAT from overdue alerts. Do not total different company currencies.
+
+The dashboard uses petrol, mineral green and restrained brass accents in light and dark themes. The shared shell takes on this palette while a dashboard is open. Keep warnings and losses visually distinct from the accent palette. Give profit prominence in the owner view, move overdue balances beside the period summary, and give close progress and filing exceptions distinct visual weight in the accountant view. Keep portfolio filtering and dense tables legible with the same tokens. Reuse the existing data and role checks.

@@ -28,9 +28,9 @@
 .fin-band {
 	display: grid;
 	color: var(--fin-ink);
-	background: linear-gradient(110deg, var(--fin-panel), var(--fin-depth));
-	border-radius: 16px;
-	padding: 22px 0;
+	background: var(--fin-panel);
+	border-radius: 14px;
+	padding: 26px 0;
 }
 .fin-result,
 .fin-portfolio {
@@ -554,5 +554,115 @@
 	}
 	.odash .od-fgroup .seg button {
 		padding-inline: 8px;
+	}
+}
+
+.app:has(.odash) {
+	background: var(--bg);
+	color: var(--text);
+}
+.app:has(.odash) .rail {
+	background: var(--sunk);
+}
+.odash .phead h1 {
+	font-size: 1.75rem;
+	letter-spacing: -0.035em;
+	font-weight: 650;
+}
+.odash .od-body {
+	gap: 20px;
+}
+.odash :is(.fin-band, .fin-trend, .fin-controls > .card, .cd-table) {
+	box-shadow: 0 5px 20px var(--fin-shadow);
+}
+.odash .card .chead {
+	min-height: 50px;
+}
+.odash .fin-result > :first-child {
+	border-inline-end-color: var(--fin-gold);
+}
+.odash .fin-result > :first-child strong:not(.fin-loss) {
+	color: var(--fin-gold);
+}
+.fin-result > :first-child strong {
+	font-size: clamp(1.65rem, 2.8vw, 2.5rem);
+}
+.fin-ring circle + circle {
+	stroke: var(--fin-gold);
+}
+.fin-trend footer {
+	align-items: start;
+}
+.fin-reconcile button {
+	border-radius: 9px;
+	box-shadow: 0 2px 8px var(--fin-shadow);
+}
+.fin-reconcile button:hover {
+	background: var(--hover);
+}
+.odash .cd-tile,
+.odash .ad-q {
+	min-width: 0;
+}
+.odash .cd-tile[aria-pressed="true"] {
+	background: var(--brand-soft);
+	border-color: var(--brand);
+}
+.fin-loading {
+	display: grid;
+	gap: 14px;
+	color: var(--muted);
+}
+.fin-loading-summary,
+.fin-loading-panel {
+	background: var(--sunk);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+}
+.fin-loading-summary {
+	min-height: 128px;
+}
+.fin-loading-panel {
+	min-height: 340px;
+}
+@media (min-width: 1161px) {
+	.fin-result {
+		grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+	}
+	.odash-owner .fin-pair {
+		grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+	}
+}
+@media (max-width: 600px) {
+	.odash .phead h1 {
+		font-size: 1.35rem;
+	}
+	.odash .od-body {
+		gap: 16px;
+	}
+	.fin-result > :first-child strong {
+		font-size: clamp(1.25rem, 5.9vw, 1.65rem);
+	}
+	.fin-reconcile button {
+		flex-basis: 100%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.odash .od-body {
+		transition: none;
+	}
+}
+
+.odash [id^="fin-fix-"] {
+	scroll-margin-block-start: 82px;
+}
+.odash :is([id^="fin-fix-"], #fin-close, #fin-health):focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: -2px;
+}
+@media (min-width: 761px) {
+	.odash .phead h1 {
+		text-wrap: pretty;
+		line-height: 1.23;
 	}
 }

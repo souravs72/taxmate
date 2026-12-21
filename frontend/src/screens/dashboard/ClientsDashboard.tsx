@@ -1,3 +1,4 @@
+import DashboardLoading from "./DashboardLoading";
 /**
  * All-clients dashboard — the CA / practice view.
  * Design v1.3, claude/ca-my-clients-design.md.
@@ -31,7 +32,7 @@ import { METHOD } from "../../lib/frappe";
 import { hardNavigate } from "../../mobile/platform";
 import { date, money } from "../../lib/format";
 import { t } from "../../i18n/strings";
-import { ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
+import { ErrorBox, PageHead, Pill } from "../../components/ui";
 import { DataTable, type Column } from "../../components/DataTable";
 import { FilterBar, SearchFilter, SelectFilter } from "../../components/filters";
 import { DashSwitch } from "./DashSwitch";
@@ -330,7 +331,7 @@ export default function ClientsDashboard() {
       />
 
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
-      {!d && res.isLoading && <Loading />}
+      {!d && res.isLoading && <DashboardLoading />}
       {failed && <ErrorBox error={t("company.switchFailed")} onRetry={() => setFailed(false)} />}
 
       {d && (
@@ -360,7 +361,7 @@ export default function ClientsDashboard() {
             <SearchFilter value={q} onChange={setQ} placeholder={t("cd.find")} />
             <SelectFilter<Status>
               value={status}
-              onChange={(v) => setStatus(v)}
+              onChange={(v) => { setStatus(v); setTile(""); }}
               allLabel={fill(t("cd.allClients"), { n: d.companies })}
               label={t("cd.statusFilter")}
               options={[

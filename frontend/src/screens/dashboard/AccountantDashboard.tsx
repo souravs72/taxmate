@@ -1,3 +1,4 @@
+import DashboardLoading from "./DashboardLoading";
 /**
  * Accountant dashboard — design v1, 21 Sep 2026 (claude/dashboard-scope.md).
  *
@@ -23,7 +24,7 @@ import { canWrite } from "../../lib/roles";
 import { date, money } from "../../lib/format";
 import { getLocale } from "../../lib/i18n";
 import { t, tStatus } from "../../i18n/strings";
-import { Card, Empty, ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
+import { Card, Empty, ErrorBox, PageHead, Pill } from "../../components/ui";
 import { whole } from "../../components/charts";
 import { DashSwitch } from "./DashSwitch";
 import "./dashboard.css";
@@ -150,7 +151,10 @@ function duePill(days: number | null): string {
 }
 
 function scrollTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
 }
 
 const amt = (cur: string, v: number) => `${cur} ${money(v)}`;
@@ -208,9 +212,9 @@ export default function AccountantDashboard() {
       />
 
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
-      {!d && res.isLoading && <Loading />}
+      {!d && res.isLoading && <DashboardLoading />}
       {d && (
-        <div className={`od-body${res.isValidating ? " od-busy" : ""}`}>
+        <div className="od-body" aria-busy={res.isValidating}>
           <MonthBar d={d} onPick={(k) => setMonth(k, d.months[d.months.length - 1].key)} />
           <ControlReview d={d} cur={cur} />
           <Queues d={d} cur={cur} />
@@ -291,7 +295,7 @@ function ControlReview({ d, cur }: { d: Payload; cur: string }) {
     <section className="card fin-fixes">
       <header><h2>{t("ad.fixes")}{d.fixes && " · "+d.fixes.count}</h2><span>{d.fixes ? date(d.fixes.since)+" – "+date(d.today) : "—"}</span></header>
       {!fixes?.length && <p>{fixes ? t("ad.fixes.clean") : t("od.noAccess")}</p>}
-      {fixes?.slice(0,4).map(c=><button key={c.key} type="button" onClick={()=>scrollTo("ad-fixes")}>
+      {fixes?.slice(0,4).map(c=><button key={c.key} type="button" onClick={() => scrollTo(`fin-fix-${c.key}`)}>
         <span>{t("ad.f."+c.key)}</span>
         <span className="fin-track"><i className={c.severity} style={{width:c.count/max*100+"%"}} /></span>
         <b>{c.count}</b>
@@ -440,7 +444,7 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
   };
   const pct = c.total ? (c.done / c.total) * 100 : 0;
   return (
-    <section className="card ad-close" id="fin-close">
+    <section className="card ad-close" id="fin-close" tabIndex={-1}>
       <div className="chead">
         <h2>{fill(t("ad.close"), { m: monthName(c.month, true) })}</h2>
         <span className="ad-count"><b>{c.done}</b> / {c.total}</span>
@@ -578,7 +582,7 @@ function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
   if (!health) return <Card title={t("ad.health")}><p className="od-note">{t("od.noAccess")}</p></Card>;
   const bad = health.filter((h) => !h.ok && !h.na).length;
   return (
-    <section className="card" id="fin-health">
+    <section className="card" id="fin-health" tabIndex={-1}>
       <div className="chead">
         <h2>{t("ad.health")}</h2>
         <Pill cls={bad ? "p-overdue" : "p-done"}>{bad ? fill(t("ad.h.toFix"), { n: bad }) : t("ad.h.allClear")}</Pill>
@@ -745,7 +749,7 @@ function FixesCard({ data, cur }: { data: Payload["fixes"]; cur: string }) {
             {data.checks.map((c) => {
               const names = c.names.shown.join(", ") + (c.names.more ? ` +${c.names.more}` : "");
               return (
-                <div key={c.key} className="ad-li static">
+                <div key={c.key} id={`fin-fix-${c.key}`} tabIndex={-1} className="ad-li static">
                   <span className={`ad-badge ${c.count === 0 ? "ok" : c.severity}`}>{c.count}</span>
                   <span className="ad-li-t">
                     <b>{t(`ad.f.${c.key}`)}</b>

@@ -116,32 +116,37 @@
   --track: #1E293B;
 }
 
-/* Financial statements and comparison charts */
-:root {
-  --fin-panel: #102644;
-  --fin-depth: #183b5c;
-  --fin-ink: #ffffff;
-  --fin-caption: #c2d5eb;
-  --fin-divider: #41607e;
-  --fin-mint: #5fe0c6;
-  --fin-coral: #ffad9f;
-  --fin-gold: #ffcc73;
-  --fin-revenue: #3976df;
-  --fin-income: #0b998a;
-  --fin-expense: #dc8137;
-  --fin-line: #24375e;
+/* Dashboard palette, scoped to the dashboard and its navigation. */
+.app:has(.odash) {
+  color-scheme: light dark;
+  --bg: light-dark(#edf2ef, #101a1b);
+  --surface: light-dark(#fbfcfa, #182526);
+  --sunk: light-dark(#e9efeb, #202f30);
+  --hover: light-dark(#e5efe9, #263b37);
+  --input: var(--surface);
+  --text: light-dark(#172b29, #edf3ef);
+  --muted: light-dark(#455d56, #a7bbb3);
+  --faint: var(--muted);
+  --border: light-dark(#d2ded7, #344743);
+  --border-2: light-dark(#a3b7ab, #5c746a);
+  --brand: light-dark(#07584e, #a2e0cc);
+  --brand-hover: light-dark(#06453d, #bdefde);
+  --brand-ink: light-dark(#ffffff, #102923);
+  --brand-soft: light-dark(#dfeee6, #26433a);
+  --brand-line: var(--border-2);
+  --track: var(--sunk);
+  --fin-panel: #102d2b;
+  --fin-ink: #f3f7f2;
+  --fin-caption: #bbd1c7;
+  --fin-divider: #36544d;
+  --fin-mint: #9ddac6;
+  --fin-coral: #ffb4a5;
+  --fin-gold: #e6c491;
+  --fin-revenue: light-dark(#168579, #75d1bb);
+  --fin-income: light-dark(#367b8c, #91cddb);
+  --fin-expense: light-dark(#99652e, #dfb17a);
+  --fin-line: light-dark(#173d39, #edf3ef);
+  --fin-shadow: light-dark(rgb(23 52 43 / 7%), rgb(0 0 0 / 15%));
 }
-:root[data-theme="dark"] {
-  --fin-line: #e0e9ff;
-  --fin-revenue: #689eff;
-  --fin-income: #37cdb4;
-  --fin-expense: #f2a965;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --fin-line: #e0e9ff;
-    --fin-revenue: #689eff;
-    --fin-income: #37cdb4;
-    --fin-expense: #f2a965;
-  }
-}
+:root[data-theme="light"] .app:has(.odash) { color-scheme: light; }
+:root[data-theme="dark"] .app:has(.odash) { color-scheme: dark; }
