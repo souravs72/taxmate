@@ -136,7 +136,7 @@
 :root[data-theme="dark"] .odash { color-scheme: dark; }
 
 /* Outstanding balances, in increasing days past due. */
-.adash {
+:is(.adash, .odash-owner) {
   --ca-age-0: light-dark(#83b2a8, #92cbbd);
   --ca-age-1: light-dark(#488b90, #68acb4);
   --ca-age-2: light-dark(#156f69, #46b59d);

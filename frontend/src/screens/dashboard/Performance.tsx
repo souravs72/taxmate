@@ -5,10 +5,10 @@ import { t } from "../../i18n/strings";
 import { scale } from "./financial";
 
 type Series = { label: string; values: (number | null)[]; colour: string };
-type Props = { title: string; months: string[]; series: Series[]; unit: string; end: string };
+type Props = { embedded?: boolean; title: string; months: string[]; series: Series[]; unit: string; end: string };
 
-export default function Performance({ title, months, series, unit, end }: Props) {
-  const [range, setRange] = useState(6);
+export default function Performance({ embedded, title, months, series, unit, end }: Props) {
+  const [range, setRange] = useState(12);
   const [index, setIndex] = useState<number | null>(null);
   const dates = months.slice(-range);
   const n = dates.length;
@@ -28,9 +28,18 @@ export default function Performance({ title, months, series, unit, end }: Props)
   const line = rows[rows.length - 1];
   const hasValues = n > 0 && rows.some((row) => row.values.some((value) => value != null));
   return (
-    <section className="card fin-trend">
+    <section className="card fin-trend" aria-label={title}>
       <header>
-        <h2>{title}</h2>
+        {!embedded && <h2>{title}</h2>}
+        <div className="fin-legend">
+          {rows.map((s, k) => (
+            <span key={s.label}>
+              <i className={k === rows.length - 1 ? "line" : ""} style={{ background: s.colour }} />
+              {s.label}
+            </span>
+          ))}
+          {(!embedded || unit === "%") && <b>{unit}</b>}
+        </div>
         <div className="seg" role="group" aria-label={t("fin.history")}>
           {[3, 6, 12].map((m) => (
             <button
@@ -52,15 +61,6 @@ export default function Performance({ title, months, series, unit, end }: Props)
         <p className="od-note">{t("fin.noHistory")}</p>
       ) : (
         <>
-          <div className="fin-legend">
-            {rows.map((s, k) => (
-              <span key={s.label}>
-                <i className={k === rows.length - 1 ? "line" : ""} style={{ background: s.colour }} />
-                {s.label}
-              </span>
-            ))}
-            <b>{unit}</b>
-          </div>
           <div className="fin-plot" dir="ltr">
             {ticks.map((v) => (
               <span className="fin-axis" key={v} style={{ top: y(v) / 1.9 + "%" }}>
@@ -81,7 +81,7 @@ export default function Performance({ title, months, series, unit, end }: Props)
                 width={600 / n}
                 height="190"
                 rx="6"
-                fill="var(--brand-soft)"
+                fill="var(--ca-hover)"
                 opacity=".66"
               />
               {rows

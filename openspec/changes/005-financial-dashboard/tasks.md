@@ -3,3 +3,5 @@
 - [x] Verify layouts, interactions, permissions and build
 - [x] Build the accountant overview, ageing visualization, close controls and focused record views.
 - [x] Verify local figures, routes, themes and responsive layouts on port 8001.
+- [x] Replace the Owner disclosure with focused views, interactive financial trends and a dated liquidity summary.
+- [x] Verify cash calculations, period and cost-centre filters, links, responsive layout and financial records on port 8001.

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   overdue,
+  cashAfterBills,
+  closingBalances,
   margin,
   orderedAccounts,
   portfolioCurrency,
@@ -40,4 +42,21 @@ test("chart domains include zero and all signed amounts", () => {
 test("overdue excludes current amounts and includes all late buckets", () => {
   assert.equal(overdue([500, 10, 20, 30, 40]), 100);
   assert.equal(overdue([500]), 0);
+});
+
+test("supplier bill coverage preserves missing inputs, cents and shortfalls", () => {
+  assert.equal(cashAfterBills(undefined, 0, 0), null);
+  assert.equal(cashAfterBills(0, undefined, 0), null);
+  assert.equal(cashAfterBills(0, 0, undefined), null);
+  assert.equal(cashAfterBills(0, 0, 0), 0);
+  assert.equal(cashAfterBills(0.3, 0.2, 0.1), 0);
+  assert.equal(cashAfterBills(100.01, 90, 12.1), -2.09);
+  assert.equal(cashAfterBills(95499.39, 55156, 0), 40343.39);
+});
+
+test("cash history includes the partial month and preserves prior opening balances", () => {
+  assert.deepEqual(closingBalances(0, []), []);
+  assert.deepEqual(closingBalances(-40, [20]), [-40]);
+  const series = Object.freeze([17, -500.33, 20.12, 0]);
+  assert.deepEqual(closingBalances(-40.2, series), [440.01, -60.32, -40.2, -40.2]);
 });

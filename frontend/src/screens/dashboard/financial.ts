@@ -27,3 +27,22 @@ export function scale(values: number[]) {
 export function overdue(buckets: number[]) {
   return buckets.slice(1).reduce((sum, value) => sum + value, 0);
 }
+
+// Inputs are posted balances rounded to two decimals. Never assume an
+// inaccessible ledger or unavailable invoice conversion is a zero balance.
+export function cashAfterBills(cash?: number, overdue?: number, dueSoon?: number) {
+  if (cash == null || overdue == null || dueSoon == null) return null;
+  return (Math.round(cash * 100) - Math.round(overdue * 100) - Math.round(dueSoon * 100)) / 100;
+}
+
+// Walk backwards from today's balance, removing each month's net movement.
+// The first month's opening is outside the chart.
+export function closingBalances(cash: number, movement: number[]) {
+  let cents = Math.round(cash * 100);
+  const balances = Array<number>(movement.length);
+  for (let i = movement.length - 1; i >= 0; i--) {
+    balances[i] = cents / 100;
+    cents -= Math.round(movement[i] * 100);
+  }
+  return balances;
+}
