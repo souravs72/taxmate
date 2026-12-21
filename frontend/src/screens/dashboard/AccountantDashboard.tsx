@@ -215,9 +215,11 @@ export default function AccountantDashboard() {
             onPick={(k) => setMonth(k, d.months[d.months.length - 1].key)} />
           <div className="ad-workbench">
             <CloseCard d={d} cur={cur} />
-            <HealthCard health={d.health} cur={cur} today={d.today} />
+            <div className="ad-review-column">
+              <HealthCard health={d.health} cur={cur} today={d.today} />
+              <Queues d={d} cur={cur} />
+            </div>
           </div>
-          <Queues d={d} cur={cur} />
           <div className="ad-workbench">
             <VatCard d={d} cur={cur} />
             <FixesCard data={d.fixes} cur={cur} />
@@ -378,7 +380,7 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
       case "payments": return { label: t("ad.a.allocate"), go: () => scrollTo("ad-unalloc") };
       case "vat": return { label: t("ca.selectReturnPeriod"), go: () => nav("/vat-201/new") };
       case "suspense": return { label: t("ad.a.open"), go: () => nav("/accounts") };
-      case "lock": return { label: t("ad.a.lockBooks"), go: () => nav("/company") };
+      case "lock": return s.ready ? { label: t("ad.a.lockBooks"), go: () => nav("/company") } : null;
       default: return null;
     }
   };
@@ -393,23 +395,24 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
           <b>{tx.title}</b>
           <span>{tx.sub}</span>
         </span>
-        {a && writer && <button type="button" className="btn ghost sm" onClick={a.go}>{a.label}</button>}
+        {a && writer && <button type="button" className="ad-step-action" onClick={a.go}>{a.label}</button>}
       </div>
     );
   };
 
   return (
     <section className="card ad-close" id="fin-close" tabIndex={-1}>
-      <div className="chead">
-        <h2>{fill(t("ad.close"), { m: monthName(c.month, true) })}</h2>
+      <header className="ad-close-heading">
+        <div>
+          <h2>{fill(t("ad.close"), { m: monthName(c.month, true) })}</h2>
+          <p>{c.done === c.total ? t("ad.close.done") : fill(t("ad.close.left"), { n: c.total - c.done })}</p>
+        </div>
         <span className="ad-count"><b>{c.done}</b> / {c.total}</span>
-      </div>
-      <div className={`ad-progress${c.done === c.total ? " done" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.done}>
-        <i style={{ width: `${pct}%` }} />
-      </div>
-      <p className="od-cardsub ad-pad">
-        {c.done === c.total ? t("ad.close.done") : fill(t("ad.close.left"), { n: c.total - c.done })}
-      </p>
+        <div className={`ad-progress${c.done === c.total ? " done" : ""}`} role="progressbar"
+          aria-label={t("fin.close")} aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.done}>
+          <i style={{ width: `${pct}%` }} />
+        </div>
+      </header>
       {c.steps.filter(s => !s.ok).map(renderStep)}
       {c.steps.some(s => s.ok) && <details className="fin-secondary">
         <summary>{t("fin.reviewedSteps")}</summary>
@@ -431,8 +434,10 @@ function VatCard({ d, cur }: { d: Payload; cur: string }) {
   if (!v.log) {
     return (
       <Card title={fill(t("ad.vatFor"), { m: monthName(d.month, true) })}>
-        <Empty label={t("ad.vat.none")} />
-        {writer && <button type="button" className="btn ghost sm" onClick={() => nav("/vat-201/new")}>{t("ca.selectReturnPeriod")}</button>}
+        <div className="ad-vat-empty">
+          <p>{t("ad.vat.none")}</p>
+          {writer && <button type="button" className="ad-step-action" onClick={() => nav("/vat-201/new")}>{t("ca.selectReturnPeriod")}</button>}
+        </div>
       </Card>
     );
   }
@@ -691,6 +696,24 @@ function UnallocCard({ data, cur }: { data: Payload["unallocated"]; cur: string 
 
 function FixesCard({ data, cur }: { data: Payload["fixes"]; cur: string }) {
   const nav = useNavigate();
+  const renderCheck = (c: NonNullable<Payload["fixes"]>["checks"][number]) => {
+    const names = c.names.shown.join(", ") + (c.names.more ? ` +${c.names.more}` : "");
+    return (
+      <div key={c.key} id={`fin-fix-${c.key}`} tabIndex={-1} className="ad-li static">
+        <span className={`ad-badge ${c.count === 0 ? "ok" : c.severity}`}>{c.count}</span>
+        <span className="ad-li-t">
+          <b>{t(`ad.f.${c.key}`)}</b>
+          <span className="od-muted">
+            {c.count === 0 ? t("ad.f.clear") : [
+              c.key === "supplier_trn" && c.amount ? fill(t("ad.f.blocked"), { v: amt(cur, c.amount) }) : t(`ad.f.${c.key}.why`),
+              names,
+            ].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        {c.count > 0 && <button type="button" className="ad-step-action" onClick={() => nav(c.route)}>{t(`ad.f.${c.key}.go`)}</button>}
+      </div>
+    );
+  };
   return (
     <section className="card" id="ad-fixes">
       <div className="chead">
@@ -701,24 +724,13 @@ function FixesCard({ data, cur }: { data: Payload["fixes"]; cur: string }) {
         : (
           <>
             {data.count === 0 && <p className="od-note ad-pad ad-pt">{t("ad.fixes.clean")}</p>}
-            {data.checks.map((c) => {
-              const names = c.names.shown.join(", ") + (c.names.more ? ` +${c.names.more}` : "");
-              return (
-                <div key={c.key} id={`fin-fix-${c.key}`} tabIndex={-1} className="ad-li static">
-                  <span className={`ad-badge ${c.count === 0 ? "ok" : c.severity}`}>{c.count}</span>
-                  <span className="ad-li-t">
-                    <b>{t(`ad.f.${c.key}`)}</b>
-                    <span className="od-muted">
-                      {c.count === 0 ? t("ad.f.clear") : [
-                        c.key === "supplier_trn" && c.amount ? fill(t("ad.f.blocked"), { v: amt(cur, c.amount) }) : t(`ad.f.${c.key}.why`),
-                        names,
-                      ].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  {c.count > 0 && <button type="button" className="btn ghost sm" onClick={() => nav(c.route)}>{t(`ad.f.${c.key}.go`)}</button>}
-                </div>
-              );
-            })}
+            {data.checks.filter(c => c.count > 0).map(renderCheck)}
+            {data.checks.some(c => c.count === 0) && (
+              <details className="fin-secondary">
+                <summary>{t("fin.reviewedChecks")}</summary>
+                {data.checks.filter(c => c.count === 0).map(renderCheck)}
+              </details>
+            )}
           </>
         )}
     </section>

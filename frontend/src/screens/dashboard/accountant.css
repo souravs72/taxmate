@@ -268,3 +268,124 @@
   outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
+
+.adash .ad-review-column {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.adash .ad-close-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 21px 22px 19px;
+  border-start-start-radius: 13px;
+  border-start-end-radius: 13px;
+  background: var(--fin-panel);
+  color: var(--fin-ink);
+}
+
+.adash .ad-close-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.adash .ad-close-heading p {
+  margin: 5px 0 0;
+  color: var(--fin-caption);
+  font-size: 13px;
+}
+
+.adash .ad-close-heading .ad-count {
+  color: var(--fin-caption);
+  white-space: nowrap;
+}
+
+.adash .ad-close-heading .ad-count b {
+  color: var(--fin-ink);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.adash .ad-close-heading .ad-progress {
+  grid-column: 1 / -1;
+  margin: 0;
+  height: 4px;
+  background: var(--fin-divider);
+}
+
+.adash .ad-close-heading .ad-progress i { background: var(--fin-gold); }
+.adash .ad-close-heading .ad-progress.done i { background: var(--fin-mint); }
+
+.adash .ad-step {
+  align-items: center;
+  min-block-size: 62px;
+  padding-inline: 20px;
+}
+
+.adash .ad-step-t b {
+  font-weight: 630;
+}
+
+.adash .ad-step-action {
+  min-block-size: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: start;
+}
+
+.adash .ad-step > .ad-step-action {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.adash .ad-step-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.adash .ad-review-column .ad-workitem {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+}
+
+.adash .ad-review-column .ad-workitem span {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.adash .ad-review-column .ad-workitem strong {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 21px;
+}
+
+.adash .ad-vat-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.adash .ad-vat-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .adash .ad-close-heading { padding-inline: 16px; }
+  .adash .ad-close-heading h2 { font-size: 16px; }
+  .adash .ad-step { padding-inline: 16px; }
+}
