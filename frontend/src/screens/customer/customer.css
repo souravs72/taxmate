@@ -160,6 +160,8 @@
   min-height: 44px;
   margin-block-end: 8px;
 }
+/* Keep the tab strip in place when a shorter panel would clamp the scroll position. */
+.customer-form { min-height: 100dvh; }
 .customer-form .tm-form-tabs-list { position: static; }
 .customer-form .tm-form-tabs {
   flex-wrap: wrap;

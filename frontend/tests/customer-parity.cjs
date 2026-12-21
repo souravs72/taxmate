@@ -26,6 +26,15 @@ async function collect(page, desk, fresh) {
     for (const width of [360, 390, 768, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => document.fonts.ready);
+      if (fresh && width === 390) {
+        await tabs
+          .first()
+          .evaluate((el) => el.scrollIntoView({ block: "start" }));
+        const settings = tabs.nth(3);
+        await settings.dblclick();
+        assert.equal(await settings.getAttribute("aria-selected"), "true");
+        await tabs.first().click();
+      }
       assert.ok(
         await page.locator(".tm-form-tabs").evaluate((el) => {
           const bounds = el.getBoundingClientRect();
