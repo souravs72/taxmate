@@ -93,8 +93,11 @@ export default function FlowChat() {
         const page = document.getElementById("taxmate-main");
         if (!page) return;
         try {
-          // Text excludes input values, credentials, URL parameters and the conversation itself.
+          // Only forward the dashboard filters, never the full query string or input values.
+          const filters = new URLSearchParams(window.location.search);
           await sendPage({
+            period: filters.get("period") || "month",
+            cost_center: filters.get("cc") || "",
             session: id, token,
             path: window.location.pathname.replace(/^\/taxmate(?=\/|$)/, ""),
             text: page.innerText.slice(0, 3000),

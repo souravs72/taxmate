@@ -74,3 +74,85 @@ class TestSupportScope(unittest.TestCase):
 		with patch("frappe.flow.api.api.screen_result") as send, self.assertRaises(frappe.PermissionError):
 			support.page_result("chat", "token", "/customers", "confidential")
 		send.assert_not_called()
+
+	def test_owner_performance(self):
+		self.assertIsNone(support._performance(None))
+		self.assertEqual(
+			support._performance({"revenue": 0, "expenses": 20}),
+			{"revenue": 0, "expenses": 20, "net_profit": -20, "net_margin_percent": None},
+		)
+		self.assertEqual(
+			support._performance({"revenue": 50000, "expenses": 28862.79}),
+			{"revenue": 50000, "expenses": 28862.79, "net_profit": 21137.21, "net_margin_percent": 42.27},
+		)
+
+	def test_owner_context_uses_only_selected_filters(self):
+		self.site.as_json.side_effect = json.dumps
+		request = self.site.local.request
+		request.host = "localhost:8001"
+		request.referrer = "http://localhost:8001/taxmate?period=quarter&cc=Main%20-%20F&secret=private"
+		ctx = ToolContext(session_id="chat", agent=support.OWNER, user="ca")
+		with patch.object(support, "_summary", return_value={"currency": "AED"}) as summary:
+			memory = support._owner_page_memory(ctx, "First")
+		summary.assert_called_once_with("First", "quarter", "Main - F", details=False)
+		self.assertIn("AED", memory)
+		self.assertNotIn("private", memory)
+		for ref in ("", "https://other.example/taxmate", "http://localhost:8001/desk"):
+			request.referrer = ref
+			self.assertEqual(support._owner_page_memory(ctx, "First"), "")
+
+	def test_owner_cannot_reuse_accountant_agent_or_review_books(self):
+		self.site.cache.get_value.return_value = {"user": "ca", "company": "First", "agent": support.OWNER}
+		with self.assertRaises(frappe.PermissionError):
+			self.lookup()
+		ctx = ToolContext(session_id="chat", agent=support.OWNER, user="ca")
+		with self.assertRaises(frappe.PermissionError):
+			support.review_books(ctx=ctx)
+
+	def test_owner_role_rechecked_on_lookup(self):
+		self.site.cache.get_value.return_value = {"user": "ca", "company": "First", "agent": support.OWNER}
+		ctx = ToolContext(session_id="chat", agent=support.OWNER, user="ca")
+		with patch.object(support, "require_spa_role", side_effect=frappe.PermissionError) as check:
+			with self.assertRaises(frappe.PermissionError):
+				support.business_summary(ctx=ctx)
+		check.assert_called_once_with("owner")
+
+	def test_agent_selection(self):
+		self.site.get_roles.return_value = []
+		for roles, agent in [(["owner"], support.OWNER), (["accountant"], support.AGENT)]:
+			with patch.object(support, "spa_roles_of", return_value=roles):
+				self.assertEqual(support._agent(), agent)
+
+	def test_owner_balances_keep_customer_and_supplier_amounts_distinct(self):
+		data = {
+			"currency": "AED",
+			"cost_center": None,
+			"period": {"key": "month"},
+			"pnl": None,
+			"bank": None,
+			"flows": {"received": None},
+			"ageing": {
+				"receivable": {"total": 100, "overdue": 36, "due_soon": 10},
+				"payable": {"total": 42, "overdue": 0, "due_soon": 42},
+			},
+		}
+		with patch("taxmate.api.owner_dashboard.get_owner_dashboard", return_value=data) as dashboard:
+			result = support._summary("First", "month", details=False)
+		dashboard.assert_called_once_with(period="month", company="First", cost_center=None)
+		self.assertEqual(result["total overdue from customers"], 36)
+		self.assertEqual(result["total overdue to suppliers"], 0)
+		self.assertEqual(result["total outstanding from customers"], 100)
+		self.assertEqual(result["total outstanding to suppliers"], 42)
+		self.assertIsNone(result["bank_and_cash_today"])
+		self.assertIsNone(result["performance"])
+		self.assertIsNone(result["period_totals"]["received"])
+
+	def test_foreign_cost_center_stops_before_dashboard(self):
+		self.site.get_list.return_value = []
+		with patch("taxmate.api.owner_dashboard.get_owner_dashboard") as dashboard:
+			with self.assertRaises(frappe.PermissionError):
+				support._summary("First", "quarter", "Foreign")
+			dashboard.assert_not_called()
+		self.assertEqual(
+			self.site.get_list.call_args.kwargs["filters"], {"company": "First", "name": "Foreign"}
+		)

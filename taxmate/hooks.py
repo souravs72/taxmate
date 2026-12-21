@@ -333,6 +333,7 @@ scheduler_events = {
 # ERPNext's UAE regional ledger sees this invoice's company when it
 # chooses the VAT credit. Setting the flag earlier is cleared before then.
 extend_doctype_class = {
+	"Flow Session": "taxmate.api.client_support.TaxMateFlowSession",
 	"Purchase Invoice": "taxmate.uae_vat.overrides.purchase_invoice.PurchaseInvoiceReverseCharge",
 	"Sales Invoice": "taxmate.uae_vat.overrides.sales_invoice.SalesInvoiceMappedTaxes",
 }
