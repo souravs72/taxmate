@@ -14,7 +14,7 @@ import DashboardLoading from "./DashboardLoading";
 
 import { useIsPhone } from "../../lib/useMedia";
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { METHOD } from "../../lib/frappe";
@@ -58,7 +58,7 @@ type Payload = {
     revenue_by_month: number[]; expenses_by_month: number[];
   };
   flows: { invoiced: Flow | null; bills: Flow | null; received: Flow | null; paid: Flow | null };
-  bank: null | { total: number; movement?: number[]; accounts: { name: string; label: string; balance: number }[]; company_wide: boolean };
+  bank: null | { total: number; movement?: number[]; accounts: { name: string; label: string; balance: number; type?: "Bank" | "Cash" }[]; company_wide: boolean };
   ageing: { receivable: Ageing | null; payable: Ageing | null };
   budget: null | { rows: { account: string; label: string; budget: number; actual: number }[]; total_budget: number; total_actual: number };
   top_customers: { name: string; label: string; value: number }[];
@@ -258,60 +258,60 @@ function Body({ d, view, setView, cur, busy }: { d: Payload; view: View; setView
       <details className="owner-panel owner-details">
         <summary>{t("owner.supporting")}</summary>
         <div className="owner-details-body">
-      <div className="od-row od-row-1-1">
-        <AgeCard title={t("od.ar")} data={d.ageing.receivable} cur={cur} link={t("od.viewAr")} onLink={() => nav("/receivables")} />
-        <AgeCard title={t("od.ap")} data={d.ageing.payable} cur={cur} link={t("od.viewAp")} onLink={() => nav("/payables")} />
-      </div>
+          <div className="od-row od-row-1-1">
+            <AgeCard title={t("od.ar")} data={d.ageing.receivable} cur={cur} link={t("od.viewAr")} onLink={() => nav("/receivables")} />
+            <AgeCard title={t("od.ap")} data={d.ageing.payable} cur={cur} link={t("od.viewAp")} onLink={() => nav("/payables")} />
+          </div>
 
-      <div className={`od-row ${d.budget ? "od-row-3" : "od-row-1-1"}`}>
-        {d.budget && <BudgetCard budget={d.budget} cur={cur} />}
-        <ShareCard
-          title={t("od.topCust")}
-          rows={d.top_customers.map((r) => ({ key: r.name, label: r.label, value: r.value }))}
-          colour={C.rev} cur={cur}
-        />
-        <ShareCard
-          title={t("od.topExp")}
-          rows={d.top_expenses.map((r) => ({ key: r.account, label: r.label, value: r.value }))}
-          colour={C.exp} cur={cur}
-        />
-      </div>
+          <div className={`od-row ${d.budget ? "od-row-3" : "od-row-1-1"}`}>
+            {d.budget && <BudgetCard budget={d.budget} cur={cur} />}
+            <RankingPanel
+              title={t("od.topCust")}
+              rows={d.top_customers.map((r) => ({ key: r.name, label: r.label, value: r.value }))}
+              colour={C.rev} cur={cur} period={periodLabel(d.period)} base="/customers"
+            />
+            <RankingPanel
+              title={t("od.topExp")}
+              rows={d.top_expenses.map((r) => ({ key: r.account, label: r.label, value: r.value }))}
+              colour={C.exp} cur={cur} period={periodLabel(d.period)} base="/accounts"
+            />
+          </div>
 
-      <div className="od-row od-row-1-1">
-        <Card title={t("fin.oldestInvoices")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/receivables")}>{t("dash.viewAll")}</button>}>
-          {d.overdue_invoices.length === 0 ? <Empty label={t("od.noOverdue")} /> : d.overdue_invoices.map((r) => (
-            <button type="button" key={r.name} className="qrow" onClick={() => nav(`/invoices/${encodeURIComponent(r.name)}`)}>
-              <span>
-                <span className="qtitle">{r.name}</span>
-                <span className="qsub">{r.party}</span>
-              </span>
-              <span className="qmeta">
-                <Pill cls={r.days > 60 ? "p-overdue" : r.days > 30 ? "p-warn" : "p-open"}>{r.days === 1 ? t("od.dayLate") : fill(t("od.daysLate"), { n: r.days })}</Pill>
-                <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
-              </span>
-            </button>
-          ))}
-        </Card>
-        <Card title={t("od.billsDue")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/payables")}>{t("dash.viewAll")}</button>}>
-          {d.bills_due.length === 0 ? <Empty label={t("od.noBills")} /> : d.bills_due.map((r) => (
-            <button type="button" key={r.name} className="qrow" onClick={() => nav(`/purchase-invoices/${encodeURIComponent(r.name)}`)}>
-              <span>
-                <span className="qtitle">{r.name}</span>
-                <span className="qsub">{r.party}</span>
-              </span>
-              <span className="qmeta">
-                <Pill cls={r.days <= 1 ? "p-warn" : "p-open"}>{daysText(r.days)}</Pill>
-                <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
-              </span>
-            </button>
-          ))}
-        </Card>
-      </div>
+          <div className="od-row od-row-1-1">
+            <Card title={t("fin.oldestInvoices")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/receivables")}>{t("dash.viewAll")}</button>}>
+              {d.overdue_invoices.length === 0 ? <Empty label={t("od.noOverdue")} /> : d.overdue_invoices.map((r) => (
+                <button type="button" key={r.name} className="qrow" onClick={() => nav(`/invoices/${encodeURIComponent(r.name)}`)}>
+                  <span>
+                    <span className="qtitle">{r.name}</span>
+                    <span className="qsub">{r.party}</span>
+                  </span>
+                  <span className="qmeta">
+                    <Pill cls={r.days > 60 ? "p-overdue" : r.days > 30 ? "p-warn" : "p-open"}>{r.days === 1 ? t("od.dayLate") : fill(t("od.daysLate"), { n: r.days })}</Pill>
+                    <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
+                  </span>
+                </button>
+              ))}
+            </Card>
+            <Card title={t("od.billsDue")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/payables")}>{t("dash.viewAll")}</button>}>
+              {d.bills_due.length === 0 ? <Empty label={t("od.noBills")} /> : d.bills_due.map((r) => (
+                <button type="button" key={r.name} className="qrow" onClick={() => nav(`/purchase-invoices/${encodeURIComponent(r.name)}`)}>
+                  <span>
+                    <span className="qtitle">{r.name}</span>
+                    <span className="qsub">{r.party}</span>
+                  </span>
+                  <span className="qmeta">
+                    <Pill cls={r.days <= 1 ? "p-warn" : "p-open"}>{daysText(r.days)}</Pill>
+                    <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
+                  </span>
+                </button>
+              ))}
+            </Card>
+          </div>
 
-      <div className="od-row od-row-1-1">
-        <BankCard d={d} cur={cur} scoped={scoped} />
-        <ComplianceStrip d={d} cur={cur} />
-      </div>
+          <div className="od-row od-row-1-1">
+            <BankCard d={d} cur={cur} scoped={scoped} />
+            <FilingPanel d={d} cur={cur} />
+          </div>
         </div>
       </details>
     </div>
@@ -389,20 +389,30 @@ function ProfitCard({ d, cur }: { d: Payload; cur: string }) {
 }
 
 function BankCard({ d, cur, scoped }: { d: Payload; cur: string; scoped: boolean }) {
-  const b = d.bank;
+  const bank = d.bank;
   return (
-    <section className="card od-pad od-mini">
-      <span className="od-k">{t("od.bank")} <span className="od-muted">· {cur} · {t("od.today")}</span></span>
-      {!b ? <p className="od-note">{t("od.noAccess")}</p> : b.accounts.length === 0 ? <p className="od-note">{t("od.noBank")}</p> : (
+    <section className="owner-panel owner-ledger">
+      <div className="owner-panel-header">
+        <div><h2>{t("od.bank")}</h2><p>{date(d.today)}{scoped && ` · ${t("owner.companyWide")}`}</p></div>
+      </div>
+      {!bank || bank.accounts.length === 0 ? <Empty label={t(bank ? "od.noBank" : "od.noAccess")} /> : (
         <>
-          <div className="od-lines">
-            {orderedAccounts(b.accounts).map((a) => (
-              <div key={a.name}><span>{a.label}</span><b className="num">{money(a.balance)}</b></div>
-            ))}
+          <div className="owner-ledger-total">
+            <span>{t("owner.netBalance")}</span>
+            <strong className={bank.total < 0 ? "owner-negative" : undefined}>{cur} <bdi dir="ltr">{money(bank.total)}</bdi></strong>
           </div>
+          <ul className="owner-records">
+            {orderedAccounts(bank.accounts).map(account => (
+              <li key={account.name}>
+                <Link to={`/accounts/${encodeURIComponent(account.name)}`}>
+                  <span>{account.label}{account.type && <small>{t(account.type === "Bank" ? "owner.bankAccount" : "owner.cashAccount")}</small>}</span>
+                  <bdi dir="ltr" className={account.balance < 0 ? "owner-negative" : undefined}>{money(account.balance)}</bdi>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </>
       )}
-      {scoped && b && <p className="od-note">{t("od.companyWide")}</p>}
     </section>
   );
 }
@@ -538,51 +548,77 @@ function varianceText(v: number): string {
   return fill(t(v > 0 ? "od.over" : "od.under"), { n: pctText(Math.abs(v)).replace("%", "") });
 }
 
-function ShareCard({ title, rows, colour, cur }: {
+function RankingPanel({ title, rows, colour, cur, period, base }: {
   title: string; rows: { key: string; label: string; value: number }[]; colour: string; cur: string;
+  period: string; base: "/customers" | "/accounts";
 }) {
-  const top = rows[0]?.value || 1;
+  const subtotal = rows.reduce((sum, row) => sum + row.value, 0);
+  const share = new Intl.NumberFormat(getLocale(), { style: "percent", maximumFractionDigits: 1 });
   return (
-    <Card title={title}>
-      {rows.length === 0 ? <Empty label={t("od.none")} /> : (
-        <div className="od-share">
-          {rows.map((r) => (
-            <div key={r.key}>
-              <div className="od-brow"><span className="od-ellip">{r.label}</span><b className="num">{cur} {whole(r.value)}</b></div>
-              <div className="od-hb"><i style={{ width: `${(r.value / top) * 100}%`, background: colour }} /></div>
-            </div>
-          ))}
-        </div>
+    <section className="owner-panel owner-ranking">
+      <div className="owner-panel-header">
+        <div><h2>{title}</h2><p>{period}</p></div>
+      </div>
+      {subtotal <= 0 ? <Empty label={t("od.none")} /> : (
+        <>
+          <div className="owner-ledger-total">
+            <span>{t("owner.shownSubtotal")}</span>
+            <strong>{cur} <bdi dir="ltr">{money(subtotal)}</bdi></strong>
+          </div>
+          <p className="owner-ranking-caption">{t("owner.shareOfShown")}</p>
+          <ol className="owner-records">
+            {rows.map(row => {
+              const fraction = row.value / subtotal;
+              return (
+                <li key={row.key}>
+                  <Link to={`${base}/${encodeURIComponent(row.key)}`}>
+                    <span>
+                      {row.label}
+                      <span className="owner-share-track" aria-hidden="true">
+                        <i style={{ inlineSize: `${fraction * 100}%`, backgroundColor: colour }} />
+                      </span>
+                    </span>
+                    <span className="owner-record-value">
+                      <bdi dir="ltr">{money(row.value)}</bdi>
+                      <small>{share.format(fraction)}</small>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
-    </Card>
+    </section>
   );
 }
 
-/* ── Compliance ──────────────────────────────────────────────────────── */
-
-function ComplianceStrip({ d, cur }: { d: Payload; cur: string }) {
-  const nav = useNavigate();
-  const items = d.deadlines;
+function FilingPanel({ d, cur }: { d: Payload; cur: string }) {
   return (
-    <Card title={t("od.compliance")} bodyClass="od-cmp">
-      {items.length === 0 && <div className="od-cmp-i"><p className="od-note">{t("od.noDeadlines")}</p></div>}
-      {items.map((f) => (
-        <button
-          key={f.name} type="button" className="od-cmp-i"
-          onClick={() => nav(f.kind === "ct" ? `/ct-filings/${encodeURIComponent(f.name)}` : `/vat-201/${encodeURIComponent(f.name)}`)}
-        >
-          <Pill cls={filingPill(f.days)}>{daysText(f.days)}</Pill>
-          <b>{f.kind === "ct" ? t("od.k.ct") : t("od.k.vat")}</b>
-          <span className="od-muted">
-            {f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}
-          </span>
-          <span className="num">
-            {f.kind === "vat" && f.amount < 0
-              ? `${t("od.vatRefund")} ${f.currency || cur} ${money(-f.amount)}`
-              : `${f.currency || cur} ${money(f.amount)}`}
-          </span>
-        </button>
-      ))}
-    </Card>
+    <section className="owner-panel owner-filings-detail">
+      <div className="owner-panel-header">
+        <div><h2>{t("owner.filing")}</h2><p>{t("od.compliance")}</p></div>
+      </div>
+      {d.deadlines.length === 0 ? <Empty label={t("od.noDeadlines")} /> : (
+        <ul className="owner-records">
+          {d.deadlines.map(f => (
+            <li key={f.name}>
+              <Link to={`${f.kind === "ct" ? "/ct-filings" : "/vat-201"}/${encodeURIComponent(f.name)}`}>
+                <span>
+                  {t(f.kind === "ct" ? "od.k.ct" : "od.k.vat")}
+                  {f.period_start && f.period_end && <small>{date(f.period_start)} – {date(f.period_end)}</small>}
+                  <small>{t("owner.fileBy")} <time dateTime={f.due_date}>{date(f.due_date)}</time></small>
+                </span>
+                <span className="owner-record-value">
+                  <Pill cls={filingPill(f.days)}>{daysText(f.days)}</Pill>
+                  <bdi dir="ltr">{f.currency || cur} {money(f.kind === "vat" && f.amount < 0 ? -f.amount : f.amount)}</bdi>
+                  <small>{f.amount < 0 && f.kind === "vat" ? t("od.vatRefund") : t("owner.returnAmount")}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

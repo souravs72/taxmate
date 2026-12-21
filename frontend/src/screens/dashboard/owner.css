@@ -280,3 +280,115 @@
 		height: 156px;
 	}
 }
+
+/* Supporting ledgers use full-width rows and the same data alignment. */
+.owner-details-body .od-row {
+	align-items: start;
+}
+
+.owner-ledger-total {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 6px 12px;
+	margin: 16px 24px 0;
+	padding-block: 10px;
+	border-block: 1px solid var(--border);
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.owner-ledger-total strong {
+	color: var(--text);
+	font-size: 1rem;
+	overflow-wrap: anywhere;
+}
+
+.owner-ledger-total .owner-negative {
+	color: var(--bad);
+}
+
+.owner-records {
+	margin: 8px 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+.owner-records a {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+	align-items: start;
+	gap: 12px;
+	margin-inline: 12px;
+	padding: 10px 12px;
+	min-block-size: 44px;
+	border-radius: var(--r-sm);
+	color: var(--text);
+	text-decoration: none;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+.owner-records li + li {
+	border-block-start: 1px solid var(--border);
+}
+
+.owner-records a:hover {
+	background: var(--hover);
+}
+
+.owner-records a:focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: -2px;
+}
+
+.owner-records small,
+.owner-ranking-caption {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.owner-ranking-caption {
+	margin: 9px 24px 0;
+}
+
+.owner-records a > :last-child {
+	text-align: end;
+}
+
+.owner-record-value {
+	display: grid;
+	justify-items: end;
+	gap: 3px;
+}
+
+.owner-records bdi {
+	font-weight: 650;
+}
+
+.owner-share-track {
+	display: block;
+	margin-block-start: 7px;
+	block-size: 3px;
+	background: var(--track);
+	border-radius: 3px;
+}
+
+.owner-share-track i {
+	display: block;
+	block-size: 100%;
+	border-radius: inherit;
+}
+
+@media (max-width: 600px) {
+	.owner-ledger-total,
+	.owner-ranking-caption {
+		margin-inline: 16px;
+	}
+
+	.owner-records a {
+		margin-inline: 4px;
+	}
+}
