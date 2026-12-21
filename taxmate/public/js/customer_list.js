@@ -10,6 +10,9 @@ if (frappe.session.user === "Administrator") {
 		url.searchParams.delete("tm_customer_tool");
 		window.history.replaceState(window.history.state, "", url);
 		if (tool === "list") list.show_list_settings();
-		else frappe.require("doctype_settings.bundle.js", () => frappe.doctype_settings.open("Customer"));
+		else
+			frappe.require("doctype_settings.bundle.js", () =>
+				frappe.doctype_settings.open("Customer")
+			);
 	};
 }
