@@ -203,7 +203,7 @@ export function fieldVisible(dependsOn: string | null | undefined, doc: Record<s
   const raw = dependsOn.trim();
   try {
     if (!raw.toLowerCase().startsWith("eval:")) return truthy(lookup(doc, raw));
-    return evalExpr(raw.slice(5).trim(), doc);
+    return evalExpr(raw.slice(5).trim().replace(/;$/, ""), doc);
   } catch {
     return true;
   }

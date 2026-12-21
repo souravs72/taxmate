@@ -3,6 +3,7 @@
  * Callers: App.tsx /boms/new, /boms/:name/edit
  * API: taxmate.api.resource.insert / save on "BOM"
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -32,6 +33,7 @@ export default function BomForm() {
   const isNew = name === "new";
   const canSubmit = canSubmitSales(session.roles);
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.bom, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -119,6 +121,7 @@ export default function BomForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         item, quantity, is_active: isActive, is_default: isDefault,
         company: session.company,
         currency: session.currency,
@@ -158,6 +161,14 @@ export default function BomForm() {
         />
       }
     >
+      <TransactionTabs
+        doctype={DT.bom}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), item, quantity }}
+        managed={"item quantity is_active is_default currency items".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <Card num={1} title={t("bom.col.item")}>
         <div className="grid2">
           <Field label={t("bom.col.item")} required>
@@ -216,6 +227,7 @@ export default function BomForm() {
           ] as LineField<BomItem & { _key: string }>[]}
         />
       </Card>
+      </TransactionTabs>
     </DocForm>
   );
 }

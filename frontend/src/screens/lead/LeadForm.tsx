@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * LeadForm — Phase 21. Create/edit Lead.
  * Callers: App.tsx /leads/new, /leads/:name/edit
@@ -24,6 +25,7 @@ export default function LeadForm() {
   const isNew = name === "new";
 
   const existing = useDoc<Doc>(DT.lead, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
 
@@ -59,10 +61,10 @@ export default function LeadForm() {
     setBusy(true); setSaveError(null);
     try {
       if (isNew) {
-        const doc = (await create.createDoc(DT.lead, form)) as { name: string };
+        const doc = (await create.createDoc(DT.lead, { ...extra.payload, ...form })) as { name: string };
         nav(`/leads/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.lead, name, form);
+        await update.updateDoc(DT.lead, name, { ...extra.payload, ...form });
         nav(`/leads/${encodeURIComponent(name)}`);
       }
     } catch (err) { setSaveError(err); }
@@ -82,6 +84,14 @@ export default function LeadForm() {
         }
       />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        doctype={DT.lead}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, ...form }}
+        managed={"lead_name company_name email_id mobile_no phone territory request_type status city country disabled".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -138,6 +148,7 @@ export default function LeadForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

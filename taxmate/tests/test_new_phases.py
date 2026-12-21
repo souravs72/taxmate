@@ -61,7 +61,7 @@ class TestNewPhaseCatalog(FrappeTestCase):
 class TestFeatureFlags(FrappeTestCase):
 	"""Phase 26 — Feature flags API."""
 
-	def test_get_feature_flags_returns_all_true(self):
+	def test_core_features_and_sidebar_permissions(self):
 		flags = get_feature_flags()
 		self.assertIsInstance(flags, dict)
 		self.assertIn("enable_pos", flags)
@@ -70,10 +70,13 @@ class TestFeatureFlags(FrappeTestCase):
 		self.assertIn("enable_bom", flags)
 		self.assertIn("enable_assets", flags)
 		self.assertIn("enable_pick_list", flags)
-		# All should be bool True by default
-		for k, v in flags.items():
-			self.assertIsInstance(v, bool, f"Flag {k} should be bool")
-			self.assertTrue(v, f"Flag {k} should default to True")
+		for key in ("pos", "serial", "loyalty", "bom", "assets", "pick_list"):
+			self.assertIs(flags["enable_" + key], True)
+		for key in ("enable_pos_next", "enable_wps"):
+			self.assertIsInstance(flags[key], bool)
+		self.assertEqual(
+			flags["sidebar_access"]["/customers"], bool(frappe.has_permission("Customer", "read"))
+		)
 
 
 class TestPickListMapper(FrappeTestCase):

@@ -11,6 +11,8 @@ completed all the to-dos.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -27,7 +29,12 @@ class TestConnections(FrappeTestCase):
 		name = frappe.db.get_value("Sales Order", {}, "name")
 		if not name:
 			self.skipTest("no Sales Order on this site")
-		out = connections.open_count("Sales Order", name)
+		company = frappe.db.get_value("Sales Order", name, "company")
+		with patch("taxmate.api.resource.get_default_company", return_value=company):
+			out = connections.open_count("Sales Order", name)
+		with patch("taxmate.api.resource.get_default_company", return_value="Other-" + company):
+			with self.assertRaises(frappe.PermissionError):
+				connections.open_count("Sales Order", name)
 		self.assertTrue(out["groups"])
 		doctypes = {i["doctype"] for g in out["groups"] for i in g["items"]}
 		self.assertIn("Delivery Note", doctypes)

@@ -2,6 +2,7 @@
  * UaeCapitalGoodsForm — Phase 22. Create/edit UAE Capital Goods Adjustment.
  * Callers: App.tsx /uae-capital-goods-adjustments/new, /:name/edit, /:name
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -14,6 +15,7 @@ export default function UaeCapitalGoodsForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc(DT.uaeCapitalGoods, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -37,10 +39,10 @@ export default function UaeCapitalGoodsForm() {
     setBusy(true); setSaveError(null);
     try {
       if (isNew) {
-        const doc = (await create.createDoc(DT.uaeCapitalGoods, form)) as { name: string };
+        const doc = (await create.createDoc(DT.uaeCapitalGoods, { ...extra.payload, ...form })) as { name: string };
         nav(`/uae-capital-goods-adjustments/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.uaeCapitalGoods, name, form);
+        await update.updateDoc(DT.uaeCapitalGoods, name, { ...extra.payload, ...form });
         nav(`/uae-capital-goods-adjustments/${encodeURIComponent(name)}`);
       }
     } catch (err) { setSaveError(err); }
@@ -54,6 +56,14 @@ export default function UaeCapitalGoodsForm() {
     <>
       <PageHead eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-capital-goods-adjustments")}>{t("ucg.title")}</button>} title={isNew ? t("ucg.new") : name} />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        doctype={DT.uaeCapitalGoods}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -67,6 +77,7 @@ export default function UaeCapitalGoodsForm() {
         </Card>
         <FormActions onSave={() => void saveFn()} onDiscard={() => nav(isNew ? "/uae-capital-goods-adjustments" : `/uae-capital-goods-adjustments/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

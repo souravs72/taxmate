@@ -3,6 +3,7 @@
  * Callers: App.tsx /cost-centers/new, /cost-centers/:name/edit
  * API: taxmate.api.resource.insert / save on "Cost Center" (_CORE_MASTERS)
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -30,6 +31,7 @@ export default function CostCenterForm() {
   const session = useSession();
   const company = session.company || "";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.costCenter, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -78,10 +80,10 @@ export default function CostCenterForm() {
     setSaveError(null);
     try {
       if (isNew) {
-        const doc = (await create.createDoc(DT.costCenter, form)) as { name: string };
+        const doc = (await create.createDoc(DT.costCenter, { ...extra.payload, ...form })) as { name: string };
         nav(`/cost-centers/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.costCenter, name, form);
+        await update.updateDoc(DT.costCenter, name, { ...extra.payload, ...form });
         nav(`/cost-centers/${encodeURIComponent(name)}`);
       }
     } catch (err) {
@@ -110,6 +112,14 @@ export default function CostCenterForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.costCenter}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -163,6 +173,7 @@ export default function CostCenterForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -2,6 +2,7 @@
  * Pricing Rule form. Routes: /pricing-rules/new, /pricing-rules/:name/edit
  * API: insert/save on "Pricing Rule". Callers: App.tsx. Phase 9.
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useState, useEffect, useMemo } from "react";
 import { useLocation, useParams, useNavigate, Navigate } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -45,6 +46,7 @@ export default function PricingRuleForm() {
   const session = useSession();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.pricingRule, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -99,6 +101,7 @@ export default function PricingRuleForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload: Record<string, unknown> = {
+        ...extra.payload,
         company: session.company,
         title: itemCode || itemGroup || brand || "Pricing Rule",
         apply_on: applyOn,
@@ -150,6 +153,17 @@ export default function PricingRuleForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        panels={{ help_section: <Card title={t("nav.pricingRules")}>
+          <p>{t("pricing.helpRate")}</p><p>{t("pricing.helpPriority")}</p>
+        </Card> }}
+        doctype={DT.pricingRule}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), apply_on: applyOn, selling: 1, buying: 0, customer, rate_or_discount: rateOrDiscount }}
+        managed={"title apply_on selling buying items item_groups brands applicable_for customer min_qty rate_or_discount discount_percentage discount_amount rate valid_from valid_upto priority disable".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <ReadinessCard checks={checks} />
         <Card num={1} title={t("prule.details")}>
@@ -234,6 +248,7 @@ export default function PricingRuleForm() {
           </div>
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

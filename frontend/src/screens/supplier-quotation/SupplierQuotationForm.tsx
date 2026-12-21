@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Supplier Quotation create/edit. Catalog party/item helpers.
  * Routes: /supplier-quotations/new, /supplier-quotations/:name/edit
@@ -93,6 +94,7 @@ export default function SupplierQuotationForm() {
 
   const templates = useDocList<{ name: string }>(DT.purchaseTaxTemplate, { fields: ["name"], limit: 50 });
   const txn = useTransactionRpc({ doctype: DT.supplierQuotation, side: "buying", company });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall<{ message: { name: string } }>(METHOD.submit);
@@ -178,6 +180,7 @@ export default function SupplierQuotationForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         supplier,
         company,
         transaction_date: transDate,
@@ -221,6 +224,14 @@ export default function SupplierQuotationForm() {
       {(saveError || txn.pricingError || txn.partyCall.error || submitCall.error) && (
         <ErrorBox error={saveError || txn.pricingError || txn.partyCall.error || submitCall.error} />
       )}
+      <TransactionTabs
+        doctype={DT.supplierQuotation}
+        name={editName || ""}
+        doc={{ ...existing.data, company, supplier }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person supplier supplier_address buying_price_list transaction_date valid_till payment_terms_template".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <Card bodyClass="cbody">
@@ -387,6 +398,7 @@ export default function SupplierQuotationForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

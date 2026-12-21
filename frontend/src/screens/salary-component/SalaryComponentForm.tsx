@@ -4,6 +4,7 @@
  * API: taxmate.api.resource.insert/save on "Salary Component".
  * Desk layout via form_layout.get renders Overview, Condition & Formula, Flexible Benefits, Accounts child table.
  */
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
 import { useDeskForm } from "../../lib/deskForm";
@@ -15,7 +16,11 @@ import DocHistory from "../../components/DocHistory";
 export default function SalaryComponentForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
-  const { isNew, existing, values, setField, save, busy, saveError } = useDeskForm(DT.salaryComponent, name);
+  const { isNew, existing, values, setField, seed, save, busy, saveError } = useDeskForm(DT.salaryComponent, name);
+
+  useEffect(() => {
+    if (isNew) seed({ type: "Earning" });
+  }, [isNew, seed]);
 
   const title = String(values.salary_component || values.name || name);
   const ready = !!String(values.salary_component || values.name || "").trim();

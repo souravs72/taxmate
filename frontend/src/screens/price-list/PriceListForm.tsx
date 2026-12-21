@@ -4,6 +4,7 @@
  * API: taxmate.api.resource.insert/save on "Price List"
  * Schema: { price_list_name, currency, selling, buying, enabled }
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -27,6 +28,7 @@ export default function PriceListForm() {
   const nav = useNavigate();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.priceList, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -64,10 +66,10 @@ export default function PriceListForm() {
     setSaveError(null);
     try {
       if (isNew) {
-        const doc = await create.createDoc(DT.priceList, { ...form }) as { name: string };
+        const doc = await create.createDoc(DT.priceList, { ...extra.payload, ...form }) as { name: string };
         nav(`/price-lists/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.priceList, name, form);
+        await update.updateDoc(DT.priceList, name, { ...extra.payload, ...form });
         nav(`/price-lists/${encodeURIComponent(name)}`);
       }
     } catch (err) {
@@ -91,6 +93,14 @@ export default function PriceListForm() {
         title={isNew ? t("pl.newTitle") : form.price_list_name || name}
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.priceList}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -153,6 +163,7 @@ export default function PriceListForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Draft form for one of the eight Desk documents.
  * Callers: App.tsx /new and /:name/edit. Mapped creates arrive in location.state.mapped.
@@ -47,6 +48,7 @@ export default function RegisterForm({ specKey }: { specKey: string }) {
   const location = useLocation();
   const session = useSession();
   const existing = useDoc<Record<string, unknown>>(spec.doctype, isNew ? undefined : name);
+  const extra = useExtraFields();
   const create = useInsert();
   const save = useSave();
   const partyCall = useFrappePostCall<{ message?: { contact_person?: string; contact_email?: string } }>(METHOD.getPartyDetails);
@@ -127,11 +129,11 @@ export default function RegisterForm({ specKey }: { specKey: string }) {
     setSaveError(null);
     try {
       if (isNew) {
-        const created = await create.createDoc(spec.doctype, stripForInsert(draft));
+        const created = await create.createDoc(spec.doctype, stripForInsert({ ...draft, ...extra.payload }));
         const createdName = String((created as { name?: string }).name || "");
         nav(`${spec.path}/${encodeURIComponent(createdName)}`);
       } else {
-        await save.updateDoc(spec.doctype, name, draft);
+        await save.updateDoc(spec.doctype, name, { ...draft, ...extra.payload });
         nav(`${spec.path}/${encodeURIComponent(name)}`);
       }
     } catch (err) {
@@ -146,6 +148,45 @@ export default function RegisterForm({ specKey }: { specKey: string }) {
   const title = isNew ? t(spec.titleKey) : name;
   const busy = create.loading || save.loading;
 
+  const lineEditor = spec.editLines ? (
+        <Card title={t("reg.ui.items")}>
+          {lines.map((row, index) => (
+            <div className="grid2" key={row.name || index}>
+              <Field label={t("reg.ui.item")} required>
+                <LinkField
+                  doctype="Item"
+                  value={row.item_code || ""}
+                  onChange={(value) => {
+                    const next = lines.slice();
+                    next[index] = { ...row, item_code: value };
+                    setDraft((current) => ({ ...(current || {}), items: next }));
+                  }}
+                />
+              </Field>
+              <Field label={t("reg.ui.qty")} required>
+                <input
+                  className="ctl"
+                  type="number"
+                  min="0"
+                  value={row.qty ?? ""}
+                  onChange={(event) => {
+                    const next = lines.slice();
+                    next[index] = { ...row, qty: Number(event.target.value) };
+                    setDraft((current) => ({ ...(current || {}), items: next }));
+                  }}
+                />
+              </Field>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setDraft((current) => ({ ...(current || {}), items: [...lines, { item_code: "", qty: 1 }] }))}
+          >
+            {t("mr.addLine")}
+          </button>
+        </Card>
+      ) : null;
   return (
     <>
       <PageHead
@@ -159,6 +200,15 @@ export default function RegisterForm({ specKey }: { specKey: string }) {
         )}
       />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        panels={spec.doctype === "Opportunity" ? { items_section: lineEditor } : undefined}
+        doctype={spec.doctype}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, ...draft }}
+        managed={[...spec.fields.map(f => f.key), spec.linesKey || "", "items", "suppliers", "shipment_parcel", "delivery_stops"]}
+        extra={extra}
+        busy={busy}
+      >
       <Card title={t(spec.titleKey)}>
         <div className="grid2">
           {spec.fields.map((field) => (
@@ -309,45 +359,8 @@ export default function RegisterForm({ specKey }: { specKey: string }) {
           ))}
         </Card>
       ) : null}
-      {spec.editLines ? (
-        <Card title={t("reg.ui.items")}>
-          {lines.map((row, index) => (
-            <div className="grid2" key={row.name || index}>
-              <Field label={t("reg.ui.item")} required>
-                <LinkField
-                  doctype="Item"
-                  value={row.item_code || ""}
-                  onChange={(value) => {
-                    const next = lines.slice();
-                    next[index] = { ...row, item_code: value };
-                    setDraft((current) => ({ ...(current || {}), items: next }));
-                  }}
-                />
-              </Field>
-              <Field label={t("reg.ui.qty")} required>
-                <input
-                  className="ctl"
-                  type="number"
-                  min="0"
-                  value={row.qty ?? ""}
-                  onChange={(event) => {
-                    const next = lines.slice();
-                    next[index] = { ...row, qty: Number(event.target.value) };
-                    setDraft((current) => ({ ...(current || {}), items: next }));
-                  }}
-                />
-              </Field>
-            </div>
-          ))}
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => setDraft((current) => ({ ...(current || {}), items: [...lines, { item_code: "", qty: 1 }] }))}
-          >
-            {t("mr.addLine")}
-          </button>
-        </Card>
-      ) : null}
+      {spec.doctype !== "Opportunity" && lineEditor}
+      </TransactionTabs>
     </>
   );
 }

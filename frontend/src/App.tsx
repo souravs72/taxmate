@@ -276,6 +276,7 @@ export default function App() {
           <Route path="/suppliers" element={<SupplierList />} />
           <Route path="/suppliers/:name" element={<SupplierForm />} />
           <Route path="/incoming-invoices" element={<IncomingInvoiceList />} />
+          <Route path="/incoming-invoices/new" element={<MasterDetail key="/incoming-invoices/new" doctype={DT.incomingInvoice} routeBase="/incoming-invoices" title="UAE Incoming Invoice" />} />
           <Route path="/incoming-invoices/:name" element={<IncomingInvoiceDetail />} />
           <Route path="/purchase-orders" element={<PurchaseOrderList />} />
           <Route path="/purchase-orders/new" element={<PurchaseOrderForm />} />
@@ -330,14 +331,20 @@ export default function App() {
           <Route path="/vat-201/new" element={<Vat201Form />} />
           <Route path="/vat-201/:name" element={<Vat201Detail />} />
           <Route path="/ct-filings" element={<CtFilingList />} />
+          <Route path="/ct-filings/new" element={<MasterDetail key="/ct-filings/new" doctype={DT.ctFiling} routeBase="/ct-filings" title="UAE CT Filing Log" />} />
           <Route path="/ct-filings/:name" element={<CtFilingDetail />} />
           <Route path="/esr" element={<EsrFilingList />} />
+          <Route path="/esr/new" element={<MasterDetail key="/esr/new" doctype={DT.esrFiling} routeBase="/esr" title="UAE ESR Filing" />} />
           <Route path="/esr/:name" element={<EsrFilingDetail />} />
           <Route path="/ubo" element={<UboRegisterList />} />
+          <Route path="/ubo/new" element={<MasterDetail key="/ubo/new" doctype={DT.uboRegister} routeBase="/ubo" title="UAE UBO Register" />} />
           <Route path="/ubo/:name" element={<UboRegisterDetail />} />
           <Route path="/late-filings" element={<LateFilingList />} />
+          <Route path="/late-filings/new" element={<MasterDetail key="/late-filings/new" doctype={DT.lateFiling} routeBase="/late-filings" title="UAE Late Filing Notice" />} />
           <Route path="/late-filings/:name" element={<LateFilingDetail />} />
           <Route path="/e-invoice-log" element={<EInvoiceLog />} />
+          <Route path="/e-invoice-log/new" element={<MasterDetail key="/e-invoice-log/new" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
+          <Route path="/e-invoice-log/:name" element={<MasterDetail key="/e-invoice-log/:name" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
           <Route path="/tax-settings" element={<TaxSettings />} />
           <Route path="/team" element={<TeamList />} />
           <Route path="/team/new" element={<TeamInvite />} />
@@ -387,8 +394,10 @@ export default function App() {
           <Route path="/price-lists/:name/edit" element={<PriceListForm />} />
           <Route path="/price-lists/:name" element={<PriceListDetail />} />
           <Route path="/serial-nos" element={<SerialNoList />} />
+          <Route path="/serial-nos/new" element={<MasterDetail key="/serial-nos/new" doctype={DT.serialNo} routeBase="/serial-nos" title="Serial No" />} />
           <Route path="/serial-nos/:name" element={<SerialNoDetail />} />
           <Route path="/batches" element={<BatchList />} />
+          <Route path="/batches/new" element={<MasterDetail key="/batches/new" doctype={DT.batch} routeBase="/batches" title="Batch" />} />
           <Route path="/batches/:name" element={<BatchDetail />} />
           <Route path="/landed-cost-vouchers" element={<LandedCostVoucherList />} />
           <Route path="/landed-cost-vouchers/new" element={<LandedCostVoucherForm />} />
@@ -522,6 +531,7 @@ export default function App() {
           <Route path="/pick-lists/:name" element={<PickListDetail />} />
           {/* Phase 19: POS */}
           <Route path="/pos-profiles" element={<PosProfileList />} />
+          <Route path="/pos-profiles/new" element={<MasterDetail key="/pos-profiles/new" doctype={DT.posProfile} routeBase="/pos-profiles" title="POS Profile" />} />
           <Route path="/pos-profiles/:name" element={<PosProfileDetail />} />
           <Route path="/pos-invoices" element={<PosInvoiceList />} />
           <Route path="/pos-invoices/new" element={<PosInvoiceForm />} />
@@ -534,6 +544,8 @@ export default function App() {
           <Route path="/loyalty-programs/:name/edit" element={<LoyaltyProgramForm />} />
           <Route path="/loyalty-programs/:name" element={<LoyaltyProgramDetail />} />
           <Route path="/loyalty-point-entries" element={<LoyaltyPointEntryList />} />
+          <Route path="/loyalty-point-entries/new" element={<MasterDetail key="/loyalty-point-entries/new" doctype={DT.loyaltyPointEntry} routeBase="/loyalty-point-entries" title="Loyalty Point Entry" />} />
+          <Route path="/loyalty-point-entries/:name" element={<MasterDetail key="/loyalty-point-entries/:name" doctype={DT.loyaltyPointEntry} routeBase="/loyalty-point-entries" title="Loyalty Point Entry" />} />
           {/* Phase 24: Currency Exchange */}
           <Route path="/currency-exchanges" element={<CurrencyExchangeList />} />
           <Route path="/currency-exchanges/new" element={<CurrencyExchangeForm />} />
@@ -607,6 +619,7 @@ export default function App() {
           <Route path="/workflows/:name" element={<WorkflowDetail />} />
           <Route path="/print/:doctype/:name" element={<PrintPreview />} />
           <Route path="/period-closing" element={<PeriodClosingList />} />
+          <Route path="/period-closing/new" element={<MasterDetail key="/period-closing/new" doctype={"Period Closing Voucher"} routeBase="/period-closing" title="Period Closing Voucher" />} />
           <Route path="/period-closing/:name" element={<PeriodClosingDetail />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/billing/success" element={<BillingSuccess />} />

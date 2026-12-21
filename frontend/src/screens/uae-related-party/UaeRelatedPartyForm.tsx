@@ -2,6 +2,7 @@
  * UaeRelatedPartyForm — Phase 22. Create/edit UAE CT Related Party.
  * Callers: App.tsx /uae-related-parties/new, /uae-related-parties/:name/edit, /uae-related-parties/:name
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -17,6 +18,7 @@ export default function UaeRelatedPartyForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc(DT.uaeRelatedParty, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -40,10 +42,10 @@ export default function UaeRelatedPartyForm() {
     setBusy(true); setSaveError(null);
     try {
       if (isNew) {
-        const doc = (await create.createDoc(DT.uaeRelatedParty, form)) as { name: string };
+        const doc = (await create.createDoc(DT.uaeRelatedParty, { ...extra.payload, ...form })) as { name: string };
         nav(`/uae-related-parties/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.uaeRelatedParty, name, form);
+        await update.updateDoc(DT.uaeRelatedParty, name, { ...extra.payload, ...form });
         nav(`/uae-related-parties/${encodeURIComponent(name)}`);
       }
     } catch (err) { setSaveError(err); }
@@ -60,6 +62,14 @@ export default function UaeRelatedPartyForm() {
         title={isNew ? t("urp.new") : (form.party || name)}
       />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        doctype={DT.uaeRelatedParty}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -77,6 +87,7 @@ export default function UaeRelatedPartyForm() {
         </Card>
         <FormActions onSave={() => void saveFn()} onDiscard={() => nav(isNew ? "/uae-related-parties" : `/uae-related-parties/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

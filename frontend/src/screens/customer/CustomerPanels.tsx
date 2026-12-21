@@ -16,7 +16,7 @@ type Summary = {
   currency: string;
   loyalty_points?: number;
   errors: Record<string, number>;
-  position?: { net_sales?: Metric };
+  position?: { net_sales?: Metric; net_purchases?: Metric };
   pipeline?: Record<string, Metric>;
   trend?: { points: { month: string; value: number }[]; average: number };
 };
@@ -24,7 +24,7 @@ type Receivables = {
   outstanding: Metric & { unpaid_count: number; days_to_pay?: number };
   overdue: Metric;
   advances: Metric;
-  credit: { limit: number; used: number | null };
+  credit?: { limit: number; used: number | null };
   ageing: { buckets: { label: string; value: number }[]; overdue_pct: number };
 };
 type Transaction = {
@@ -36,7 +36,7 @@ type Transaction = {
   amount: number;
   outstanding?: number;
 };
-const paths: Record<string, string> = {
+const salesPaths: Record<string, string> = {
   "Sales Invoice": "/invoices",
   "Sales Order": "/orders",
   "Payment Entry": "/payments",
@@ -61,21 +61,28 @@ function metric(label: string, m?: Metric) {
   );
 }
 
-export function Overview({ name, children }: { name: string; children: ReactNode }) {
+export function Overview({ name, children, supplier }: { name: string; children?: ReactNode; supplier?: boolean }) {
+  const party_type = supplier ? "Supplier" : "Customer";
+  const paths: Record<string, string> = supplier ? {
+    "Purchase Invoice": "/purchase-invoices",
+    "Purchase Receipt": "/purchase-receipts",
+    "Purchase Order": "/purchase-orders",
+    "Payment Entry": "/payments",
+  } : salesPaths;
   const [period, setPeriod] = useState(periods[0]);
   const [kind, setKind] = useState("All");
   const [limit, setLimit] = useState(20);
-  const summary = useFrappeGetCall<{ message: Summary }>(METHOD.customerOverview, { name, period });
+  const summary = useFrappeGetCall<{ message: Summary }>(METHOD.customerOverview, { name, period, party_type });
   const s = summary.data?.message;
   const balances = useFrappeGetCall<{ message?: Receivables }>(
-    METHOD.customerReceivables, { name }, s && !s.empty ? `customer-ar-${name}` : null
+    METHOD.customerReceivables, { name, party_type }, s && !s.empty ? `${party_type}-ar-${name}` : null
   );
   const recent = useFrappeGetCall<{ message: Transaction[] }>(
-    METHOD.customerTransactions, { name, kind, limit }, s && !s.empty ? JSON.stringify(["customer-transactions",name,kind,limit]) : null
+    METHOD.customerTransactions, { name, kind, limit, party_type }, s && !s.empty ? JSON.stringify(["party-transactions",party_type,name,kind,limit]) : null
   );
   if (s?.empty) return (
     <Card title={t("cust.noActivity")}>
-      <p>{t("cust.activityHint")}</p>
+      {!supplier && <p>{t("cust.activityHint")}</p>}
       <div className="customer-empty">{children}</div>
     </Card>
   );
@@ -106,7 +113,7 @@ export function Overview({ name, children }: { name: string; children: ReactNode
           </p>
         )}
         <div className="grid2">
-          {metric(t("cust.sales"), s?.position?.net_sales)}
+          {supplier ? metric(t("supp.purchases"), s?.position?.net_purchases) : metric(t("cust.sales"), s?.position?.net_sales)}
           {!!s?.loyalty_points && (
             <div>
               {t("cust.points")} {s.loyalty_points}
@@ -137,14 +144,14 @@ export function Overview({ name, children }: { name: string; children: ReactNode
         )}
       </Card>
       {ar && (
-        <Card title={t("cust.ar")}>
+        <Card title={t(supplier ? "nav.payables" : "cust.ar")}>
           <div className="grid2">
             {metric(t("cust.outstanding"), { ...ar.outstanding, count: ar.outstanding.unpaid_count })}
             {metric(t("cust.overdue"), ar.overdue)}
             {metric(t("cust.advances"), ar.advances)}
-            <div>
+            {ar.credit && <div>
               {t("cust.credit")} {ar.credit.used == null ? "—" : money(ar.credit.used)} / {money(ar.credit.limit)}
-            </div>
+            </div>}
             {ar.outstanding.days_to_pay != null && (
               <div>
                 {t("cust.days")} {ar.outstanding.days_to_pay}
@@ -175,7 +182,7 @@ export function Overview({ name, children }: { name: string; children: ReactNode
         >
           {["All", ...Object.keys(paths)].map((k) => (
             <option key={k} value={k}>
-              {t("cust." + k)}
+              {k.startsWith("Purchase ") ? t("nav." + k.replace("Purchase ", "purchase") + "s") : t("cust." + k)}
             </option>
           ))}
         </select>
@@ -213,9 +220,10 @@ type Items = {
   remove: boolean;
 };
 
-export function CustomerItems({ name }: { name: string }) {
+export function CustomerItems({ name, supplier }: { name: string; supplier?: boolean }) {
+  const party_type = supplier ? "Supplier" : "Customer";
   const writable = canWrite(useSession());
-  const { data, error, isLoading, mutate } = useFrappeGetCall<{ message: Items }>(METHOD.customerItems, { name });
+  const { data, error, isLoading, mutate } = useFrappeGetCall<{ message: Items }>(METHOD.customerItems, { name, party_type });
   const action = useFrappePostCall(METHOD.customerChangeItem);
   const [kind, setKind] = useState("Item");
   const [value, setValue] = useState("");
@@ -224,7 +232,7 @@ export function CustomerItems({ name }: { name: string }) {
     if (action.loading || (remove && !window.confirm(t("cust.remove")))) return;
     setFailure(null);
     try {
-      await action.call({ name, kind, value, remove });
+      await action.call({ name, party_type, kind, value, remove });
       setValue("");
       await mutate();
     } catch (err) {
@@ -238,20 +246,20 @@ export function CustomerItems({ name }: { name: string }) {
     <>
       {info?.frequent && (
         <Card title={t("cust.frequent")}>
-          {!info.frequent.length && <p>{t("cust.noOrders")}</p>}
+          {!info.frequent.length && <p>{t(supplier ? "list.emptyGeneric" : "cust.noOrders")}</p>}
           {info.frequent.map((item) => (
             <p key={item.item_code}>
               <Link to={`/catalogue/items/${encodeURIComponent(item.item_code)}`}>
                 {item.item_name} · {item.item_code}
               </Link>
               {" · "}
-              <Link
+              {supplier ? <span>{item.order_count} {t("nav.purchaseOrders")}</span> : <Link
                 to={`/orders?linked_customer=${encodeURIComponent(name)}&ordered_item=${encodeURIComponent(
                   item.item_code
                 )}`}
               >
                 {item.order_count} {t("nav.salesOrders")}
-              </Link>{" "}
+              </Link>}{" "}
               · {date(item.last_ordered)}
             </p>
           ))}
@@ -287,7 +295,7 @@ export function CustomerItems({ name }: { name: string }) {
                 >
                   {["Item", "Item Group", "Brand"].map((k) => (
                     <option key={k} value={k}>
-                      {t("cust." + k)}
+                      {k.startsWith("Purchase ") ? t("nav." + k.replace("Purchase ", "purchase") + "s") : t("cust." + k)}
                     </option>
                   ))}
                 </select>

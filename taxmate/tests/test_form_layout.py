@@ -179,3 +179,31 @@ class TestFormLayout(FrappeTestCase):
 				continue
 			self.assertIn(df.fieldname, by_name)
 			self.assertEqual(by_name[df.fieldname].get("is_virtual"), 1)
+
+	def test_sidebar_layout_permissions(self):
+		from taxmate.api.list_view import list_view_spec
+		from taxmate.api.spa_routes import SPA_DOC_ROUTES
+
+		for dt in SPA_DOC_ROUTES:
+			if not frappe.db.exists("DocType", dt) or not frappe.has_permission(dt, "read"):
+				continue
+			with self.subTest(doctype=dt):
+				meta = frappe.get_meta(dt)
+				read = set(meta.get_permlevel_access("read")) | {0}
+				write = set(meta.get_permlevel_access("write"))
+				for tab in form_layout.get(dt)["tabs"]:
+					for section in tab["sections"]:
+						for column in section["columns"]:
+							for field in column:
+								df = meta.get_field(field["fieldname"])
+								self.assertFalse(df.hidden)
+								self.assertIn(df.permlevel or 0, read)
+								if (df.permlevel or 0) not in write or df.fieldtype == "Read Only":
+									self.assertTrue(field["read_only"])
+				actions = list_view_spec(dt)["permissions"]
+				for action in ("create", "write", "delete", "print", "export"):
+					self.assertEqual(actions[action], bool(frappe.has_permission(dt, action)))
+
+	def test_dashboard_without_tab_stays_inline(self):
+		out = form_layout.get("Payment Entry")
+		self.assertFalse(any(t.get("is_connections") for t in out["tabs"]))

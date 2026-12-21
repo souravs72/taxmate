@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * JournalEntryForm — Phase 1 (accounts-module parity).
  *
@@ -123,6 +124,7 @@ export default function JournalEntryForm() {
     isPaused: () => isNew,
   });
   const submitCall = useFrappePostCall(METHOD.submit);
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const defaults = useFrappePostCall<{ message: { company?: string; currency?: string; cost_center?: string; accounts_frozen_till?: string } }>(METHOD.getDefaults);
@@ -316,6 +318,7 @@ export default function JournalEntryForm() {
 
   function payload() {
     return {
+      ...extra.payload,
       company,
       posting_date: postingDate,
       voucher_type: voucherType,
@@ -496,6 +499,14 @@ export default function JournalEntryForm() {
           <span>{t("je.openingHint")}</span>
         </div>
       )}
+      <TransactionTabs
+        doctype={DT.journalEntry}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, voucher_type: voucherType, multi_currency: multiCurrency }}
+        managed={"posting_date voucher_type user_remark multi_currency cheque_no cheque_date bill_no bill_date accounts".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -718,6 +729,7 @@ export default function JournalEntryForm() {
           </button>
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

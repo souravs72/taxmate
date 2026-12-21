@@ -14,7 +14,7 @@ export function changeRows(rows: Row[], field: LayoutField, index: number, actio
     const row: Row = { doctype: field.options };
     if (field.initialCompany) row.company = field.initialCompany;
     if (action === "duplicate") {
-      for (const col of field.columns ?? []) {
+      for (const col of field.row_fields ?? field.columns ?? []) {
         if (!col.read_only && !col.is_virtual && col.fieldname in rows[index]) {
           row[col.fieldname] = rows[index][col.fieldname];
         }

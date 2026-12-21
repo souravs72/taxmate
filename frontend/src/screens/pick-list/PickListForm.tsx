@@ -6,6 +6,7 @@
  *   delivery_note (Link), work_order (Link), locations[item_code, qty, warehouse].
  * User: "Implement the plan… complete all the to-dos."
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 
@@ -40,6 +41,7 @@ export default function PickListForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.pickList, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -89,6 +91,7 @@ export default function PickListForm() {
     setSaving(true); setSaveError(null);
     try {
       const body: Record<string, unknown> = {
+        ...extra.payload,
         doctype: DT.pickList,
         purpose,
         ...(customer ? { customer } : {}),
@@ -112,6 +115,14 @@ export default function PickListForm() {
     <>
       <PageHead title={isNew ? t("picklist.new") : name} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/pick-lists")}>{t("picklist.title")}</button>} />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.pickList}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), purpose, customer }}
+        managed={"purpose customer delivery_note work_order locations".split(" ")}
+        extra={extra}
+        busy={saving}
+      >
       <FormLayout>
         <Card title={t("picklist.title")}>
           <Field label={t("picklist.col.purpose")}>
@@ -167,6 +178,7 @@ export default function PickListForm() {
           busy={saving}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

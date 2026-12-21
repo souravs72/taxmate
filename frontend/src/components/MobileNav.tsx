@@ -1,6 +1,6 @@
 /**
  * Phone navigation: a fixed bottom tab bar plus a "More" sheet of secondary
- * destinations (tabs: Home / Sales / Money; More uses MOBILE_MORE_KEEP in nav.ts).
+ * destinations (tabs: Home / Sales / Money; More mirrors the desktop sidebar).
  *
  * Why this exists: below 900px the rail used to become a horizontal scrolling
  * strip with its section headers hidden, which made Purchase, Stock,
@@ -23,7 +23,6 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { t } from "../i18n/strings";
 import { useLang } from "../lib/i18n";
 import {
-  filterNavForMobileMore,
   mobileTabForPath,
   type MobileTabId,
   type NavGroup,
@@ -133,8 +132,7 @@ export default function MobileNav({ top, groups }: { top: NavLinkItem[]; groups:
   }, [open, close]);
 
   const sections = useMemo<Section[]>(() => {
-    // Presentation-only: rail still gets the full AppShell nav.
-    const phone = filterNavForMobileMore(top, groups);
+    const phone = { top, groups };
     const all: Section[] = [];
     if (phone.top.length) all.push({ key: null, links: phone.top });
     for (const g of phone.groups) all.push({ key: g.key, links: g.links });
@@ -206,7 +204,9 @@ export default function MobileNav({ top, groups }: { top: NavLinkItem[]; groups:
   return (
     <>
       <nav className="mnav" aria-label={t("m.menu")} data-testid="mobile-tabs">
-        {TABS.map((tab) => (
+        {TABS.filter(tab => tab.id === "home" || groups.some(group =>
+          group.links.some(link => !link.external && link.to === tab.to)
+        )).map((tab) => (
           <Link
             key={tab.id}
             to={tab.to}

@@ -7,6 +7,7 @@
  *   available_for_use_date (Date), calculate_depreciation (Check).
  * User: "Implement the plan… complete all the to-dos."
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 
@@ -16,7 +17,6 @@ import { useSession } from "../../lib/session";
 import { parseNum, toIsoDate } from "../../lib/format";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
-import DocTabShell from "../../components/DocTabShell";
 import { FormActions, FormLayout } from "../../components/form";
 import LinkField from "../../components/LinkField";
 
@@ -40,6 +40,7 @@ export default function AssetForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.asset, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -90,6 +91,7 @@ export default function AssetForm() {
     setSaving(true); setSaveError(null);
     try {
       const body: Record<string, unknown> = {
+        ...extra.payload,
         doctype: DT.asset,
         asset_name: assetName,
         ...(itemCode ? { item_code: itemCode } : {}),
@@ -120,8 +122,15 @@ export default function AssetForm() {
     <>
       <PageHead title={isNew ? t("ast.new") : name} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/assets")}>{t("ast.title")}</button>} />
 
-      <DocTabShell editDetails doctype={DT.asset} name={isNew ? "" : name} doc={existing.data as unknown as Record<string, unknown> | undefined}>
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.asset}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), company, calculate_depreciation: +calcDepr, asset_category: assetCategory, item_code: itemCode }}
+        managed={"asset_name item_code asset_category purchase_date available_for_use_date purchase_amount calculate_depreciation location finance_books".split(" ")}
+        extra={extra}
+        busy={saving}
+      >
       <FormLayout>
         <Card title={t("ast.title")}>
           <Field label={t("ast.col.name")} required>
@@ -180,7 +189,7 @@ export default function AssetForm() {
           busy={saving}
         />
       </FormLayout>
-      </DocTabShell>
+      </TransactionTabs>
     </>
   );
 }

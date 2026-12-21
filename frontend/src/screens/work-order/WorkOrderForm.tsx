@@ -3,6 +3,7 @@
  * Callers: App.tsx /work-orders/new, /work-orders/:name/edit
  * API: taxmate.api.resource.insert / save; workflow.submit
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -28,6 +29,7 @@ export default function WorkOrderForm() {
   const isNew = name === "new";
   const canSubmit = canSubmitSales(session.roles);
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.workOrder, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -88,6 +90,7 @@ export default function WorkOrderForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         bom_no: bom, qty, planned_start_date: startDate,
         wip_warehouse: wipWarehouse || undefined,
         fg_warehouse: fgWarehouse || undefined,
@@ -129,6 +132,14 @@ export default function WorkOrderForm() {
         />
       }
     >
+      <TransactionTabs
+        doctype={DT.workOrder}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), bom_no: bom, qty }}
+        managed={"bom_no qty planned_start_date wip_warehouse fg_warehouse".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <Card num={1} title={t("wo.col.bom")}>
         <div className="grid2">
           <Field label={t("wo.col.bom")} required>
@@ -149,6 +160,7 @@ export default function WorkOrderForm() {
           </Field>
         </div>
       </Card>
+      </TransactionTabs>
     </DocForm>
   );
 }

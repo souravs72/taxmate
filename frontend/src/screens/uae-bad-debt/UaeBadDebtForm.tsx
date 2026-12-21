@@ -2,6 +2,7 @@
  * UaeBadDebtForm — Phase 22. Create/edit UAE Bad Debt Relief.
  * Callers: App.tsx /uae-bad-debt-relief/new, /:name/edit, /:name
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
@@ -14,6 +15,7 @@ export default function UaeBadDebtForm() {
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc(DT.uaeBadDebt, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
   const create = useInsert();
   const update = useSave();
@@ -37,10 +39,10 @@ export default function UaeBadDebtForm() {
     setBusy(true); setSaveError(null);
     try {
       if (isNew) {
-        const doc = (await create.createDoc(DT.uaeBadDebt, form)) as { name: string };
+        const doc = (await create.createDoc(DT.uaeBadDebt, { ...extra.payload, ...form })) as { name: string };
         nav(`/uae-bad-debt-relief/${encodeURIComponent(doc.name)}`);
       } else {
-        await update.updateDoc(DT.uaeBadDebt, name, form);
+        await update.updateDoc(DT.uaeBadDebt, name, { ...extra.payload, ...form });
         nav(`/uae-bad-debt-relief/${encodeURIComponent(name)}`);
       }
     } catch (err) { setSaveError(err); }
@@ -54,6 +56,14 @@ export default function UaeBadDebtForm() {
     <>
       <PageHead eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-bad-debt-relief")}>{t("ubd.title")}</button>} title={isNew ? t("ubd.new") : name} />
       {saveError ? <ErrorBox error={saveError} /> : null}
+      <TransactionTabs
+        doctype={DT.uaeBadDebt}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={Object.keys(form)}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <Card>
           <div className="fg">
@@ -68,6 +78,7 @@ export default function UaeBadDebtForm() {
         </Card>
         <FormActions onSave={() => void saveFn()} onDiscard={() => nav(isNew ? "/uae-bad-debt-relief" : `/uae-bad-debt-relief/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

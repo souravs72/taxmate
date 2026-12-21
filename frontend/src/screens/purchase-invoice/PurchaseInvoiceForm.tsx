@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Purchase Invoice create/edit. Catalog txn helpers + get-items-from.
  */
@@ -66,6 +67,7 @@ export default function PurchaseInvoiceForm() {
   });
   const defaults = useFrappePostCall<{ message: { company?: string; currency?: string; tax_id?: string } }>(METHOD.getDefaults);
   const submitCall = useFrappePostCall<{ message: InvoiceDoc }>(METHOD.submit);
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const templates = useDocList<{ name: string }>(DT.purchaseTaxTemplate, { fields: ["name"], limit: 50 });
@@ -276,6 +278,7 @@ export default function PurchaseInvoiceForm() {
 
   function payload() {
     return {
+      ...extra.payload,
       supplier,
       posting_date: postingDate,
       due_date: dueDate || undefined,
@@ -372,6 +375,14 @@ export default function PurchaseInvoiceForm() {
         <ErrorBox error={saveError || txn.pricingError || txn.partyCall.error || submitCall.error} />
       )}
 
+      <TransactionTabs
+        doctype={DT.purchaseInvoice}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, supplier, currency, posting_date: postingDate, on_hold: onHold, update_stock: updateStock }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person supplier supplier_address buying_price_list additional_discount_percentage apply_discount_on discount_amount payment_terms_template payment_schedule posting_date due_date bill_no bill_date vat_emirate on_hold credit_to update_stock set_warehouse taxes".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout aside={
         <Card bodyClass="cbody">
           <h2 style={{ margin: "0 0 13px", fontSize: 13.5, fontWeight: 600 }}>
@@ -589,6 +600,7 @@ export default function PurchaseInvoiceForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

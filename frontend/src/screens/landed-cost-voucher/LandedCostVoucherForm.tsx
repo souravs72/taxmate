@@ -2,6 +2,7 @@
  * Landed Cost Voucher form. Routes: /landed-cost-vouchers/new, /landed-cost-vouchers/:name/edit
  * Callers: App.tsx. API: insert/save on "Landed Cost Voucher", workflow.submit. Phase 8.
  */
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -37,6 +38,7 @@ export default function LandedCostVoucherForm() {
   const session = useSession();
   const isNew = name === "new";
 
+  const extra = useExtraFields();
   const existing = useDoc<Doc>(DT.landedCostVoucher, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -87,6 +89,7 @@ export default function LandedCostVoucherForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         company: session.company,
         posting_date: postingDate,
         distribute_charges_based_on: distributeOn,
@@ -129,6 +132,14 @@ export default function LandedCostVoucherForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.landedCostVoucher}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), posting_date: postingDate }}
+        managed={"posting_date distribute_charges_based_on purchase_receipts taxes".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout>
         <ReadinessCard checks={checks} />
         <Card num={1} title={t("lcv.details")}>
@@ -226,6 +237,7 @@ export default function LandedCostVoucherForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useListViewSpec } from "../../lib/listMeta";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDeskForm } from "../../lib/deskForm";
@@ -19,15 +20,18 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   const { name = "new" } = useParams();
   const nav = useNavigate();
   const session = useSession();
-  const writable = canWrite(session);
+  const { spec } = useListViewSpec(doctype);
 
-  const { isNew, existing, values, setField, save, busy, saveError } = useDeskForm(doctype, name);
-  const [isEditing, setIsEditing] = useState(isNew);
+  const { isNew, existing, values, setValues, setField, save, busy, saveError } = useDeskForm(doctype, name);
+  const [isEditing, setIsEditing] = useState(false);
+  const writable = canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
+    && !Number(values.docstatus);
+  const editing = writable && (isNew || isEditing);
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
-  const singular = title.endsWith("s") ? title.slice(0, -1) : title;
+  const singular = doctype;
   const displayTitle = (
     values.employee_name ||
     values.title ||
@@ -41,6 +45,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   ) as string;
 
   async function onSave() {
+    if (!editing || busy) return;
     try {
       const doc = await save();
       setIsEditing(false);
@@ -66,14 +71,14 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         actions={
           <>
             {!isNew && <DocHistory doctype={doctype} name={name} />}
-            {isNew || isEditing ? (
+            {editing ? (
               <>
                 <button
                   type="button"
                   className="btn ghost"
                   onClick={() => {
                     if (isNew) nav(routeBase);
-                    else setIsEditing(false);
+                    else { setValues({ ...existing.data }); setIsEditing(false); }
                   }}
                 >
                   {t("soc.discard")}
@@ -122,7 +127,8 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         doctype={doctype}
         name={isNew ? "" : name}
         doc={values}
-        onChange={isNew || isEditing ? setField : undefined}
+        disabled={busy || !editing}
+        onChange={editing ? setField : undefined}
       >
         {saveError ? <ErrorBox error={saveError} /> : null}
       </DocTabShell>

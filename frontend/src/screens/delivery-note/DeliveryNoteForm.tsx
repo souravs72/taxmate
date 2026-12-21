@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Delivery Note create/edit. Catalog txn helpers + get-items-from.
  * Routes: /delivery-notes/new, /delivery-notes/:name/edit
@@ -79,6 +80,7 @@ export default function DeliveryNoteForm() {
   const termDocs = useDocList<{ name: string }>(DT.termsAndConditions, { fields: ["name"], filters: [["selling", "=", 1]], limit: 50 });
   const txn = useTransactionRpc({ doctype: DT.deliveryNote, side: "selling", company });
   const stock = useItemQtyCheck(company);
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall<{ message: { name: string } }>(METHOD.submit);
@@ -236,6 +238,7 @@ export default function DeliveryNoteForm() {
 
   function buildBody() {
     return {
+      ...extra.payload,
       customer,
       posting_date: postingDate,
       set_posting_time: 1,
@@ -303,6 +306,14 @@ export default function DeliveryNoteForm() {
         }
       />
       {err && <ErrorBox error={err} />}
+      <TransactionTabs
+        doctype={DT.deliveryNote}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, customer, posting_date: postingDate }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person customer customer_address selling_price_list shipping_address_name vat_emirate additional_discount_percentage apply_discount_on discount_amount posting_date set_posting_time set_warehouse tc_name payment_terms_template".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -511,6 +522,7 @@ export default function DeliveryNoteForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

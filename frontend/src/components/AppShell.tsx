@@ -104,7 +104,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: flagData } = useFrappeGetCall<{ message: FeatureFlags }>(
     "taxmate.api.settings.get_feature_flags",
     {},
-    "feature-flags",
+    session.user ? `feature-flags:${session.user}` : null,
     { revalidateOnFocus: false }
   );
   const flags: FeatureFlags = flagData?.message ?? {};
@@ -116,7 +116,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const showCompany = canViewCompany(session);
   const nav = baseNav.filter((n) => {
     if (n.type === "section") {
-      if (n.key === "nav.company") return showCompany || showTeam;
       return true;
     }
     if (n.type === "external") return true;

@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Stock Entry form — new and edit. Purpose: Material Receipt | Material Issue | Material Transfer.
  * Importers: App.tsx routes /stock-entries/new and /stock-entries/:name/edit.
@@ -84,6 +85,7 @@ export default function StockEntryForm() {
     isPaused: () => isNew,
   });
 
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall(METHOD.submit);
@@ -107,7 +109,7 @@ export default function StockEntryForm() {
     }
   }, [isNew, location.state]);
 
-  const [purpose, setPurpose] = useState<Purpose>("Material Receipt");
+  const [purpose, setPurpose] = useState<Purpose>("Material Issue");
   const [postingDate, setPostingDate] = useState(today);
   const [fromWarehouse, setFromWarehouse] = useState("");
   const [toWarehouse, setToWarehouse] = useState("");
@@ -208,6 +210,7 @@ export default function StockEntryForm() {
       t_warehouse: needTgt ? (l.t_warehouse || toWarehouse || undefined) : undefined,
     }));
     return {
+      ...extra.payload,
       company: session.company,
       stock_entry_type: purpose,
       posting_date: postingDate,
@@ -223,7 +226,7 @@ export default function StockEntryForm() {
         batch_no: l.batch_no || undefined,
         serial_no: l.serial_no || undefined,
       })),
-      additional_costs: costs.filter((c) => c.expense_account && c.amount).map((c) => ({
+      additional_costs: purpose === "Material Issue" ? [] : costs.filter((c) => c.expense_account && c.amount).map((c) => ({
         expense_account: c.expense_account,
         description: c.description || undefined,
         amount: c.amount,
@@ -279,13 +282,60 @@ export default function StockEntryForm() {
         }
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        panels={{ additional_costs_section: (
+          <Card num={3} title={t("se.costs")} bodyClass={null as unknown as string}>
+            {/* Account names the row; the amount is what you type. The free-text
+                description is the only thing worth collapsing. */}
+            <LineItems<CostLine>
+              rows={costs}
+              onRemove={(i) => setCosts((cs) => cs.filter((_, j) => j !== i))}
+              addLabel={t("se.addCost")}
+              onAdd={() => setCosts((cs) => [...cs, blankCost()])}
+              fields={[
+                {
+                  key: "acct", label: t("se.costAccount"), slot: "title", td: { minWidth: 200 },
+                  render: (c, i) => (
+                    <LinkField
+                      doctype={DT.account}
+                      value={c.expense_account}
+                      onChange={(v) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, expense_account: v } : x))}
+                      filters={[["account_type", "in", "Expense Account,Expenses Included In Valuation"], ["is_group", "=", 0]] as never}
+                    />
+                  ),
+                },
+                {
+                  key: "desc", label: t("se.costDesc"),
+                  render: (c, i) => (
+                    <input className="ctl mini" style={{ width: 160 }} value={c.description}
+                      onChange={(e) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} />
+                  ),
+                },
+                {
+                  key: "amt", label: t("se.costAmt"), slot: "primary", numeric: true,
+                  render: (c, i) => (
+                    <input className="ctl mini nn" style={{ width: 100 }} value={c.amount}
+                      onChange={(e) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, amount: parseNum(e.target.value) } : x))} />
+                  ),
+                },
+              ] as LineField<CostLine>[]}
+            />
+          </Card>
+        ) }}
+        doctype={DT.stockEntry}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, stock_entry_type: purpose, purpose }}
+        managed={"stock_entry_type purpose posting_date set_posting_time from_warehouse to_warehouse items additional_costs".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
             <Card bodyClass="cbody">
               <h2 style={{ margin: "0 0 13px", fontSize: 13.5, fontWeight: 600 }}>{t("se.summary")}</h2>
               <SumRow k={t("se.total")} v={money(totalValue)} />
-            {costs.length > 0 && (
+            {purpose !== "Material Issue" && costs.length > 0 && (
               <SumRow k={t("se.totalCosts")} v={money(costs.reduce((s, c) => s + c.amount, 0))} />
             )}
             </Card>
@@ -440,46 +490,8 @@ export default function StockEntryForm() {
             ]) as LineField<Line>[]}
           />
         </Card>
-        {(purpose === "Material Receipt") && (
-          <Card num={3} title={t("se.costs")} bodyClass={null as unknown as string}>
-            {/* Account names the row; the amount is what you type. The free-text
-                description is the only thing worth collapsing. */}
-            <LineItems<CostLine>
-              rows={costs}
-              onRemove={(i) => setCosts((cs) => cs.filter((_, j) => j !== i))}
-              addLabel={t("se.addCost")}
-              onAdd={() => setCosts((cs) => [...cs, blankCost()])}
-              fields={[
-                {
-                  key: "acct", label: t("se.costAccount"), slot: "title", td: { minWidth: 200 },
-                  render: (c, i) => (
-                    <LinkField
-                      doctype={DT.account}
-                      value={c.expense_account}
-                      onChange={(v) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, expense_account: v } : x))}
-                      filters={[["account_type", "in", "Expense Account,Expenses Included In Valuation"], ["is_group", "=", 0]] as never}
-                    />
-                  ),
-                },
-                {
-                  key: "desc", label: t("se.costDesc"),
-                  render: (c, i) => (
-                    <input className="ctl mini" style={{ width: 160 }} value={c.description}
-                      onChange={(e) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} />
-                  ),
-                },
-                {
-                  key: "amt", label: t("se.costAmt"), slot: "primary", numeric: true,
-                  render: (c, i) => (
-                    <input className="ctl mini nn" style={{ width: 100 }} value={c.amount}
-                      onChange={(e) => setCosts((cs) => cs.map((x, j) => j === i ? { ...x, amount: parseNum(e.target.value) } : x))} />
-                  ),
-                },
-              ] as LineField<CostLine>[]}
-            />
-          </Card>
-        )}
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

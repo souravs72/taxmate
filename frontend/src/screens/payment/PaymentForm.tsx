@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -110,6 +111,7 @@ export default function PaymentForm() {
   const existing = useDoc<PayDoc>(DT.paymentEntry, isNew ? undefined : name, isNew ? null : name);
   const mapper = useFrappePostCall<{ message: PayDoc }>(METHOD.getPaymentEntry);
   const submitCall = useFrappePostCall(METHOD.submit);
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const exchangeRateCall = useFrappePostCall<{ message: number }>(METHOD.getExchangeRate);
@@ -346,6 +348,7 @@ export default function PaymentForm() {
       }
       const body: Record<string, unknown> = {
         ...doc,
+        ...extra.payload,
         payment_type: type,
         party_type: isInternalTransfer ? undefined : partyType,
         company,
@@ -424,6 +427,14 @@ export default function PaymentForm() {
       )}
 
 
+      <TransactionTabs
+        doctype={DT.paymentEntry}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, ...doc, payment_type: type, party_type: partyType }}
+        managed={"payment_type party_type party party_name posting_date paid_amount received_amount mode_of_payment reference_no reference_date paid_from paid_to paid_from_account_currency paid_to_account_currency source_exchange_rate target_exchange_rate write_off_amount write_off_account references deductions".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout aside={
         <>
           <Card bodyClass="cbody">
@@ -673,6 +684,7 @@ export default function PaymentForm() {
             </>
           )}
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

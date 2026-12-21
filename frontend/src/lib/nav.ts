@@ -5,6 +5,7 @@
  */
 
 export interface FeatureFlags {
+  sidebar_access?: Record<string, boolean>;
   enable_pos?: boolean;
   enable_serial?: boolean;
   enable_loyalty?: boolean;
@@ -209,6 +210,7 @@ export function buildNav(flags: FeatureFlags = {}): NavEntry[] {
   const posUrl = (flags.pos_next_url || "/pos").trim() || "/pos";
 
   return _BASE_NAV.filter((e) => {
+    if (e.type === "link" && flags.sidebar_access?.[e.to] === false) return false;
     if (e.key in gated) return gated[e.key];
     return true;
   }).map((e) => {
@@ -234,7 +236,7 @@ export const NAV: NavEntry[] = buildNav({
    Home / Sales / Money (+ More) stand in for the rail below 900px.
    A tab lights up for a whole route family, not just its own destination,
    so /orders and /quotations both read as "Sales" even though the tab
-   points at /invoices. Reports stay on the desktop rail only.
+   points at /invoices. More lists all permitted destinations.
    Callers: components/MobileNav.tsx.
    ──────────────────────────────────────────────────────────────────── */
 
@@ -259,50 +261,6 @@ export const MOBILE_TAB_PATHS: Record<Exclude<MobileTabId, "home">, string[]> = 
     "/bank-accounts",
   ],
 };
-
-/**
- * Phone More: allowlist only (≤4 daily links per module).
- * Stock, POS, fixed assets, setup masters, and reports stay on the desktop rail.
- * Invoices are listed here even though the Sales tab opens `/invoices`.
- * Callers: MobileNav. Routes stay reachable by URL.
- */
-export const MOBILE_MORE_KEEP = new Set<string>([
-  // Sales (4) — invoices were easy to miss when only on the Sales tab
-  "nav.invoices",
-  "nav.customers",
-  "nav.salesOrders",
-  "nav.quotations",
-  // Purchase (4)
-  "nav.purchaseInvoices",
-  "nav.suppliers",
-  "nav.purchaseOrders",
-  "nav.payables",
-  // Accounting (2) — payments live on the Money tab
-  "nav.journals",
-  "nav.bankAccounts",
-  // Masters (1)
-  "nav.items",
-  // Compliance (3)
-  "nav.vat201",
-  "nav.lateFilings",
-  "nav.eInvoiceLog",
-  // Company (1)
-  "nav.team",
-]);
-
-/** Keep only allowlisted keys for the phone More sheet. */
-export function filterNavForMobileMore(top: NavLinkItem[], groups: NavGroup[]): {
-  top: NavLinkItem[];
-  groups: NavGroup[];
-} {
-  const keep = (item: NavLinkItem) => MOBILE_MORE_KEEP.has(item.key);
-  return {
-    top: top.filter(keep),
-    groups: groups
-      .map((g) => ({ ...g, links: g.links.filter(keep) }))
-      .filter((g) => g.links.length > 0),
-  };
-}
 
 function inFamily(paths: string[], path: string): boolean {
   return paths.some((p) => path === p || path.startsWith(`${p}/`));

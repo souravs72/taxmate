@@ -286,7 +286,7 @@ export function DocList({
   const draftDelete = useDraftDelete({
     doctype,
     onDone: refreshList,
-    enabled: customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable,
+    enabled: customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable && !!spec?.permissions?.delete,
     mode,
     clearDeps: [q, page, filterKey, sortField, sortOrder],
   });
@@ -416,7 +416,7 @@ export function DocList({
       <PageHead
         title={title}
         actions={
-          !hideNew && (!customer || spec?.permissions?.create) ? (
+          !hideNew && spec?.permissions?.create ? (
             <IfCanWrite>
               <button className="btn" type="button" onClick={() => nav(`${routeBase}/new`)}>
                 {newLabel ?? t("list.new")}
@@ -488,7 +488,7 @@ export function DocList({
             order={sortField + " " + sortOrder}
           />
         )}
-        <BulkDraftBar drafts={draftDelete} allowDelete={!customer || (writable && !!spec?.permissions?.delete)} />
+        <BulkDraftBar drafts={draftDelete} allowDelete={writable && !!spec?.permissions?.delete} />
 
         <DataTable<Row>
           rows={rows}

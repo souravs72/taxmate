@@ -16,19 +16,6 @@ type Props = {
   disabled?: boolean;
 };
 
-const META_KEYS = new Set([
-  "name", "owner", "creation", "modified", "modified_by",
-  "parent", "parentfield", "parenttype", "idx", "docstatus",
-]);
-
-function gridColumns(field: LayoutField, rows: Record<string, unknown>[]): LayoutField[] {
-  if (field.columns?.length) return field.columns;
-  const keys = rows.length
-    ? Object.keys(rows[0]).filter((k) => !k.startsWith("_") && !META_KEYS.has(k)).slice(0, 8)
-    : [];
-  return keys.map((k) => ({ fieldname: k, label: k.replace(/_/g, " "), fieldtype: "Data" }));
-}
-
 function FormGrid({
   field, rows, onChange, disabled,
 }: {
@@ -37,9 +24,10 @@ function FormGrid({
   onChange?: (fieldname: string, value: unknown) => void;
   disabled?: boolean;
 }) {
-  const cols = gridColumns(field, rows);
+  const cols = field.columns ?? [];
+  const additional = field.row_fields?.filter(f => !cols.some(c => c.fieldname === f.fieldname)) ?? [];
+  if (!cols.length) return null;
   const editable = !!onChange && !disabled && !Number(field.read_only);
-  const customer = field.rowActions;
 
   function patch(next: Record<string, unknown>[]) {
     onChange?.(field.fieldname, next);
@@ -82,6 +70,7 @@ function FormGrid({
                     {Number(c.reqd) ? <span className="tm-req" aria-hidden="true">*</span> : null}
                   </th>
                 ))}
+                {additional.length > 0 && <th>{t("grid.details")}</th>}
                 {editable ? <th className="tm-grid-row-check" /> : null}
               </tr>
             </thead>
@@ -101,9 +90,19 @@ function FormGrid({
                       />
                     </td>
                   ))}
+                  {additional.length > 0 && (
+                    <td>
+                      <details className="tm-row-fields">
+                        <summary>{t("grid.details")}</summary>
+                        {additional.filter(f => shown(f, row)).map(f => (
+                          <DeskControl key={f.fieldname} field={f} doc={row}
+                            onChange={editable ? (fn, v) => setCell(i, fn, v) : undefined} />
+                        ))}
+                      </details>
+                    </td>
+                  )}
                   {editable ? (
                     <td className="tm-grid-row-check">
-                      {customer && (
                         <select
                           className="ctl customer-row-action"
                           aria-label={`${field.label} ${i + 1} – ${t("m.actions")}`}
@@ -118,7 +117,6 @@ function FormGrid({
                             </option>
                           ))}
                         </select>
-                      )}
                       <button type="button" className="btn quiet sm" onClick={() => patch(changeRows(rows, field, i, "remove"))}>
                         {t("common.remove")}
                       </button>
@@ -131,7 +129,7 @@ function FormGrid({
         )}
         {editable ? (
           <div className="tm-grid-actions">
-            <button type="button" className="btn ghost sm" onClick={addRow}>{t(customer ? "cust.addRow" : "soc.addLine")}</button>
+            <button type="button" className="btn ghost sm" onClick={addRow}>{t("cust.addRow")}</button>
           </div>
         ) : null}
       </div>
@@ -148,7 +146,9 @@ function isBlank(value: unknown): boolean {
 /** Desk rule: depends_on must pass, and a read-only field with no value is not shown. */
 export function shown(field: LayoutField, doc: Record<string, unknown>): boolean {
   if (!fieldVisible(field.depends_on, doc)) return false;
-  if (Number(field.read_only) && field.fieldtype !== "Check" && isBlank(doc[field.fieldname])) return false;
+  const locked = Number(field.read_only) || (Number(doc.docstatus) && !field.allow_on_submit)
+    || (field.read_only_depends_on && fieldVisible(field.read_only_depends_on, doc));
+  if (locked && field.fieldtype !== "Check" && isBlank(doc[field.fieldname])) return false;
   return true;
 }
 
@@ -183,7 +183,7 @@ function Column({
             field={f}
             rows={rows}
             onChange={onChange}
-            disabled={disabled}
+            disabled={disabled || (!!f.read_only_depends_on && fieldVisible(f.read_only_depends_on, doc))}
           />
         );
       })}
@@ -203,6 +203,7 @@ export default function DeskTabPanel({ tab, doc, onChange, disabled }: Props) {
   return (
     <div className="tm-form-page" data-tab={tab.id}>
       {sections.map((sec, idx) => {
+        if (sec.hidden || !fieldVisible(sec.depends_on, data)) return null;
         const allFields = sec.columns.flat().filter((f) => shown(f, data));
         if (!allFields.length) return null;
         const nCols = Math.max(1, sec.columns.length);

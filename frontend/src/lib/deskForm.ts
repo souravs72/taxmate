@@ -54,7 +54,7 @@ export function useDeskForm(doctype: string, name: string | undefined) {
   const existing = useDoc<Record<string, unknown>>(
     doctype,
     isNew ? undefined : name,
-    isNew ? null : name,
+    isNew ? null : undefined,
     { isPaused: () => isNew },
   );
   const create = useInsert();

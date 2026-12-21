@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
@@ -8,7 +9,6 @@ import { parseNum } from "../../lib/format";
 import { t } from "../../i18n/strings";
 import { Card, CheckField, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import DocHistory from "../../components/DocHistory";
-import DocTabShell from "../../components/DocTabShell";
 import LinkField from "../../components/LinkField";
 
 const COMMON_UOMS = ["Nos", "Unit", "Box", "Set", "Pair", "Kg", "g", "Litre", "Ltr", "Meter", "m", "Dozen", "Hour", "Day"];
@@ -63,6 +63,7 @@ export default function ItemForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
+  const extra = useExtraFields();
   const existing = useDoc<ItemDoc>(DT.item, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
   });
@@ -118,7 +119,7 @@ export default function ItemForm() {
     custom_company: "",
     stock_uom: "Nos",
     brand: "",
-    is_stock_item: 0 as 0 | 1,
+    is_stock_item: 1 as 0 | 1,
     is_sales_item: 1 as 0 | 1,
     is_purchase_item: 1 as 0 | 1,
     default_warehouse: "",
@@ -133,7 +134,7 @@ export default function ItemForm() {
     variant_attributes: [] as string[],
     description: "",
     valuation_method: "",
-    uae_item_type: "Service",
+    uae_item_type: "",
     is_zero_rated: 0 as 0 | 1,
     is_exempt: 0 as 0 | 1,
     hs_code: "",
@@ -261,6 +262,7 @@ export default function ItemForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         disabled: form.disabled,
         item_code: form.item_code,
         item_name: form.item_name,
@@ -362,6 +364,84 @@ export default function ItemForm() {
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
+  const conversions = (
+      <Card title={t("item.uomConversions")}>
+        <p style={{ color: "var(--faint)", fontSize: 12, marginBottom: 8 }}>
+          {t("item.uom.factorHint")
+            .replace("{uom}", t("item.uom.exampleUom"))
+            .replace("{stockUom}", form.stock_uom || t("item.uom.stockUomWord"))}
+        </p>
+        {uomRows.length === 0 ? (
+          <p style={{ color: "var(--faint)", marginBottom: 8 }}>{t("item.uomConversions")}: —</p>
+        ) : (
+          <table className="data-table" style={{ marginBottom: 8 }}>
+            <thead>
+              <tr>
+                <th>{t("item.uom.uom")}</th>
+                <th>{t("item.uom.factor")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {uomRows.map((r) => (
+                <tr key={r._key}>
+                  <td>
+                    <select
+                      className="ctl"
+                      value={r.uom}
+                      onChange={(e) =>
+                        setUomRows((rs) =>
+                          rs.map((row) => row._key === r._key ? { ...row, uom: e.target.value } : row)
+                        )
+                      }
+                    >
+                      <option value="" />
+                      {(uoms.data ?? []).map((u) => (
+                        <option key={u.name} value={u.name}>{u.name}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      className="ctl"
+                      type="number"
+                      min={0.0001}
+                      step={0.001}
+                      value={r.conversion_factor}
+                      onChange={(e) =>
+                        setUomRows((rs) =>
+                          rs.map((row) => row._key === r._key ? { ...row, conversion_factor: Number(e.target.value) } : row)
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      aria-label={t("common.remove")}
+                      onClick={() => setUomRows((rs) => rs.filter((row) => row._key !== r._key))}
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() =>
+            setUomRows((rs) => [...rs, { _key: newUomKey(), uom: "", conversion_factor: 1 }])
+          }
+        >
+          {t("item.addUom")}
+        </button>
+      </Card>
+  );
+
   return (
     <>
       <PageHead
@@ -379,8 +459,16 @@ export default function ItemForm() {
         }
       />
 
-      <DocTabShell editDetails doctype={DT.item} name={isNew ? "" : name} doc={existing.data as unknown as Record<string, unknown> | undefined}>
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs
+        doctype={DT.item}
+        name={isNew ? "" : name}
+        doc={{ ...(existing.data as Record<string, unknown>), ...form }}
+        managed={[...Object.keys(form), ..."taxes attributes barcodes reorder_levels uoms item_defaults".split(" ")]}
+        panels={{ uom_tab: conversions }}
+        extra={extra}
+        busy={busy}
+      >
       <Card title={t("item.identity")}>
         <div className="grid2">
           <Field label={t("item.col.code")} required>
@@ -538,6 +626,7 @@ export default function ItemForm() {
           )}
           <Field label={t("item.kind")} required>
             <select className="ctl" value={form.uae_item_type} onChange={(e) => set("uae_item_type", e.target.value)}>
+              <option value="" />
               <option value="Goods">{t("item.goods")}</option>
               <option value="Service">{t("item.service")}</option>
               <option value="Both">{t("item.both")}</option>
@@ -653,81 +742,7 @@ export default function ItemForm() {
           </div>
         </Card>
       )}
-      <Card title={t("item.uomConversions")}>
-        <p style={{ color: "var(--faint)", fontSize: 12, marginBottom: 8 }}>
-          {t("item.uom.factorHint")
-            .replace("{uom}", t("item.uom.exampleUom"))
-            .replace("{stockUom}", form.stock_uom || t("item.uom.stockUomWord"))}
-        </p>
-        {uomRows.length === 0 ? (
-          <p style={{ color: "var(--faint)", marginBottom: 8 }}>{t("item.uomConversions")}: —</p>
-        ) : (
-          <table className="data-table" style={{ marginBottom: 8 }}>
-            <thead>
-              <tr>
-                <th>{t("item.uom.uom")}</th>
-                <th>{t("item.uom.factor")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {uomRows.map((r) => (
-                <tr key={r._key}>
-                  <td>
-                    <select
-                      className="ctl"
-                      value={r.uom}
-                      onChange={(e) =>
-                        setUomRows((rs) =>
-                          rs.map((row) => row._key === r._key ? { ...row, uom: e.target.value } : row)
-                        )
-                      }
-                    >
-                      <option value="" />
-                      {(uoms.data ?? []).map((u) => (
-                        <option key={u.name} value={u.name}>{u.name}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      className="ctl"
-                      type="number"
-                      min={0.0001}
-                      step={0.001}
-                      value={r.conversion_factor}
-                      onChange={(e) =>
-                        setUomRows((rs) =>
-                          rs.map((row) => row._key === r._key ? { ...row, conversion_factor: Number(e.target.value) } : row)
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      onClick={() => setUomRows((rs) => rs.filter((row) => row._key !== r._key))}
-                    >
-                      ×
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() =>
-            setUomRows((rs) => [...rs, { _key: newUomKey(), uom: "", conversion_factor: 1 }])
-          }
-        >
-          {t("item.addUom")}
-        </button>
-      </Card>
-      </DocTabShell>
+      </TransactionTabs>
     </>
   );
 }

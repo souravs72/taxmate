@@ -44,9 +44,13 @@ class TestSupplierFormParity(IntegrationTestCase):
 		desk = {
 			df.fieldname
 			for df in meta.fields
-			if df.fieldname and not df.hidden and df.fieldtype not in _LAYOUT_ONLY
+			if df.fieldname
+			and not df.hidden
+			and df.fieldtype not in _LAYOUT_ONLY
+			and (df.permlevel or 0) in set(meta.get_permlevel_access("read")) | {0}
 		}
-		self.assertFalse(desk - _layout_fields(form_layout.get("Supplier")))
+		layout = form_layout.get("Supplier")
+		self.assertEqual(desk, _layout_fields(layout))
 
 	def test_mandatory_flags_match_desk(self):
 		meta = frappe.get_meta("Supplier")

@@ -1,3 +1,4 @@
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 /**
  * Quotation create/edit. Catalog party/item/tax preview.
  * Routes: /quotations/new, /quotations/:name/edit
@@ -54,6 +55,7 @@ export default function QuotationForm() {
   const stock = useItemQtyCheck(company);
 
   const existing = useDoc<Doc>(DT.quotation, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
+  const extra = useExtraFields();
   const create = useInsert();
   const update = useSave();
   const submitCall = useFrappePostCall(METHOD.submit);
@@ -213,6 +215,7 @@ export default function QuotationForm() {
     setBusy(true); setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         quotation_to: "Customer",
         party_name: customer,
         transaction_date: txDate,
@@ -273,6 +276,14 @@ export default function QuotationForm() {
         }
       />
       {(saveError || txn.pricingError || txn.partyCall.error) && <ErrorBox error={saveError || txn.pricingError || txn.partyCall.error} />}
+      <TransactionTabs
+        doctype={DT.quotation}
+        name={isNew ? "" : name}
+        doc={{ ...existing.data, company, quotation_to: "Customer", party_name: customer }}
+        managed={"items currency conversion_rate taxes_and_charges contact_person customer customer_address selling_price_list shipping_address_name vat_emirate additional_discount_percentage apply_discount_on discount_amount payment_terms_template payment_schedule quotation_to party_name transaction_date valid_till company_address tc_name".split(" ")}
+        extra={extra}
+        busy={busy}
+      >
       <FormLayout
         aside={
           <>
@@ -429,6 +440,7 @@ export default function QuotationForm() {
           />
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }
