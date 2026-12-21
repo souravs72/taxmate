@@ -1,4 +1,5 @@
 - [x] Audit role combinations, lists and forms
 - [x] Correct shared metadata, navigation and grid rendering
 - [x] Run local unit, browser and integration tests
-- [ ] Verify the merged build on production
+- [x] Verify the merged build on production
+- [x] Preview saved Pricing Rule help, pricing, Lead panels, tax template rows and VAT preparation against live Desk metadata

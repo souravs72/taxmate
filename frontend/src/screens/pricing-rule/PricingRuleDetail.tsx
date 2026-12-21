@@ -10,6 +10,7 @@ import { canWrite } from "../../lib/roles";
 import { t } from "../../i18n/strings";
 import { Loading, ErrorBox, PageHead } from "../../components/ui";
 import DocHistory from "../../components/DocHistory";
+import PricingHelp from "./PricingHelp";
 import DocTabShell from "../../components/DocTabShell";
 
 type Doc = {
@@ -58,7 +59,7 @@ export default function PricingRuleDetail() {
         }
       />
 
-      <DocTabShell doctype={DT.pricingRule} name={name} doc={d as unknown as Record<string, unknown>}>
+      <DocTabShell tabPanels={{ help_section: <PricingHelp /> }} doctype={DT.pricingRule} name={name} doc={d as unknown as Record<string, unknown>}>
       </DocTabShell>
     </>
   );

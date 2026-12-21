@@ -8,6 +8,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
+import DeskControl from "../../components/DeskControl";
+import { useDocLayout } from "../../lib/docLayout";
+import { fieldVisible } from "../../lib/dependsOn";
 import { DT } from "../../lib/frappe";
 import { useDoc, useDocList, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
@@ -24,7 +28,7 @@ const CHARGE_TYPES = [
   "On Item Quantity",
 ];
 
-type TaxRow = {
+type TaxRow = Record<string, unknown> & {
   _key: string;
   charge_type: string;
   account_head: string;
@@ -65,7 +69,21 @@ export default function TaxTemplateForm() {
   const session = useSession();
   const company = session.company || "";
 
-  const existing = useDoc<Doc>(dt, isNew ? undefined : name, isNew ? null : name, {
+  const extra = useExtraFields();
+  const { layout } = useDocLayout(dt);
+  const rowFields = layout?.tabs.flatMap(tab => tab.sections ?? [])
+    .flatMap(section => section.columns.flat()).find(field => field.fieldname === "taxes")?.row_fields ?? [];
+  const detailFields: LineField<TaxRow>[] = rowFields
+    .filter(field => !["charge_type", "account_head", "rate", "description"].includes(field.fieldname))
+    .map(field => ({
+      key: field.fieldname,
+      label: field.label,
+      slot: "detail",
+      when: row => fieldVisible(field.depends_on, row),
+      render: row => <DeskControl field={field} doc={row} disabled={busy}
+        onChange={(key, value) => setRow(row._key, key, value)} />,
+    }));
+  const existing = useDoc<Doc>(dt, isNew ? undefined : name, isNew ? null : undefined, {
     isPaused: () => isNew,
   });
 
@@ -98,6 +116,7 @@ export default function TaxTemplateForm() {
     setRows(
       (d.taxes ?? []).length > 0
         ? (d.taxes ?? []).map((r) => ({
+            ...r,
             _key: newKey(),
             charge_type: r.charge_type || "On Net Total",
             account_head: r.account_head || "",
@@ -108,7 +127,7 @@ export default function TaxTemplateForm() {
     );
   }, [existing.data]);
 
-  const setRow = (key: string, field: keyof TaxRow, value: string | number) =>
+  const setRow = (key: string, field: string, value: unknown) =>
     setRows((rs) => rs.map((r) => (r._key === key ? { ...r, [field]: value } : r)));
 
   const addRow = () => setRows((rs) => [...rs, emptyRow()]);
@@ -123,6 +142,7 @@ export default function TaxTemplateForm() {
     setSaveError(null);
     try {
       const payload = {
+        ...extra.payload,
         title,
         company,
         is_default: isDefault,
@@ -163,6 +183,9 @@ export default function TaxTemplateForm() {
         title={isNew ? t("tx.newTitle") : title || name}
       />
       {saveError && <ErrorBox error={saveError} />}
+      <TransactionTabs doctype={dt} name={isNew ? "" : name} busy={busy} extra={extra}
+        doc={{ ...existing.data, title, company, disabled, is_default: isDefault }}
+        managed={["title", "disabled", "is_default", "taxes"]}>
       <FormLayout>
         <Card>
           <div className="fg">
@@ -266,6 +289,7 @@ export default function TaxTemplateForm() {
                   />
                 ),
               },
+              ...detailFields,
             ] as LineField<TaxRow>[]}
           />
         </Card>
@@ -283,6 +307,7 @@ export default function TaxTemplateForm() {
           ready={ready}
         />
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }

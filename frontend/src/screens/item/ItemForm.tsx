@@ -1,3 +1,4 @@
+import ItemPrices from "./ItemPrices";
 import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -465,7 +466,7 @@ export default function ItemForm() {
         name={isNew ? "" : name}
         doc={{ ...(existing.data as Record<string, unknown>), ...form }}
         managed={[...Object.keys(form), ..."taxes attributes barcodes reorder_levels uoms item_defaults".split(" ")]}
-        panels={{ uom_tab: conversions }}
+        panels={{ uom_tab: conversions, pricing_tab: isNew ? null : <ItemPrices item={name} uom={form.stock_uom} /> }}
         extra={extra}
         busy={busy}
       >
