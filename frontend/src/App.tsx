@@ -316,6 +316,8 @@ export default function App() {
           <Route path="/warehouses/:name" element={<WarehouseDetail />} />
           <Route path="/tax-templates" element={<TaxTemplateList />} />
           <Route path="/tax-templates/:kind/:name" element={<TaxTemplateDetail />} />
+          <Route path="/item-prices/new" element={<MasterDetail key="new-price" doctype={DT.itemPrice} routeBase="/catalogue/items" title="Item Prices" />} />
+          <Route path="/item-prices/:name" element={<MasterDetail key="saved-price" doctype={DT.itemPrice} routeBase="/catalogue/items" title="Item Prices" />} />
           <Route path="/catalogue/items" element={<ItemList />} />
           <Route path="/catalogue/items/:name" element={<ItemForm />} />
           <Route path="/catalogue/item-groups" element={<ItemGroupList />} />

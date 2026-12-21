@@ -2,6 +2,7 @@
  * LeadDetail — Phase 21. Lead detail + convert to Customer.
  * Callers: App.tsx /leads/:name
  */
+import { LeadActivities, LeadNotes } from "./LeadPanels";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -17,7 +18,7 @@ import { CreateMenu } from "../../components/ActionMenu";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
 
-type Doc = { name: string; lead_name?: string; company_name?: string; email_id?: string; mobile_no?: string; status?: string; city?: string; country?: string };
+type Doc = { notes?: React.ComponentProps<typeof LeadNotes>["notes"]; name: string; lead_name?: string; company_name?: string; email_id?: string; mobile_no?: string; status?: string; city?: string; country?: string };
 
 function leadPill(status?: string): string {
   if (status === "Converted") return "p-done";
@@ -110,7 +111,10 @@ export default function LeadDetail() {
         <Pill cls={leadPill(data.status)}>{tStatus(data.status || "Open")}</Pill>
       </PageHead>
 
-      <DocTabShell doctype={DT.lead} name={name} doc={data as unknown as Record<string, unknown>}>
+      <DocTabShell tabPanels={{
+        activities_tab: <LeadActivities name={name} />,
+        notes_tab: <LeadNotes notes={data.notes} />,
+      }} doctype={DT.lead} name={name} doc={data as unknown as Record<string, unknown>}>
         {(actionError || opportunity.error) ? <ErrorBox error={actionError || opportunity.error} /> : null}
       </DocTabShell>
     </>

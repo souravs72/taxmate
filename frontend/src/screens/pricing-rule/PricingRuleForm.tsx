@@ -2,6 +2,7 @@
  * Pricing Rule form. Routes: /pricing-rules/new, /pricing-rules/:name/edit
  * API: insert/save on "Pricing Rule". Callers: App.tsx. Phase 9.
  */
+import PricingHelp from "./PricingHelp";
 import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useState, useEffect, useMemo } from "react";
 import { useLocation, useParams, useNavigate, Navigate } from "react-router-dom";
@@ -154,9 +155,7 @@ export default function PricingRuleForm() {
       />
       {saveError && <ErrorBox error={saveError} />}
       <TransactionTabs
-        panels={{ help_section: <Card title={t("nav.pricingRules")}>
-          <p>{t("pricing.helpRate")}</p><p>{t("pricing.helpPriority")}</p>
-        </Card> }}
+        panels={{ help_section: <PricingHelp /> }}
         doctype={DT.pricingRule}
         name={isNew ? "" : name}
         doc={{ ...(existing.data as Record<string, unknown>), apply_on: applyOn, selling: 1, buying: 0, customer, rate_or_discount: rateOrDiscount }}

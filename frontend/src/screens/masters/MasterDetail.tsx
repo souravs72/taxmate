@@ -1,6 +1,6 @@
 import { useListViewSpec } from "../../lib/listMeta";
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDeskForm } from "../../lib/deskForm";
 import { useSession } from "../../lib/session";
 import { canWrite } from "../../lib/roles";
@@ -22,7 +22,13 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   const session = useSession();
   const { spec } = useListViewSpec(doctype);
 
-  const { isNew, existing, values, setValues, setField, save, busy, saveError } = useDeskForm(doctype, name);
+  const { isNew, existing, values, seed, setValues, setField, save, busy, saveError } = useDeskForm(doctype, name);
+  const [params] = useSearchParams();
+  useEffect(() => {
+    if (isNew && doctype === "Item Price") {
+      seed({ item_code: params.get("item_code"), uom: params.get("uom") });
+    }
+  }, [doctype, isNew, params, seed]);
   const [isEditing, setIsEditing] = useState(false);
   const writable = canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
     && !Number(values.docstatus);
@@ -49,7 +55,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     try {
       const doc = await save();
       setIsEditing(false);
-      nav(`${routeBase}/${encodeURIComponent(String(doc.name))}`);
+      nav(`${doctype === "Item Price" ? "/item-prices" : routeBase}/${encodeURIComponent(String(doc.name))}`);
     } catch {
       /* saveError displayed via ErrorBox */
     }

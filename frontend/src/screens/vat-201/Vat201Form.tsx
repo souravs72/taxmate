@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
-import { METHOD } from "../../lib/frappe";
+import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
+import { useInsert } from "../../lib/resource";
+import { DT, METHOD } from "../../lib/frappe";
 import { useSession } from "../../lib/session";
 import { toIsoDate } from "../../lib/format";
 import { t } from "../../i18n/strings";
@@ -23,6 +25,8 @@ function previousQuarter(): { start: string; end: string } {
 export default function Vat201Form() {
   const nav = useNavigate();
   const session = useSession();
+  const extra = useExtraFields();
+  const draft = useInsert();
   const defaults = previousQuarter();
   const create = useFrappePostCall<{ message: string }>(METHOD.getOrCreateVat201);
   const [periodStart, setPeriodStart] = useState(defaults.start);
@@ -30,16 +34,22 @@ export default function Vat201Form() {
   const [busy, setBusy] = useState(false);
 
   async function prepare() {
-    if (!session.company || !periodStart || !periodEnd) return;
+    if (busy || !session.company || !periodStart || !periodEnd) return;
     setBusy(true);
     try {
-      const res = await create.call({
+      const period = {
         company: session.company,
         period_start: periodStart,
         period_end: periodEnd,
-      });
-      const name = res?.message;
+      };
+      // Edited drafts must pass the controller's uniqueness checks. Never overwrite
+      // an existing filing when the user has typed additional values.
+      const name = Object.keys(extra.payload).length
+        ? String((await draft.createDoc(DT.vat201, { ...extra.payload, ...period })).name)
+        : (await create.call(period)).message;
       if (name) nav(`/vat-201/${encodeURIComponent(name)}`);
+    } catch {
+      // Each request exposes its error below.
     } finally {
       setBusy(false);
     }
@@ -65,6 +75,10 @@ export default function Vat201Form() {
         }
       />
       {create.error && <ErrorBox error={create.error} />}
+      {draft.error && <ErrorBox error={draft.error} />}
+      <TransactionTabs doctype={DT.vat201} name="" extra={extra} busy={busy}
+        doc={{ company: session.company, period_start: periodStart, period_end: periodEnd, status: "Draft" }}
+        managed={["period_start", "period_end", "status"]}>
       <FormLayout>
         <Card>
           <Field label={t("coa.company")} required>
@@ -80,6 +94,7 @@ export default function Vat201Form() {
           </Field>
         </Card>
       </FormLayout>
+      </TransactionTabs>
     </>
   );
 }
