@@ -91,6 +91,16 @@ def bucket_by_month(rows: list[dict], keys: list[str], date_field: str, value_fi
 	return [round(totals[k], 2) for k in keys]
 
 
+def open_invoice_filters(company: str, on: date) -> list:
+	"""Current outstanding invoice snapshot, including carried-forward invoices."""
+	return [
+		["company", "=", company],
+		["docstatus", "=", 1],
+		["posting_date", "<=", on],
+		["outstanding_amount", ">", 0],
+	]
+
+
 def invoice_balance(row: dict, company_currency: str) -> float | None:
 	"""Use the booked rate once, only for balances held in a foreign party account."""
 	cur = row.get("party_account_currency")
@@ -267,13 +277,14 @@ class _Ctx:
 		)
 		return {r.account: flt(r.dr) - flt(r.cr) for r in rows}
 
-	def _gl_daily(self, accounts: list[str]) -> list[dict]:
+	def _gl_daily(self, accounts: list[str], *, company_wide: bool = False) -> list[dict]:
 		if not accounts:
 			return []
 		return frappe.get_list(
 			"GL Entry",
 			filters=self._gl_filters(
-				[["account", "in", accounts], ["posting_date", "between", [self.series_start, self.on]]]
+				[["account", "in", accounts], ["posting_date", "between", [self.series_start, self.on]]],
+				company_wide=company_wide,
 			),
 			fields=["posting_date", {"SUM": "debit", "as": "dr"}, {"SUM": "credit", "as": "cr"}],
 			group_by="posting_date",
@@ -411,7 +422,15 @@ class _Ctx:
 			),
 			key=lambda x: -x["balance"],
 		)
-		return {"total": round(sum(bal.values()), 2), "accounts": out, "company_wide": True}
+		daily = self._gl_daily([a.name for a in accts], company_wide=True)
+		for row in daily:
+			row["v"] = flt(row.dr) - flt(row.cr)
+		return {
+			"total": round(sum(bal.values()), 2),
+			"accounts": out,
+			"company_wide": True,
+			"movement": bucket_by_month(daily, self.months, "posting_date", "v"),
+		}
 
 	def vat(self) -> dict | None:
 		"""The VAT 201 return the owner should be thinking about now.
@@ -470,7 +489,7 @@ class _Ctx:
 			return None
 		rows = frappe.get_list(
 			doctype,
-			filters=self._doc_filters(doctype, [["outstanding_amount", ">", 0]]),
+			filters=open_invoice_filters(self.company, self.on),
 			fields=[
 				"due_date",
 				"party_account_currency",
@@ -483,14 +502,19 @@ class _Ctx:
 		)
 		currency = frappe.get_cached_value("Company", self.company, "default_currency")
 		buckets = dict.fromkeys(AGE_BUCKETS, 0.0)
+		due_soon = 0.0
 		for r in rows:
 			value = invoice_balance(r, currency)
 			if value is None:
 				return None
-			buckets[age_bucket(getdate(r.due_date) if r.due_date else None, self.on)] += value
+			due = getdate(r.due_date) if r.due_date else None
+			buckets[age_bucket(due, self.on)] += value
+			if due and self.on <= due <= self.on + timedelta(days=6):
+				due_soon += value
 		total = sum(buckets.values())
 		return {
 			"total": round(total, 2),
+			"due_soon": round(due_soon, 2),
 			"overdue": round(total - buckets["current"], 2),
 			"buckets": [round(buckets[k], 2) for k in AGE_BUCKETS],
 		}
@@ -601,12 +625,20 @@ class _Ctx:
 			return []
 		rows = frappe.get_list(
 			"Sales Invoice",
-			filters=self._doc_filters(
-				"Sales Invoice",
-				[["outstanding_amount", ">", 0], ["due_date", "is", "set"], ["due_date", "<", self.on]],
-			),
-			fields=["name", "customer", "customer_name", "due_date", "outstanding_amount", "party_account_currency"],
-			order_by="outstanding_amount desc",
+			filters=[
+				*open_invoice_filters(self.company, self.on),
+				["due_date", "is", "set"],
+				["due_date", "<", self.on],
+			],
+			fields=[
+				"name",
+				"customer",
+				"customer_name",
+				"due_date",
+				"outstanding_amount",
+				"party_account_currency",
+			],
+			order_by="due_date asc, name asc",
 			limit=5,
 		)
 		return [
@@ -626,15 +658,18 @@ class _Ctx:
 			return []
 		rows = frappe.get_list(
 			"Purchase Invoice",
-			filters=self._doc_filters(
-				"Purchase Invoice",
-				[
-					["outstanding_amount", ">", 0],
-					["due_date", "is", "set"],
-					["due_date", "between", [self.on, self.on + timedelta(days=6)]],
-				],
-			),
-			fields=["name", "supplier", "supplier_name", "due_date", "outstanding_amount", "party_account_currency"],
+			filters=[
+				*open_invoice_filters(self.company, self.on),
+				["due_date", "between", [self.on, self.on + timedelta(days=6)]],
+			],
+			fields=[
+				"name",
+				"supplier",
+				"supplier_name",
+				"due_date",
+				"outstanding_amount",
+				"party_account_currency",
+			],
 			order_by="due_date asc",
 			limit=5,
 		)
@@ -663,6 +698,7 @@ class _Ctx:
 					["docstatus", "<", 2],
 					["deadline_status", "!=", "Filed"],
 					["filing_due_date", "is", "set"],
+					*([["status", "!=", "Filed"]] if kind == "vat" else []),
 				],
 				fields=[
 					"name",
@@ -671,6 +707,7 @@ class _Ctx:
 					"filing_due_date",
 					"deadline_status",
 					amount_field,
+					*(["status", "tax_currency"] if kind == "vat" else []),
 				],
 				order_by="filing_due_date asc",
 				limit=3,
@@ -678,6 +715,7 @@ class _Ctx:
 			for r in rows:
 				row = _filing_row(r, self.on, amount_field)
 				row["kind"] = kind
+				row["currency"] = r.get("tax_currency")
 				out.append(row)
 		return sorted(out, key=lambda r: r["due_date"])[:3]
 

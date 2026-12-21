@@ -116,25 +116,8 @@
   --track: #1E293B;
 }
 
-/* Dashboard palette, scoped to the dashboard and its navigation. */
-.app:has(.odash) {
-  color-scheme: light dark;
-  --bg: light-dark(#edf2ef, #101a1b);
-  --surface: light-dark(#fbfcfa, #182526);
-  --sunk: light-dark(#e9efeb, #202f30);
-  --hover: light-dark(#e5efe9, #263b37);
-  --input: var(--surface);
-  --text: light-dark(#172b29, #edf3ef);
-  --muted: light-dark(#455d56, #a7bbb3);
-  --faint: var(--muted);
-  --border: light-dark(#d2ded7, #344743);
-  --border-2: light-dark(#a3b7ab, #5c746a);
-  --brand: light-dark(#07584e, #a2e0cc);
-  --brand-hover: light-dark(#06453d, #bdefde);
-  --brand-ink: light-dark(#ffffff, #102923);
-  --brand-soft: light-dark(#dfeee6, #26433a);
-  --brand-line: var(--border-2);
-  --track: var(--sunk);
+/* Dashboard financial data palette. Navigation, controls and surfaces use app tokens. */
+.odash {
   --fin-panel: #102d2b;
   --fin-ink: #f3f7f2;
   --fin-caption: #bbd1c7;
@@ -147,6 +130,7 @@
   --fin-expense: light-dark(#99652e, #dfb17a);
   --fin-line: light-dark(#173d39, #edf3ef);
   --fin-shadow: light-dark(rgb(23 52 43 / 7%), rgb(0 0 0 / 15%));
+  color-scheme: light dark;
 }
-:root[data-theme="light"] .app:has(.odash) { color-scheme: light; }
-:root[data-theme="dark"] .app:has(.odash) { color-scheme: dark; }
+:root[data-theme="light"] .odash { color-scheme: light; }
+:root[data-theme="dark"] .odash { color-scheme: dark; }

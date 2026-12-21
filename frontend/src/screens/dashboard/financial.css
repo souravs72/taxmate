@@ -444,20 +444,6 @@
 .odash .cd-stack {
 	overflow-wrap: break-word;
 }
-.fin-breakdown > div {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 14px;
-	padding: 8px 0;
-}
-.fin-breakdown > div:nth-child(odd) {
-	font-weight: 650;
-}
-.fin-breakdown > div:last-child {
-	border-top: 1px solid var(--border);
-	font-size: 16px;
-}
 .fin-stack {
 	display: grid;
 	gap: 16px;
@@ -557,13 +543,6 @@
 	}
 }
 
-.app:has(.odash) {
-	background: var(--bg);
-	color: var(--text);
-}
-.app:has(.odash) .rail {
-	background: var(--sunk);
-}
 .odash .phead h1 {
 	font-size: 1.75rem;
 	letter-spacing: -0.035em;
@@ -647,11 +626,6 @@
 		flex-basis: 100%;
 	}
 }
-@media (prefers-reduced-motion: reduce) {
-	.odash .od-body {
-		transition: none;
-	}
-}
 
 .odash [id^="fin-fix-"] {
 	scroll-margin-block-start: 82px;
@@ -664,5 +638,51 @@
 	.odash .phead h1 {
 		text-wrap: pretty;
 		line-height: 1.23;
+	}
+}
+
+.odash .fin-scope {
+	margin: 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+.odash .fin-secondary > summary {
+	cursor: pointer;
+	min-block-size: 44px;
+	padding: 12px 16px;
+	color: var(--muted);
+	border-block-start: 1px solid var(--border);
+	font-weight: 600;
+}
+.odash .fin-secondary > summary:hover { background: var(--hover); }
+.odash .fin-secondary > summary:focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+	.odash .fin-reconcile {
+		gap: 0;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		overflow: hidden;
+	}
+	.odash .fin-reconcile > button {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		min-block-size: 48px;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.odash .fin-reconcile > button + button {
+		border-block-start: 1px solid var(--border);
+	}
+	.odash .fin-reconcile strong {
+		margin: 0;
+		font-size: 14px;
+		text-align: end;
 	}
 }

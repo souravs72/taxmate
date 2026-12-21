@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from taxmate.api.owner_dashboard import (
 	PERIODS,
+	_Ctx,
 	age_bucket,
 	bucket_by_month,
 	get_owner_dashboard,
@@ -68,6 +70,29 @@ class TestHelpers(unittest.TestCase):
 		for rate in (None, 0, -1):
 			row = {"party_account_currency": "USD", "conversion_rate": rate, "v": 100}
 			self.assertIsNone(invoice_balance(row, "AED"))
+
+	def test_ageing_is_company_wide_and_includes_upcoming_opening_invoices(self):
+		ctx = _Ctx.__new__(_Ctx)
+		ctx.company, ctx.cost_center, ctx.on = "Example", "Branch", D(2026, 9, 21)
+		rows = [
+			frappe._dict(due_date=D(2026, 9, 20), v=100, party_account_currency="AED"),
+			frappe._dict(due_date=D(2026, 9, 21), v=100, party_account_currency="USD", conversion_rate=3.67),
+			frappe._dict(due_date=D(2026, 9, 27), v=50, party_account_currency="AED"),
+			frappe._dict(due_date=D(2026, 9, 28), v=75, party_account_currency="AED"),
+			frappe._dict(due_date=None, v=25, party_account_currency="AED"),
+		]
+		with (
+			patch.object(ctx, "_can", return_value=True),
+			patch.object(frappe, "get_cached_value", return_value="AED"),
+			patch.object(frappe, "get_list", return_value=rows) as get_list,
+		):
+			amounts = ctx.ageing("Purchase Invoice")
+
+		fields = {f[0] for f in get_list.call_args.kwargs["filters"]}
+		self.assertEqual(fields, {"company", "docstatus", "posting_date", "outstanding_amount"})
+		self.assertEqual(amounts["overdue"], 100)
+		self.assertEqual(amounts["due_soon"], 417)
+		self.assertEqual(amounts["total"], 617)
 
 	def test_month_keys(self):
 		keys = month_keys(D(2026, 1, 5))

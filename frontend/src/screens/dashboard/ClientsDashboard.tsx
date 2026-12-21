@@ -235,6 +235,7 @@ export default function ClientsDashboard() {
     session.user ? "clients-dashboard-"+session.user : null,
   );
   const d = res.data?.message;
+  const comparableCurrency = useMemo(() => portfolioCurrency(d?.rows ?? []), [d?.rows]);
 
   const [tile, setTile] = useState<TileKey | "">("");
   const [status, setStatus] = useState<Status | "">("");
@@ -273,14 +274,14 @@ export default function ClientsDashboard() {
     });
     /* "Most urgent" is the order the server gave us — it owns that rule.
        The rest are plain field sorts, which are presentation. */
-    if (sort === "urgency") return kept;
+    if (sort === "urgency" || (sort === "receivables" && !comparableCurrency)) return kept;
     const by: Record<string, (a: Row, b: Row) => number> = {
       name: (a, b) => a.label.localeCompare(b.label),
       vat: (a, b) => (a.vat?.days ?? Infinity) - (b.vat?.days ?? Infinity),
-      receivables: (a, b) => (b.receivable?.overdue ?? 0) - (a.receivable?.overdue ?? 0),
+      receivables: (a, b) => (b.receivable?.overdue ?? -1) - (a.receivable?.overdue ?? -1),
     };
     return by[sort] ? [...kept].sort(by[sort]) : kept;
-  }, [d?.rows, tile, status, staff, q, sort]);
+  }, [d?.rows, tile, status, staff, q, sort, comparableCurrency]);
 
   async function open(row: Row) {
     if (busy || row.error) return;
@@ -354,7 +355,7 @@ export default function ClientsDashboard() {
               </button>
             ))}
           </div>
-          <Tiles currency={portfolioCurrency(d.rows)} totals={d.totals} th={d.thresholds} month={d.month} active={tile}
+          <Tiles currency={comparableCurrency} totals={d.totals} th={d.thresholds} month={d.month} active={tile}
             onPick={(k) => { setTile(tile === k ? "" : k); setStatus(""); }} />
 
           <FilterBar>
@@ -378,13 +379,13 @@ export default function ClientsDashboard() {
               options={staffOptions}
             />
             <SelectFilter
-              value={sort}
+              value={sort === "receivables" && !comparableCurrency ? "urgency" : sort}
               onChange={(v) => setSort(v || "urgency")}
               allLabel={t("cd.sort.urgency")}
               label={t("cd.sortBy")}
               options={[
                 { value: "vat", label: t("cd.sort.vat") },
-                { value: "receivables", label: t("cd.sort.receivables") },
+                ...(comparableCurrency ? [{ value: "receivables", label: t("cd.sort.receivables") }] : []),
                 { value: "name", label: t("cd.sort.name") },
               ]}
             />
@@ -444,12 +445,11 @@ function Tiles({
   active: TileKey | "";
   onPick: (key: TileKey) => void;
 }) {
-  const tiles: { key: TileKey; label: string; big: React.ReactNode; sub: string }[] = [
+  const tiles: { key: TileKey; label: string; big: React.ReactNode; sub?: string }[] = [
     {
       key: "vat",
       label: fill(t("cd.tile.vat"), { n: th.vat_due_soon_days }),
-      big: totals.vat.clients,
-      sub: fill(t("cd.tile.clients"), { n: totals.vat.clients }),
+      big: fill(t("cd.tile.clients"), { n: totals.vat.clients }),
     },
     {
       key: "bank",
@@ -460,8 +460,7 @@ function Tiles({
     {
       key: "einvoice",
       label: t("cd.tile.einvoice"),
-      big: totals.einvoice.clients,
-      sub: fill(t("cd.tile.clients"), { n: totals.einvoice.clients }),
+      big: fill(t("cd.tile.clients"), { n: totals.einvoice.clients }),
     },
     {
       key: "receivables",
@@ -492,7 +491,7 @@ function Tiles({
         >
           <span className="cd-tile-lbl">{x.label}</span>
           <span className="cd-tile-big num">{x.big}</span>
-          <span className="cd-tile-sub">{x.sub}</span>
+          {x.sub && <span className="cd-tile-sub">{x.sub}</span>}
         </button>
       ))}
     </div>

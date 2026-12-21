@@ -96,12 +96,8 @@ type Payload = {
     accepted: number; pending: number; rejected: number; failed: number;
     issues: { log: string; status: "Rejected" | "Failed"; doctype: string; name: string; error: string; retries: number; auto_retry: boolean }[];
   };
-  activity: {
-    doctype: string; name: string; verb: "submitted" | "cancelled" | "amended"; when: string; user: string;
-    party: string | null; amount: number; posting_date: string | null; in_filed_period: string | null; frozen: boolean;
-  }[];
   calendar: (
-    | { kind: "vat" | "ct"; name: string; period_start: string | null; period_end: string | null; due_date: string; days: number | null; status?: string; amount: number; draft_status?: string }
+    | { kind: "vat" | "ct"; name: string; period_start: string | null; period_end: string | null; due_date: string; days: number | null; status?: string; amount: number; currency?: string | null; draft_status?: string }
     | { kind: "ubo"; name: string; status: string; last_reviewed: string | null; owners: number }
     | { kind: "readiness"; done: number; total: number; missing: string[] }
   )[];
@@ -201,11 +197,10 @@ export default function AccountantDashboard() {
         actions={canWrite(session) &&
           <>
             <span className="dash-acts-sec">
-              <button type="button" className="btn ghost" onClick={openBankRec}>{t("ad.reconcileBank")}</button>
               <button type="button" className="btn ghost" onClick={() => nav("/journals/new")}>{t("ad.journal")}</button>
             </span>
             <span className="dash-acts-pri">
-              <button type="button" className="btn" onClick={() => nav("/invoices/new")}>{t("hub.newSale")}</button>
+              <button type="button" className="btn" onClick={openBankRec}>{t("ad.reconcileBank")}</button>
             </span>
           </>
         }
@@ -236,10 +231,9 @@ export default function AccountantDashboard() {
             <PartyAgeCard title={t("ad.apBySupplier")} col={t("ad.supplier")} data={d.ageing.payable} base="/suppliers" link={t("od.viewAp")} to="/payables" />
           </div>
           <div className="od-row od-row-1-1">
-            <EInvoiceCard data={d.einvoice} onChange={() => void res.mutate()} />
-            <ActivityCard rows={d.activity} cur={cur} />
+            {d.einvoice && <EInvoiceCard data={d.einvoice} onChange={() => void res.mutate()} />}
+            <CalendarCard items={d.calendar} cur={cur} />
           </div>
-          <CalendarCard items={d.calendar} cur={cur} />
         </div>
       )}
     </div>
@@ -337,11 +331,6 @@ function Queues({ d, cur }: { d: Payload; cur: string }) {
       go: () => scrollTo("ad-einv"),
     },
     {
-      key: "data", tone: "warn", value: q.data?.count ?? null, label: t("ad.q.data"),
-      sub: q.data ? fill(t("ad.q.dataSub"), { n: q.data.checks }) : t("od.noAccess"),
-      go: () => scrollTo("ad-fixes"),
-    },
-    {
       key: "late", tone: "info", value: q.late?.count ?? null, label: fill(t("ad.q.late"), { n: 60 }),
       sub: q.late ? (q.late.count ? fill(t("ad.q.lateSub"), { v: amt(cur, q.late.amount), n: q.late.oldest_days ?? 0 }) : t("ad.none")) : t("od.noAccess"),
       go: () => nav("/receivables"),
@@ -350,7 +339,7 @@ function Queues({ d, cur }: { d: Payload; cur: string }) {
 
   /* Only surface queues that need attention — zero tiles just add clutter. */
   const open = tiles.filter((tl) => (tl.value ?? 0) > 0);
-  if (open.length === 1 && open[0].key === "data" && d.fixes?.count) return null;
+  if (!open.length && d.fixes?.count) return null;
   if (!open.length && tiles.some(tile => tile.value == null)) return <p>{t("fin.limited")}</p>;
   if (open.length === 0) {
     return (
@@ -379,7 +368,7 @@ function MonthBar({ d, onPick }: { d: Payload; onPick: (key: string) => void }) 
   const m = d.months.find((x) => x.key === d.month) ?? d.months[d.months.length - 1];
   const end = new Date(`${m.end}T00:00:00`);
   const today = new Date(`${d.today}T00:00:00`);
-  const left = Math.round((end.getTime() - today.getTime()) / 86400000);
+  const left = Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
   return (
     <div className="card ad-month">
       <span className="od-flabel">{t("ad.period")}</span>
@@ -392,7 +381,7 @@ function MonthBar({ d, onPick }: { d: Payload; onPick: (key: string) => void }) 
         ))}
       </div>
       <span className="ad-month-t">
-        {m.state === "locked" ? t("ad.m.locked") : m.state === "open" ? fill(t("ad.m.open"), { n: Math.max(left, 0) }) : t("ad.m.unlocked")}
+        {m.state === "locked" ? t("ad.m.locked") : m.state === "open" ? left === 0 ? t("fin.monthEndsToday") : fill(t("ad.m.open"), { n: left }) : t("ad.m.unlocked")}
       </span>
       <span className="ad-month-note">{t("ad.m.note")}</span>
       <Pill cls={m.state === "locked" ? "p-done" : m.state === "open" ? "p-open" : "p-warn"}>{t(`ad.m.state.${m.state}`)}</Pill>
@@ -443,6 +432,21 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
     }
   };
   const pct = c.total ? (c.done / c.total) * 100 : 0;
+  const renderStep = (s: Step) => {
+    const tx = stepText(s, cur);
+    const a = action(s);
+    return (
+      <div key={s.key} className="ad-step">
+        <span className={`ad-mark ${s.ok ? "ok" : "todo"}`} aria-label={s.ok ? t("ad.done") : t("ad.todo")}>{s.ok ? "✓" : "!"}</span>
+        <span className="ad-step-t">
+          <b>{tx.title}</b>
+          <span>{tx.sub}</span>
+        </span>
+        {a && writer && <button type="button" className="btn ghost sm" onClick={a.go}>{a.label}</button>}
+      </div>
+    );
+  };
+
   return (
     <section className="card ad-close" id="fin-close" tabIndex={-1}>
       <div className="chead">
@@ -455,22 +459,11 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
       <p className="od-cardsub ad-pad">
         {c.done === c.total ? t("ad.close.done") : fill(t("ad.close.left"), { n: c.total - c.done })}
       </p>
-      <div>
-        {[...c.steps].sort((a,b)=>Number(a.ok)-Number(b.ok)).map((s) => {
-          const tx = stepText(s, cur);
-          const a = action(s);
-          return (
-            <div key={s.key} className="ad-step">
-              <span className={`ad-mark ${s.ok ? "ok" : "todo"}`} aria-label={s.ok ? t("ad.done") : t("ad.todo")}>{s.ok ? "✓" : "!"}</span>
-              <span className="ad-step-t">
-                <b>{tx.title}</b>
-                <span>{tx.sub}</span>
-              </span>
-              {a && writer && <button type="button" className="btn ghost sm" onClick={a.go}>{a.label}</button>}
-            </div>
-          );
-        })}
-      </div>
+      {c.steps.filter(s => !s.ok).map(renderStep)}
+      {c.steps.some(s => s.ok) && <details className="fin-secondary">
+        <summary>{t("fin.reviewedSteps")}</summary>
+        {c.steps.filter(s => s.ok).map(renderStep)}
+      </details>}
     </section>
   );
 }
@@ -581,29 +574,33 @@ function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
   const nav = useNavigate();
   if (!health) return <Card title={t("ad.health")}><p className="od-note">{t("od.noAccess")}</p></Card>;
   const bad = health.filter((h) => !h.ok && !h.na).length;
+  const renderCheck = (h: Health) => (
+    <div key={h.key} className="ad-hrow">
+      <span className={`ad-hdot ${h.na ? "" : h.ok ? "ok" : "bad"}`} aria-hidden="true" />
+      <span className="ad-step-t">
+        <b>{t(`ad.h.${h.key}`)}</b>
+        <span className={h.ok || h.na ? "" : "od-bad"}>{healthText(h, cur)}</span>
+        {h.key === "after_filing" && !h.ok && (h.items ?? []).map((it) => {
+          const r = docRoute(it.doctype, it.name);
+          return r
+            ? <button key={it.name} type="button" className="ad-link mono" onClick={() => nav(r)}>{it.name} · {date(it.posting_date)}</button>
+            : <span key={it.name} className="mono">{it.name} · {date(it.posting_date)}</span>;
+        })}
+      </span>
+    </div>
+  );
+
   return (
     <section className="card" id="fin-health" tabIndex={-1}>
       <div className="chead">
         <h2>{t("ad.health")}</h2>
         <Pill cls={bad ? "p-overdue" : "p-done"}>{bad ? fill(t("ad.h.toFix"), { n: bad }) : t("ad.h.allClear")}</Pill>
       </div>
-      <div>
-        {[...health].sort((a,b)=>Number(a.ok)-Number(b.ok)).map((h) => (
-          <div key={h.key} className="ad-hrow">
-            <span className={`ad-hdot ${h.ok ? "ok" : "bad"}`} aria-hidden="true" />
-            <span className="ad-step-t">
-              <b>{t(`ad.h.${h.key}`)}</b>
-              <span className={h.ok ? "" : "od-bad"}>{healthText(h, cur)}</span>
-              {h.key === "after_filing" && !h.ok && (h.items ?? []).map((it) => {
-                const r = docRoute(it.doctype, it.name);
-                return r
-                  ? <button key={it.name} type="button" className="ad-link mono" onClick={() => nav(r)}>{it.name} · {date(it.posting_date)}</button>
-                  : <span key={it.name} className="mono">{it.name} · {date(it.posting_date)}</span>;
-              })}
-            </span>
-          </div>
-        ))}
-      </div>
+      {health.filter(h => !h.ok && !h.na).map(renderCheck)}
+      {health.some(h => h.ok || h.na) && <details className="fin-secondary">
+        <summary>{t("fin.reviewedChecks")}</summary>
+        {health.filter(h => h.ok || h.na).map(renderCheck)}
+      </details>}
     </section>
   );
 }
@@ -614,7 +611,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
   const openBankRec = useOpenBankRec();
   if (!banks) {
     return (
-      <section className="card" id="ad-bank">
+      <section className="card" id="ad-bank" tabIndex={-1}>
         <div className="chead"><h2>{t("ad.bank")}</h2></div>
         <div className="cbody"><p className="od-note">{t("od.noAccess")}</p></div>
       </section>
@@ -622,7 +619,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
   }
   if (banks.length === 0) {
     return (
-      <section className="card" id="ad-bank">
+      <section className="card" id="ad-bank" tabIndex={-1}>
         <div className="chead"><h2>{t("ad.bank")}</h2></div>
         <Empty label={t("ad.bank.none")} />
       </section>
@@ -635,7 +632,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
   const rows = (needsWork.length ? needsWork : banks.slice(0, 4)).slice(0, 6);
 
   return (
-    <section className="card" id="ad-bank">
+    <section className="card" id="ad-bank" tabIndex={-1}>
       <div className="chead">
         <h2>{t("ad.bank")}</h2>
         <button type="button" className="btn quiet sm" onClick={openBankRec}>
@@ -697,7 +694,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
 function UnallocCard({ data, cur }: { data: Payload["unallocated"]; cur: string }) {
   const nav = useNavigate();
   return (
-    <section className="card" id="ad-unalloc">
+    <section className="card" id="ad-unalloc" tabIndex={-1}>
       <div className="chead">
         <h2>{t("ad.unalloc")}</h2>
         <button type="button" className="btn quiet sm" onClick={() => nav("/payments")}>{t("dash.viewAll")}</button>
@@ -839,7 +836,7 @@ function EInvoiceCard({ data, onChange }: { data: Payload["einvoice"]; onChange:
     { key: "accepted", cls: "ok" }, { key: "pending", cls: "info" }, { key: "rejected", cls: "bad" }, { key: "failed", cls: "warn" },
   ];
   return (
-    <section className="card" id="ad-einv">
+    <section className="card" id="ad-einv" tabIndex={-1}>
       <div className="chead">
         <h2>{t("ad.einv")}</h2>
         <button type="button" className="btn quiet sm" onClick={() => nav("/e-invoice-log")}>{t("ad.einv.log")}</button>
@@ -882,52 +879,7 @@ function EInvoiceCard({ data, onChange }: { data: Payload["einvoice"]; onChange:
   );
 }
 
-/* ── Recent activity ─────────────────────────────────────────────────── */
-
-function initials(name: string): string {
-  return name.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
-}
-
-function whenText(iso: string, today: string): string {
-  const at = new Date(iso.replace(" ", "T"));
-  const time = at.toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" });
-  if (iso.slice(0, 10) === today) return time;
-  return `${at.toLocaleDateString(getLocale(), { day: "numeric", month: "short" })} · ${time}`;
-}
-
-function ActivityCard({ rows, cur }: { rows: Payload["activity"]; cur: string }) {
-  const nav = useNavigate();
-  const session = useSession();
-  const today = session.today ?? "";
-  return (
-    <section className="card">
-      <div className="chead">
-        <h2>{t("ad.activity")}</h2>
-      </div>
-      {rows.length === 0 ? <Empty label={t("ad.activity.none")} /> : rows.map((r) => {
-        const route = docRoute(r.doctype, r.name);
-        const flagged = r.verb !== "submitted" && (r.in_filed_period || r.frozen);
-        return (
-          <button key={`${r.doctype}-${r.name}`} type="button" className="ad-act" onClick={() => route && nav(route)}>
-            <span className="ad-act-when">{whenText(r.when, today)}</span>
-            <span className="ad-av" aria-hidden="true">{initials(r.user)}</span>
-            <span className="ad-li-t">
-              <span><b>{r.user}</b> <span className={`ad-verb ${r.verb}`}>{t(`ad.v.${r.verb}`)}</span> <span className="mono">{r.name}</span></span>
-              <span className="od-muted">
-                {[r.party, r.amount ? amt(cur, r.amount) : "", r.posting_date ? fill(t("ad.act.dated"), { d: date(r.posting_date) }) : ""].filter(Boolean).join(" · ")}
-              </span>
-              {flagged && (
-                <span className="od-bad">{r.in_filed_period ? t("ad.act.inFiled") : t("ad.act.inFrozen")}</span>
-              )}
-            </span>
-          </button>
-        );
-      })}
-    </section>
-  );
-}
-
-/* ── Compliance calendar ─────────────────────────────────────────────── */
+/* ── Compliance calendar ─────────────────────────────────────────────────── */
 
 function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string }) {
   const nav = useNavigate();
@@ -943,7 +895,7 @@ function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string 
               <b>{f.kind === "ct" ? t("od.k.ct") : t("od.k.vat")}</b>
               <span className="od-muted">{f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}</span>
               <span className="num">
-                {f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(cur, -f.amount)}` : amt(cur, f.amount)}
+                {f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(f.currency || cur, -f.amount)}` : amt(f.currency || cur, f.amount)}
               </span>
               {f.draft_status && <span className="od-muted">{f.draft_status}</span>}
             </button>

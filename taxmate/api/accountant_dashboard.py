@@ -25,7 +25,13 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_last_day, getdate, today
 
-from taxmate.api.owner_dashboard import AGE_BUCKETS, _filing_row, age_bucket, invoice_balance
+from taxmate.api.owner_dashboard import (
+	AGE_BUCKETS,
+	_filing_row,
+	age_bucket,
+	invoice_balance,
+	open_invoice_filters,
+)
 from taxmate.api.resource import assert_company_read, require_login
 from taxmate.setup.spa_roles import require_spa_role
 from taxmate.utils.company import get_default_company
@@ -429,8 +435,6 @@ class _Ctx:
 		``queues()`` now calls it, so there is still one definition and the two
 		dashboards cannot disagree.
 
-		The ``is_opening`` exclusion is why this agrees with the 61-90 and 90+
-		ageing columns; see the comment in the filters below.
 		"""
 		if not self._can("Sales Invoice"):
 			return None
@@ -438,13 +442,10 @@ class _Ctx:
 		r = frappe.get_list(
 			"Sales Invoice",
 			filters=[
-				["company", "=", self.company],
-				["docstatus", "=", 1],
-				["outstanding_amount", ">", 0],
+				*open_invoice_filters(self.company, self.on),
 				["due_date", "is", "set"],
 				["due_date", "<", cutoff],
 				# Same basis as the ageing tables below, so the tile and the 61-90 / 90+ columns agree.
-				["is_opening", "!=", "Yes"],
 			],
 			fields=[
 				"party_account_currency",
@@ -1220,12 +1221,7 @@ class _Ctx:
 		party = "customer" if doctype == "Sales Invoice" else "supplier"
 		rows = frappe.get_list(
 			doctype,
-			filters=[
-				["company", "=", self.company],
-				["docstatus", "=", 1],
-				["outstanding_amount", ">", 0],
-				["is_opening", "!=", "Yes"],
-			],
+			filters=open_invoice_filters(self.company, self.on),
 			fields=[
 				party,
 				f"{party}_name as label",
@@ -1378,6 +1374,7 @@ class _Ctx:
 					["docstatus", "<", 2],
 					["deadline_status", "!=", "Filed"],
 					["filing_due_date", "is", "set"],
+					*([["status", "!=", "Filed"]] if status_field else []),
 				],
 				fields=[
 					"name",
@@ -1386,6 +1383,7 @@ class _Ctx:
 					"filing_due_date",
 					"deadline_status",
 					*status_field,
+					*(["tax_currency"] if meta.has_field("tax_currency") else []),
 					amount_field,
 				],
 				order_by="filing_due_date asc",
@@ -1393,7 +1391,8 @@ class _Ctx:
 			):
 				row = _filing_row(r, self.on, amount_field)
 				row["kind"] = kind
-				row["draft_status"] = r.status
+				row["draft_status"] = r.get("status")
+				row["currency"] = r.get("tax_currency")
 				out.append(row)
 		out.sort(key=lambda r: r["due_date"])
 		out = out[:3]
