@@ -13,7 +13,7 @@ from typing import Any
 import frappe
 from frappe import _
 
-from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_doctype, require_login
 
 _PARTIES = frozenset({"Supplier", "Customer"})
 
@@ -33,6 +33,8 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 	if doctype not in _PARTIES:
 		frappe.throw(_("Addresses are listed for suppliers and customers only"), frappe.ValidationError)
 	assert_allowed_doctype(doctype)
+	if doctype == "Customer":
+		_refuse_outside_active_company(doctype, name)
 	# One answer for missing and forbidden, so names of other tenants' parties are not confirmed.
 	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, "read", doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)

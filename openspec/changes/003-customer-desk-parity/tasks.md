@@ -1,0 +1,7 @@
+- [x] Compare site metadata with the installed Customer form, list scripts and Desk browser states.
+- [x] Align the seven new and eleven saved tabs, controls, quick entry and primary party links.
+- [x] Implement Customer actions, reports, overview, items, activity and hold indicator in TaxMate.
+- [x] Exercise desktop and mobile views, restricted access, rollback-only edits, build and static checks.
+- [ ] Validate outbound email, assignment and share notifications with approved recipients.
+- [ ] Verify the supplier-link flow on a company with common party accounting enabled.
+- [ ] Review remaining Desk-wide differences including administration, full timeline and advanced list tools.

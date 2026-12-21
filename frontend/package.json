@@ -10,7 +10,8 @@
     "cap:sync": "npm run build:mobile && cap sync",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "gen:models": "python3 scripts/gen-models.py"
+    "gen:models": "python3 scripts/gen-models.py",
+    "test": "node --experimental-transform-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",

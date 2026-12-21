@@ -12,7 +12,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { METHOD } from "./frappe";
 
-export type FilterTuple = [string, string, unknown];
+export type FilterTuple = [string, string, unknown] | [string, string, string, unknown];
 
 export function useListParams(pageSize: number) {
   const [params, setParams] = useSearchParams();

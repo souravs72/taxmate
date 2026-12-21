@@ -46,10 +46,10 @@ _DETAILS_ID = "__details"
 _CONNECTIONS_ID = "connections_tab"
 
 # ERPNext v16 dropped reqd on Customer Group / Territory / Supplier Group.
-# TaxMate still requires them to save, and isolation requires custom_company
+# TaxMate still requires Supplier Group, and isolation requires custom_company
 # on STRICT masters. Overlay so DeskControl can paint the same * Desk would.
 _REQD_OVERLAY: dict[str, frozenset[str]] = {
-	"Customer": frozenset({"customer_group", "territory", "custom_company"}),
+	"Customer": frozenset({"custom_company"}),
 	"Supplier": frozenset({"supplier_group", "custom_company"}),
 }
 
@@ -95,11 +95,11 @@ def _field_dict(df, nest_table: bool = True, doctype: str | None = None) -> dict
 	if getattr(df, "is_virtual", 0):
 		row["is_virtual"] = 1
 	if nest_table and df.fieldtype in ("Table", "Table MultiSelect") and df.options:
-		row["columns"] = _table_columns(df.options)
+		row["columns"] = _table_columns(df.options, customer=doctype == "Customer")
 	return row
 
 
-def _table_columns(child_dt: str) -> list[dict[str, Any]]:
+def _table_columns(child_dt: str, *, customer: bool = False) -> list[dict[str, Any]]:
 	if not frappe.db.exists("DocType", child_dt):
 		return []
 	child = frappe.get_meta(child_dt)
@@ -113,7 +113,9 @@ def _table_columns(child_dt: str) -> list[dict[str, Any]]:
 		if field.fieldtype in _CHILD_SKIP:
 			continue
 		row = _field_dict(field, nest_table=False, doctype=child_dt)
-		if field.in_list_view:
+		if customer and child_dt == "Sales Team" and field.fieldname in ("allocated_amount", "incentives"):
+			continue
+		if customer or field.in_list_view:
 			listed.append(row)
 		elif len(fallback) < 8:
 			fallback.append(row)
@@ -139,7 +141,7 @@ def _new_tab(fid: str, label: str) -> dict[str, Any]:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get(doctype: str) -> dict[str, Any]:
 	"""Ordered Desk tabs with sections, columns, and field meta."""
 	require_login()
@@ -193,6 +195,15 @@ def get(doctype: str) -> dict[str, Any]:
 		while col_idx >= len(section["columns"]):
 			section["columns"].append([])
 		fd = _field_dict(df, doctype=doctype)
+		if doctype == "Customer":
+			if df.fieldname == "represents_company":
+				fd["mandatory_depends_on"] = "is_internal_customer"
+			if df.fieldname in ("territory", "customer_group"):
+				fd["link_filters"] = {"is_group": 0}
+			if df.fieldname == "default_price_list":
+				fd["link_filters"] = {"selling": 1}
+			if df.fieldname == "default_bank_account":
+				fd["link_filters"] = {"is_company_account": 1}
 		section["columns"][col_idx].append(fd)
 		current["fields"].append(df.fieldname)
 

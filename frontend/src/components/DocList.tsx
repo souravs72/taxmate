@@ -7,6 +7,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Filter } from "frappe-react-sdk";
 
+import { onHold } from "../screens/customer/customer";
 import { useDocList } from "../lib/resource";
 import { useFilteredCount, useListParams, type FilterTuple } from "../lib/list";
 import { searchOrFilters, useListViewSpec, type ListColumn } from "../lib/listMeta";
@@ -127,12 +128,26 @@ export function DocList({
   const sortOrder = (get("order") || spec?.sort_order || "desc") as "asc" | "desc";
 
   // Standard-filter values are keyed f_<fieldname> in the URL.
+  const linkedCustomer = get("linked_customer");
+  const orderedItem = doctype === "Sales Order" ? get("ordered_item") : "";
   const filterKey = spec
-    ? spec.standard_filters.map((sf) => `${sf.fieldname}=${get(`f_${sf.fieldname}`)}`).join("&")
+    ? spec.standard_filters.map((sf) => `${sf.fieldname}=${get(`f_${sf.fieldname}`)}`).join("&") + JSON.stringify([doctype, linkedCustomer, orderedItem])
     : "";
   const filtersStable = useMemo(() => {
     const f: FilterTuple[] = [];
     if (!spec) return f;
+    if (orderedItem) {
+      f.push(["docstatus", "=", 1], ["Sales Order Item", "item_code", "=", orderedItem]);
+    }
+    if (linkedCustomer) {
+      if (["Payment Entry", "Bank Account", "Subscription"].includes(doctype)) {
+        f.push(["party_type", "=", "Customer"], ["party", "=", linkedCustomer]);
+      } else if (doctype === "Quotation" || doctype === "Opportunity") {
+        f.push([doctype === "Quotation" ? "quotation_to" : "opportunity_from", "=", "Customer"], ["party_name", "=", linkedCustomer]);
+      } else if (["Sales Order", "Sales Invoice", "Delivery Note", "Pricing Rule", "Installation Note", "Dunning", "Project", "Issue"].includes(doctype)) {
+        f.push(["customer", "=", linkedCustomer]);
+      }
+    }
     for (const sf of spec.standard_filters) {
       const v = get(`f_${sf.fieldname}`);
       if (!v) continue;
@@ -213,9 +228,11 @@ export function DocList({
       className: numericClass(c.fieldtype),
       sortable: true,
       role: roleFor(c, spec?.title_field),
-      cell: (row) => formatCell(c, row),
+      cell: (row) => doctype === "Customer" && c.fieldname === (spec?.title_field || "name") && onHold(row, spec?.today || "")
+        ? <>{formatCell(c, row)} <Pill cls="p-cxl">{t("supp.onHold")}</Pill></>
+        : formatCell(c, row),
     })),
-    [visibleColumns, spec],
+    [visibleColumns, spec, doctype],
   );
 
   const standardFilterControls = useMemo(() => {
@@ -316,6 +333,10 @@ export function DocList({
               onChange={(v) => set("q", v)}
               placeholder={searchPlaceholder ?? t("list.search")}
             />
+            {orderedItem && <button type="button" className="btn ghost" onClick={() => set("ordered_item", "")}>{orderedItem} ×</button>}
+            {linkedCustomer && <button type="button" className="btn ghost" onClick={() => set("linked_customer", "")}>
+              {linkedCustomer} ×
+            </button>}
             {standardFilterControls}
           </FilterBar>
           {spec && (

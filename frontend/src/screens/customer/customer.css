@@ -1,0 +1,55 @@
+.customer-activity {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.customer-activity form {
+  display: grid;
+  gap: 12px;
+}
+.customer-activity form .btn {
+  justify-self: start;
+}
+.customer-activity :is(.btn, .ctl),
+.customer-menu + .amenu-list .amenu-item {
+  min-height: 44px;
+}
+.customer-menu + .amenu-list {
+  max-height: min(60dvh, 450px);
+  overflow-y: auto;
+}
+@media (max-width: 760px) {
+  .pact-bar > .amenu:has(.customer-menu) {
+    overflow: visible;
+  }
+  .pact-bar .customer-menu + .amenu-list {
+    position: fixed;
+    inset-inline: 10px;
+    inset-block: auto calc(var(--mnav-h, 58px) + env(safe-area-inset-bottom, 0px) + 188px);
+    max-height: calc(100dvh - 270px);
+    max-inline-size: none;
+    overflow-y: auto;
+  }
+}
+.customer-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+.customer-empty strong {
+  margin-inline-end: auto;
+}
+.customer-empty .btn {
+  min-height: 44px;
+}
+.customer-trend > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-block: 4px;
+}
+.customer-trend meter {
+  width: 100%;
+}

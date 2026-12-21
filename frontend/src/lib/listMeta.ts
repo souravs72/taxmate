@@ -29,6 +29,7 @@ export type ListViewSpec = {
   search_fields: string[];
   sort_field: string;
   sort_order: "asc" | "desc";
+  today?: string;
   image_field?: string | null;
   is_submittable: number;
   columns: ListColumn[];

@@ -38,9 +38,11 @@ export default function BankAccountForm() {
     if (!isNew) return;
     seed({
       company: session.company || "",
-      is_company_account: 1,
+      ...(location.state?.customer
+        ? { is_company_account: 0, party_type: "Customer", party: location.state.customer }
+        : { is_company_account: 1 }),
     });
-  }, [isNew, seed, session.company]);
+  }, [isNew, seed, session.company, location.state]);
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;

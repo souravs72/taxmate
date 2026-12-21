@@ -50,8 +50,8 @@ class TestFormLayout(FrappeTestCase):
 						by_name[field["fieldname"]] = field
 		self.assertEqual(by_name["customer_name"]["reqd"], 1)
 		self.assertEqual(by_name["customer_type"]["reqd"], 1)
-		self.assertEqual(by_name["customer_group"]["reqd"], 1)
-		self.assertEqual(by_name["territory"]["reqd"], 1)
+		for key in ("customer_group", "territory"):
+			self.assertEqual(by_name[key]["reqd"], int(bool(frappe.get_meta("Customer").get_field(key).reqd)))
 		self.assertEqual(by_name["custom_company"]["reqd"], 1)
 		self.assertTrue(by_name["customer_group"].get("link_filters"))
 

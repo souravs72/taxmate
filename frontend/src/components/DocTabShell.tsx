@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from "react";
 
-import { useDocLayout } from "../lib/docLayout";
+import { useDocLayout, type DocTab } from "../lib/docLayout";
 import Attachments from "./Attachments";
 import DocTabs from "./DocTabs";
 import ConnectionsPanel from "./ConnectionsPanel";
@@ -29,6 +29,9 @@ type Props = {
   onChange?: (fieldname: string, value: unknown) => void;
   disabled?: boolean;
   /** Extra body under a tab's fields, by Desk tab fieldname (e.g. Desk's HTML address list). */
+  selectedTab?: string;
+  onTab?: (id: string) => void;
+  transformTabs?: (tabs: DocTab[]) => DocTab[];
   tabPanels?: Record<string, ReactNode>;
 };
 
@@ -43,10 +46,11 @@ export default function DocTabShell({
   children,
   onChange,
   disabled,
+  selectedTab, onTab, transformTabs,
   tabPanels,
 }: Props) {
   const { tabs, active, setActive, activeTab, isConnections, isDetails, isLoading } =
-    useDocLayout(doctype);
+    useDocLayout(doctype, transformTabs, selectedTab);
   const legacyBody = details ?? (editDetails ? children : null);
   const legacyCustom = editDetails && isDetails && legacyBody != null && !onChange;
   const alerts = !editDetails ? children : null;
@@ -55,7 +59,7 @@ export default function DocTabShell({
 
   return (
     <div className="tm-form std-form-layout">
-      <DocTabs tabs={tabs} active={active} onChange={setActive} />
+      <DocTabs tabs={tabs} active={active} onChange={onTab ?? setActive} />
       <div className="tm-form-tab-content">
         {alerts ? <div className="tm-form-alerts">{alerts}</div> : null}
         {isConnections ? (
@@ -65,7 +69,9 @@ export default function DocTabShell({
         ) : activeTab ? (
           <>
             {extras && isDetails ? <div className="tm-form-dashboard">{extras}</div> : null}
-            <DeskTabPanel tab={activeTab} doc={doc} onChange={onChange} disabled={disabled} />
+            {activeTab.fields.length || !tabPanels?.[activeTab.id] ? (
+              <DeskTabPanel tab={activeTab} doc={doc} onChange={onChange} disabled={disabled} />
+            ) : null}
             {after && isDetails ? <div className="tm-form-dashboard after">{after}</div> : null}
             {tabPanels?.[activeTab.id] ? (
               <div className="tm-form-dashboard after">{tabPanels[activeTab.id]}</div>

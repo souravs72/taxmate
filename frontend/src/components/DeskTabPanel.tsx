@@ -87,7 +87,9 @@ function FormGrid({
                   {cols.map((c) => (
                     <td key={c.fieldname}>
                       <DeskControl
-                        field={c}
+                        field={c.filterByCompany
+                          ? { ...c, link_filters: { ...c.link_filters as object, company: row.company || "" } }
+                          : c}
                         doc={row}
                         onChange={editable ? (fn, v) => setCell(i, fn, v) : undefined}
                       />

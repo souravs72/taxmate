@@ -42,7 +42,7 @@ def _column_from_df(df) -> dict[str, Any]:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def list_view_spec(doctype: str) -> dict[str, Any]:
 	"""Resolved list columns, fetch fields, standard filters, and default sort."""
 	require_login()
@@ -115,12 +115,17 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 			continue
 		standard_filters.append(_field_meta(df))
 
+	if doctype == "Customer" and not any(f["fieldname"] == "on_hold" for f in standard_filters):
+		standard_filters.append(_field_meta(meta.get_field("on_hold")))
+
 	search_fields = []
 	if meta.search_fields:
 		search_fields = [f.strip() for f in meta.search_fields.split(",") if f.strip()]
 
 	# Fields to fetch for the current column set + always-needed keys.
 	fetch: set[str] = {"name"}
+	if doctype == "Customer":
+		fetch.update({"disabled", "on_hold", "release_date", "customer_type", "image", "territory", "customer_group"})
 	if meta.is_submittable:
 		fetch.add("docstatus")
 	if title_field:
@@ -148,4 +153,5 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		"columns": columns,
 		"standard_filters": standard_filters,
 		"fields": sorted(fetch),
+		"today": frappe.utils.today() if doctype == "Customer" else None,
 	}

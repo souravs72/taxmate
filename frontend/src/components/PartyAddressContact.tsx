@@ -28,7 +28,7 @@ type ContactRow = {
   is_primary_contact?: number;
 };
 
-export default function PartyAddressContact({ doctype, name }: { doctype: string; name: string }) {
+export default function PartyAddressContact({ doctype, name, canCreate }: { doctype: string; name: string; canCreate?: (dt: string) => boolean }) {
   const nav = useNavigate();
   const { data, isLoading, error } = useFrappeGetCall<{ message: { addresses: AddressRow[]; contacts: ContactRow[] } }>(
     METHOD.partyAddressContact,
@@ -48,7 +48,7 @@ export default function PartyAddressContact({ doctype, name }: { doctype: string
       <section aria-labelledby="party-addr-title">
         <div className="tm-party-links-head">
           <h3 id="party-addr-title">{t("party.addresses")}</h3>
-          <button type="button" className="btn ghost sm" onClick={() => nav(`/addresses/new?${linkQuery}`)}>
+          <button hidden={canCreate && !canCreate("Address")} type="button" className="btn ghost sm" onClick={() => nav(`/addresses/new?${linkQuery}`)}>
             {t("party.newAddress")}
           </button>
         </div>
@@ -72,7 +72,7 @@ export default function PartyAddressContact({ doctype, name }: { doctype: string
       <section aria-labelledby="party-contact-title">
         <div className="tm-party-links-head">
           <h3 id="party-contact-title">{t("party.contacts")}</h3>
-          <button type="button" className="btn ghost sm" onClick={() => nav(`/contacts/new?${linkQuery}`)}>
+          <button hidden={canCreate && !canCreate("Contact")} type="button" className="btn ghost sm" onClick={() => nav(`/contacts/new?${linkQuery}`)}>
             {t("party.newContact")}
           </button>
         </div>
