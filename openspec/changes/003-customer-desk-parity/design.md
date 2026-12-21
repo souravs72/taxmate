@@ -8,3 +8,5 @@ Follow the installed Customer section visibility and collapse rules, while retai
 
 ### Live parity follow-up
 Use the active site's Desk layout for new and saved Customers. Keep every available tab in view at 360–1440px and expose collapsed fields and grids through a visible field selector. Respect read-only types independently of the metadata flag. Seed company-specific rows from the active company and invalidate dependent links on change. Use the installed Frappe PDF implementation behind Customer scope and permission checks. Delegate template management to the native Desk dialog for administrators without forwarding unsaved values.
+
+On new forms Desk replaces the initial route with a generated temporary name before refresh. Consume the initial template request once, only for that new Customer route, even when the query has already been stripped.
