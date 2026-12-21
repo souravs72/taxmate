@@ -24,6 +24,7 @@ from taxmate.api.accountant_dashboard import (
 	month_bounds,
 	month_options,
 	to_company_currency,
+	vat_ledger_comparison,
 )
 
 D = date
@@ -51,6 +52,17 @@ class TestMonths(unittest.TestCase):
 
 
 class TestHelpers(unittest.TestCase):
+	def test_vat_ledger_comparison_uses_return_currency(self):
+		ledger = {"net": 100, "accounts": 2}
+		self.assertEqual(
+			vat_ledger_comparison(ledger, 360, "USD", "AED", 3.6725),
+			{"net": 367.25, "accounts": 2, "diff": 7.25},
+		)
+		self.assertEqual(vat_ledger_comparison(ledger, 100, "AED", "AED", 0)["diff"], 0)
+		self.assertIsNone(vat_ledger_comparison(ledger, 360, "USD", "AED", 0))
+		self.assertIsNone(vat_ledger_comparison(None, 360, "USD", "AED", 3.6725))
+
+
 	def test_unallocated_in_company_currency(self):
 		receive = {
 			"payment_type": "Receive",

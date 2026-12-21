@@ -14,7 +14,6 @@ import DashboardLoading from "./DashboardLoading";
  * as zero.
  */
 
-import { overdue } from "./financial";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
@@ -72,6 +71,7 @@ type Payload = {
     month_end?: string;
     boxes?: { box: string; legend: string; amount: number; vat: number; subtotal: number }[];
     net?: number;
+    currency?: string;
     ledger?: null | { net: number; accounts: number; diff: number };
   };
   health: Health[] | null;
@@ -149,6 +149,8 @@ function duePill(days: number | null): string {
 function scrollTo(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
+  const disclosure = target.closest("details");
+  if (disclosure) disclosure.open = true;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "start" });
 }
@@ -168,15 +170,14 @@ export default function AccountantDashboard() {
     METHOD.accountantDashboard,
     { month: month || undefined },
     session.user ? JSON.stringify(["accountant-dashboard", session.user, session.company, month]) : null,
+    { keepPreviousData: true },
   );
   const d = res.data?.message;
   const cur = d?.currency || session.currency || "";
-  const openQueues = d ? Object.values(d.queues).filter((q) => q && ("total" in q ? q.total : q.count) > 0).length : 0;
-  const limited = d && Object.values(d.queues).some(q => q == null);
   const headTitle = d?.company || session.company || t("nav.dashboard");
-  const headSub = d
-    ? (openQueues ? fill(t("ad.queuesOpen"), { n: openQueues }) : limited ? t("fin.limited") : t("ad.queuesClear"))
-    : "\u00a0";
+  const selectedMonth = d?.months.some(option => option.key === month) ? month : d?.months.at(-1)?.key;
+  const pending = d && d.month !== selectedMonth;
+
 
   const setMonth = (key: string, latest: string) => {
     const next = new URLSearchParams(params);
@@ -189,7 +190,7 @@ export default function AccountantDashboard() {
     <div className="odash adash">
       <PageHead
         title={headTitle}
-        sub={headSub}
+        sub={t("ca.workbench")}
         /* The role switch changes what you are looking at, not what you are
            doing: on a phone it stays under the title instead of taking a whole
            row of the action bar. Unchanged on a desktop. */
@@ -210,30 +211,32 @@ export default function AccountantDashboard() {
       {!d && res.isLoading && <DashboardLoading />}
       {d && (
         <div className="od-body" aria-busy={res.isValidating}>
-          <MonthBar d={d} onPick={(k) => setMonth(k, d.months[d.months.length - 1].key)} />
-          <ControlReview d={d} cur={cur} />
-          <Queues d={d} cur={cur} />
-          <div className="ad-row3">
+          <MonthBar d={d} activeMonth={selectedMonth ?? d.month} pending={!!pending} failed={!!res.error}
+            onPick={(k) => setMonth(k, d.months[d.months.length - 1].key)} />
+          <div className="ad-workbench">
             <CloseCard d={d} cur={cur} />
-            <div className="fin-stack">
-              <VatCard d={d} cur={cur} />
-              <Exposure ageing={d.ageing} cur={cur} />
-            </div>
-            <HealthCard health={d.health} cur={cur} />
+            <HealthCard health={d.health} cur={cur} today={d.today} />
           </div>
-          <div className="od-row od-row-1-1">
-            <UnallocCard data={d.unallocated} cur={cur} />
+          <Queues d={d} cur={cur} />
+          <div className="ad-workbench">
+            <VatCard d={d} cur={cur} />
             <FixesCard data={d.fixes} cur={cur} />
           </div>
-          <BankCard banks={d.banks} cur={cur} />
-          <div className="od-row od-row-1-1">
-            <PartyAgeCard title={t("ad.arByCustomer")} col={t("ad.customer")} data={d.ageing.receivable} base="/customers" link={t("od.viewAr")} to="/receivables" />
-            <PartyAgeCard title={t("ad.apBySupplier")} col={t("ad.supplier")} data={d.ageing.payable} base="/suppliers" link={t("od.viewAp")} to="/payables" />
-          </div>
-          <div className="od-row od-row-1-1">
-            {d.einvoice && <EInvoiceCard data={d.einvoice} onChange={() => void res.mutate()} />}
-            <CalendarCard items={d.calendar} cur={cur} />
-          </div>
+          <details className="card ad-evidence">
+            <summary>{t("ca.records")}</summary>
+            <div className="ad-evidence-body">
+              <BankCard banks={d.banks} cur={cur} />
+              <div className="od-row od-row-1-1">
+                <UnallocCard data={d.unallocated} cur={cur} />
+                {d.einvoice && <EInvoiceCard data={d.einvoice} onChange={() => void res.mutate()} />}
+              </div>
+              <div className="od-row od-row-1-1">
+                <PartyAgeCard title={t("ad.arByCustomer")} col={t("ad.customer")} data={d.ageing.receivable} base="/customers" link={t("od.viewAr")} to="/receivables" />
+                <PartyAgeCard title={t("ad.apBySupplier")} col={t("ad.supplier")} data={d.ageing.payable} base="/suppliers" link={t("od.viewAp")} to="/payables" />
+              </div>
+              <CalendarCard items={d.calendar} cur={cur} />
+            </div>
+          </details>
         </div>
       )}
     </div>
@@ -241,62 +244,6 @@ export default function AccountantDashboard() {
 }
 
 /* ── Queue tiles ─────────────────────────────────────────────────────── */
-
-function Exposure({ageing,cur}: {ageing:Payload["ageing"];cur:string}) {
-  const nav = useNavigate();
-  return <section className="card">
-    <div className="chead"><h2>{t("od.overdue")} · {t("od.today")}</h2><span>{cur}</span></div>
-    {(["receivable","payable"] as const).map(side => {
-      const data = ageing[side]?.total;
-      const late = data && overdue(data.buckets);
-      const target = side==="receivable" ? "/receivables" : "/payables";
-      return <button type="button" key={side} className="fin-age" disabled={!data} onClick={()=>nav(target)}>
-        <span>{t(side==="receivable" ? "od.ar" : "od.ap")}</span>
-        <b>{late==null ? t("fin.ageUnavailable") : money(late)}</b>
-        {data && late!=null && data.total>0 && <>
-          <span className="fin-track"><i style={{width:Math.min(100,Math.max(0,100*late/data.total))+"%"}} /></span>
-          <small>{t("od.total")} · {money(data.total)}</small>
-        </>}
-      </button>;
-    })}
-  </section>;
-}
-
-function ControlReview({ d, cur }: { d: Payload; cur: string }) {
-  const {done,total} = d.close;
-  const issues = d.health?.filter(h => !h.ok && !h.na);
-  const fixes = d.fixes?.checks.filter(c=>c.count>0).sort((a,b)=>b.count-a.count);
-  const max = fixes?.[0]?.count || 1;
-  return <div className="fin-controls">
-    <section className="fin-band fin-close">
-      <button type="button" onClick={()=>scrollTo("fin-close")}>
-        <span className="fin-ring">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="44" pathLength="100" />
-            <circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${total ? done/total*100 : 0} 100`} />
-          </svg>
-          <strong>{total ? done+"/"+total : "—"}</strong>
-        </span>
-        <span>{monthName(d.close.month,true)}<b>{t("fin.close")}</b>
-          <small>{!total ? t("od.noAccess") : total===done ? t("ad.close.done") : fill(t("ad.close.left"),{n:total-done})}</small>
-        </span>
-      </button>
-      <button type="button" onClick={()=>scrollTo("fin-health")}>
-        <span>{t("ad.health")}<b>{!issues ? t("od.noAccess") : issues.length ? fill(t("ad.h.toFix"), {n:issues.length}) : t("ad.h.allClear")}</b>
-        {issues?.[0] && <small>{healthText(issues[0],cur)}</small>}</span>
-      </button>
-    </section>
-    <section className="card fin-fixes">
-      <header><h2>{t("ad.fixes")}{d.fixes && " · "+d.fixes.count}</h2><span>{d.fixes ? date(d.fixes.since)+" – "+date(d.today) : "—"}</span></header>
-      {!fixes?.length && <p>{fixes ? t("ad.fixes.clean") : t("od.noAccess")}</p>}
-      {fixes?.slice(0,4).map(c=><button key={c.key} type="button" onClick={() => scrollTo(`fin-fix-${c.key}`)}>
-        <span>{t("ad.f."+c.key)}</span>
-        <span className="fin-track"><i className={c.severity} style={{width:c.count/max*100+"%"}} /></span>
-        <b>{c.count}</b>
-      </button>)}
-    </section>
-  </div>;
-}
 
 function Queues({ d, cur }: { d: Payload; cur: string }) {
   const nav = useNavigate();
@@ -337,44 +284,46 @@ function Queues({ d, cur }: { d: Payload; cur: string }) {
     },
   ];
 
-  /* Only surface queues that need attention — zero tiles just add clutter. */
-  const open = tiles.filter((tl) => (tl.value ?? 0) > 0);
-  if (!open.length && d.fixes?.count) return null;
-  if (!open.length && tiles.some(tile => tile.value == null)) return <p>{t("fin.limited")}</p>;
-  if (open.length === 0) {
-    return (
-      <div className="ad-queues-clear" role="status">
-        <span className="ad-queues-clear-mark" aria-hidden="true">✓</span>
-        <span>{t("ad.queuesClear")}</span>
-      </div>
-    );
-  }
+  const open = tiles.filter(tile => (tile.value ?? 0) > 0);
+  const limited = tiles.some(tile => tile.value == null);
   return (
-    <div className="ad-queues">
-      {open.map((tl) => (
-        <button key={tl.key} type="button" className={`ad-q ad-q-${tl.tone}`} onClick={tl.go}>
-          <span className="ad-q-n">{tl.value}</span>
-          <span className="ad-q-l">{tl.label}</span>
-          <span className="ad-q-s">{tl.sub}</span>
-        </button>
-      ))}
-    </div>
+    <section className="card ad-worklist">
+      <header className="chead">
+        <h2>{t("ca.currentWork")}</h2>
+        <span className="hint">{date(d.today)}</span>
+      </header>
+      {!open.length && !limited && <Empty label={t("ad.queuesClear")} />}
+      {open.length > 0 && <ul>
+        {open.map(item => (
+          <li key={item.key}>
+            <button type="button" className={`ad-workitem ad-workitem-${item.tone}`} onClick={item.go}>
+              <b>{item.label}</b>
+              <span>{item.sub}</span>
+              <strong>{item.value}</strong>
+            </button>
+          </li>
+        ))}
+      </ul>}
+      {limited && <p className="od-note ad-pad ad-pt ad-pb">{t("fin.limited")}</p>}
+    </section>
   );
 }
 
 /* ── Accounting month ────────────────────────────────────────────────── */
 
-function MonthBar({ d, onPick }: { d: Payload; onPick: (key: string) => void }) {
+function MonthBar({ d, activeMonth, pending, failed, onPick }: {
+  d: Payload; activeMonth: string; pending: boolean; failed: boolean; onPick: (key: string) => void;
+}) {
   const m = d.months.find((x) => x.key === d.month) ?? d.months[d.months.length - 1];
   const end = new Date(`${m.end}T00:00:00`);
   const today = new Date(`${d.today}T00:00:00`);
   const left = Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
   return (
-    <div className="card ad-month">
+    <div className="ad-month">
       <span className="od-flabel">{t("ad.period")}</span>
       <div className="seg" role="group" aria-label={t("ad.period")}>
         {d.months.map((x) => (
-          <button key={x.key} type="button" aria-pressed={x.key === d.month} onClick={() => onPick(x.key)}>
+          <button key={x.key} type="button" aria-pressed={x.key === activeMonth} onClick={() => onPick(x.key)}>
             <span className={`ad-dot ad-dot-${x.state}`} aria-hidden="true" />
             {monthName(x.key)}
           </button>
@@ -383,7 +332,9 @@ function MonthBar({ d, onPick }: { d: Payload; onPick: (key: string) => void }) 
       <span className="ad-month-t">
         {m.state === "locked" ? t("ad.m.locked") : m.state === "open" ? left === 0 ? t("fin.monthEndsToday") : fill(t("ad.m.open"), { n: left }) : t("ad.m.unlocked")}
       </span>
-      <span className="ad-month-note">{t("ad.m.note")}</span>
+      <span className="ad-month-note" role="status">
+        {pending ? t(failed ? "ca.monthFailed" : "ca.monthUpdating") : t("ad.m.note")}
+      </span>
       <Pill cls={m.state === "locked" ? "p-done" : m.state === "open" ? "p-open" : "p-warn"}>{t(`ad.m.state.${m.state}`)}</Pill>
     </div>
   );
@@ -425,7 +376,7 @@ function CloseCard({ d, cur }: { d: Payload; cur: string }) {
       case "bank": return { label: t("ad.a.reconcile"), go: openBankRec };
       case "drafts": return { label: t("ad.a.review"), go: () => nav(draftsTo) };
       case "payments": return { label: t("ad.a.allocate"), go: () => scrollTo("ad-unalloc") };
-      case "vat": return { label: t("ad.a.generate"), go: () => nav("/vat-201/new") };
+      case "vat": return { label: t("ca.selectReturnPeriod"), go: () => nav("/vat-201/new") };
       case "suspense": return { label: t("ad.a.open"), go: () => nav("/accounts") };
       case "lock": return { label: t("ad.a.lockBooks"), go: () => nav("/company") };
       default: return null;
@@ -481,11 +432,12 @@ function VatCard({ d, cur }: { d: Payload; cur: string }) {
     return (
       <Card title={fill(t("ad.vatFor"), { m: monthName(d.month, true) })}>
         <Empty label={t("ad.vat.none")} />
-        {writer && <button type="button" className="btn ghost sm" onClick={() => nav("/vat-201/new")}>{t("ad.a.generate")}</button>}
+        {writer && <button type="button" className="btn ghost sm" onClick={() => nav("/vat-201/new")}>{t("ca.selectReturnPeriod")}</button>}
       </Card>
     );
   }
   const log = v.log;
+  const returnCurrency = v.currency || cur;
   // Boxes 1a–1g are the emirates; 12–14 repeat 8 and 11 and end in the payable line below.
   const isEmirate = (box: string) => /^1[a-g]$/.test(box);
   const boxes = (v.boxes ?? []).filter((b) => {
@@ -507,11 +459,32 @@ function VatCard({ d, cur }: { d: Payload; cur: string }) {
       <p className="od-cardsub ad-pad ad-pt">
         {log.in_progress ? t("ad.vat.inProgress") : log.filed ? t("ad.vat.isFiled") : t("ad.vat.toFile")}
       </p>
+      <div className="ad-vat-foot">
+        <div className="ad-vat-net">
+          <b>{net === 0 ? t("ca.netVat") : net > 0 ? t("ad.vat.payable") : t("ad.vat.refundable")}</b>
+          <span className="od-big2">{returnCurrency} {money(Math.abs(net))}</span>
+        </div>
+        {ledger ? (
+          <p className={`ad-ledger ${ledger.accounts && Math.abs(ledger.diff) <= 0.5 ? "ok" : "warn"}`}>
+            {ledger.accounts === 0
+              ? t("ad.vat.noAccounts")
+              : Math.abs(ledger.diff) <= 0.5
+                ? fill(t("ad.vat.ledgerOk"), { v: amt(returnCurrency, ledger.net) })
+                : fill(t("ad.vat.ledgerDiff"), { v: amt(returnCurrency, ledger.net), d: amt(returnCurrency, ledger.diff) })}
+          </p>
+        ) : <p className="od-note">{t("ca.vatComparisonUnavailable")}</p>}
+        <p className="od-note">
+          {log.due_date ? `${t("ad.vat.due")} ${date(log.due_date)}${log.filed ? "" : ` · ${daysText(log.days)}`}` : ""}
+        </p>
+        <button type="button" className="btn quiet sm od-start" onClick={() => nav(`/vat-201/${encodeURIComponent(log.name)}`)}>{t("ad.vat.open")}</button>
+      </div>
+      <details className="fin-secondary ad-vat-boxes">
+        <summary>{t("ca.vatBoxes")}</summary>
       <div className="ad-tbl ad-tbl-vat" role="table" aria-label={t("ad.vat")}>
         <div className="tr" role="row">
           <span className="th" role="columnheader">{t("ad.vat.box")}</span>
-          <span className="th" role="columnheader">{fill(t("ad.vat.amount"), { c: cur })}</span>
-          <span className="th" role="columnheader">{fill(t("ad.vat.vat"), { c: cur })}</span>
+          <span className="th" role="columnheader">{fill(t("ad.vat.amount"), { c: returnCurrency })}</span>
+          <span className="th" role="columnheader">{fill(t("ad.vat.vat"), { c: returnCurrency })}</span>
         </div>
         {emirateRows.length === 0 && (
           <div className="tr zero" role="row">
@@ -532,25 +505,7 @@ function VatCard({ d, cur }: { d: Payload; cur: string }) {
           );
         })}
       </div>
-      <div className="ad-vat-foot">
-        <div className="ad-vat-net">
-          <b>14 · {net >= 0 ? t("ad.vat.payable") : t("ad.vat.refundable")}</b>
-          <span className="od-big2">{cur} {money(Math.abs(net))}</span>
-        </div>
-        {ledger && (
-          <p className={`ad-ledger ${ledger.accounts && Math.abs(ledger.diff) <= 0.5 ? "ok" : "warn"}`}>
-            {ledger.accounts === 0
-              ? t("ad.vat.noAccounts")
-              : Math.abs(ledger.diff) <= 0.5
-                ? fill(t("ad.vat.ledgerOk"), { v: amt(cur, ledger.net) })
-                : fill(t("ad.vat.ledgerDiff"), { v: amt(cur, ledger.net), d: amt(cur, ledger.diff) })}
-          </p>
-        )}
-        <p className="od-note">
-          {log.due_date ? `${t("ad.vat.due")} ${date(log.due_date)} · ${daysText(log.days)}` : ""}
-        </p>
-        <button type="button" className="btn quiet sm od-start" onClick={() => nav(`/vat-201/${encodeURIComponent(log.name)}`)}>{t("ad.vat.open")}</button>
-      </div>
+      </details>
     </section>
   );
 }
@@ -570,7 +525,7 @@ function healthText(h: Health, cur: string): string {
   }
 }
 
-function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
+function HealthCard({ health, cur, today }: { health: Health[] | null; cur: string; today: string }) {
   const nav = useNavigate();
   if (!health) return <Card title={t("ad.health")}><p className="od-note">{t("od.noAccess")}</p></Card>;
   const bad = health.filter((h) => !h.ok && !h.na).length;
@@ -593,7 +548,7 @@ function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
   return (
     <section className="card" id="fin-health" tabIndex={-1}>
       <div className="chead">
-        <h2>{t("ad.health")}</h2>
+        <div><h2>{t("ad.health")}</h2><span className="hint">{date(today)}</span></div>
         <Pill cls={bad ? "p-overdue" : "p-done"}>{bad ? fill(t("ad.h.toFix"), { n: bad }) : t("ad.h.allClear")}</Pill>
       </div>
       {health.filter(h => !h.ok && !h.na).map(renderCheck)}
@@ -608,6 +563,7 @@ function HealthCard({ health, cur }: { health: Health[] | null; cur: string }) {
 /* ── Bank reconciliation ─────────────────────────────────────────────── */
 
 function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
+  const nav = useNavigate();
   const openBankRec = useOpenBankRec();
   if (!banks) {
     return (
@@ -628,7 +584,8 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
 
   /* Prefer accounts that still need matching; keep cash/GL rows out of the way. */
   const needsWork = banks.filter((b) => (b.unreconciled ?? 0) > 0 || (b.unreconciled_amount ?? 0) > 0);
-  const clearN = banks.length - needsWork.length;
+  const clearN = banks.filter(b => b.bank_account && b.unreconciled === 0).length;
+  const coverageLimited = banks.some(b => b.bank_account && b.unreconciled == null);
   const rows = (needsWork.length ? needsWork : banks.slice(0, 4)).slice(0, 6);
 
   return (
@@ -641,7 +598,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
       </div>
       {needsWork.length === 0 ? (
         <div className="cbody">
-          <p className="od-note">{fill(t("ad.bank.allClear"), { n: banks.length })}</p>
+          <p className="od-note">{coverageLimited || clearN === 0 ? t("ca.bankCoverage") : fill(t("ad.bank.allClear"), { n: clearN })}</p>
           <div className="ad-bank-sum">
             {banks.slice(0, 4).map((b) => (
               <div key={b.account}>
@@ -667,6 +624,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
                 <div key={b.account} className="tr" role="row">
                   <span className="td" role="cell">
                     <b className="ad-ellip">{b.label}</b>
+                    {b.last_statement && <small className="ad-statement-date">{t("ca.latestStatement")} {date(b.last_statement)}</small>}
                   </span>
                   <span className="td" role="cell">{b.currency && b.currency !== cur ? `${b.currency} ` : ""}{money(b.balance)}</span>
                   <span className={`td ${open ? "od-bad" : ""}`} role="cell">{open || "—"}</span>
@@ -674,7 +632,7 @@ function BankCard({ banks, cur }: { banks: Payload["banks"]; cur: string }) {
                     {b.unreconciled_amount == null ? "—" : money(b.unreconciled_amount)}
                   </span>
                   <span className="td" role="cell">
-                    <button type="button" className="btn ghost sm" onClick={openBankRec}>{t("ad.a.reconcile")}</button>
+                    <button type="button" className="btn ghost sm" onClick={() => nav(`/bank-reconciliation?${new URLSearchParams({ bank: b.bank_account ?? "" })}`)}>{t("ad.a.reconcile")}</button>
                   </span>
                 </div>
               );

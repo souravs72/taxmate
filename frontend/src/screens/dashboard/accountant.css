@@ -14,37 +14,6 @@
 .ad-link{border:0; background:transparent; padding:0; color:var(--brand); font:inherit; font-size:12px; cursor:pointer; text-align:start}
 .ad-link:hover{text-decoration:underline}
 
-/* ── Queue tiles ── */
-.ad-queues{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px}
-@media (max-width:1280px){.ad-queues{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* 760px, not 640px, so the queue tiles step with the rest of the phone pass
-   (lib/useMedia.ts PHONE_QUERY). The 1280px step above is a desktop choice
-   and is deliberately left alone. */
-@media (max-width:760px){
-  .ad-queues{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
-  /* Number + label only — drop the caption and trailing CTA on a phone. */
-  .ad-q{padding:12px 13px; gap:2px}
-  .ad-q-n{font-size:22px; letter-spacing:-.04em}
-  .ad-q-l{font-size:12.5px; font-weight:600}
-  .ad-q-s{display:none}
-  .ad-month-note{display:none}
-  .ad-step-t > span{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden}
-}
-.ad-q{
-  display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px; min-height:44px;
-  border:1px solid var(--border); border-radius:var(--r); background:var(--surface);
-  color:inherit; font:inherit; text-align:start; cursor:pointer;
-}
-.ad-q:hover{background:var(--hover)}
-.ad-q:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
-.ad-q:disabled{cursor:default}
-.ad-q-n{font-size:26px; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; line-height:1.1}
-.ad-q-bad .ad-q-n{color:var(--bad)}
-.ad-q-warn .ad-q-n{color:var(--warn)}
-.ad-q-info .ad-q-n{color:var(--info)}
-.ad-q-l{font-size:13px; font-weight:600}
-.ad-q-s{font-size:12px; color:var(--muted); line-height:1.35}
-
 /* ── Accounting month ── */
 .ad-month{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:10px 16px}
 .ad-month-t{font-size:13px; font-weight:500}
@@ -57,11 +26,6 @@
   .ad-month .seg{display:flex; width:100%}
   .ad-month .seg button{flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; white-space:normal; text-align:center}
 }
-
-/* ── Three-up row ── */
-.ad-row3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start}
-@media (max-width:1200px){.ad-row3{grid-template-columns:repeat(2,minmax(0,1fr))} .ad-row3 > :first-child{grid-column:1 / -1}}
-@media (max-width:760px){.ad-row3{grid-template-columns:1fr}}
 
 /* ── Close checklist + health rows ── */
 .ad-count{font-size:12px; color:var(--muted)}
@@ -200,4 +164,107 @@
   .ad-act{min-height:44px}
   .ad-einv-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ad-einv-counts > div:nth-child(2n){border-inline-end:0}
+}
+
+/* Accountant workbench */
+.adash .ad-month {
+  padding-inline: 0;
+  border-block: 1px solid var(--border);
+}
+
+.adash .ad-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.adash .ad-worklist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.adash .ad-workitem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+  gap: 10px 20px;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+}
+
+.adash .ad-worklist li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.adash .ad-workitem span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.adash .ad-workitem strong {
+  font-size: 18px;
+  text-align: end;
+}
+
+.adash .ad-workitem-bad strong { color: var(--bad); }
+.adash .ad-workitem-warn strong { color: var(--warn); }
+.adash .ad-workitem:hover { background: var(--hover); }
+
+.adash .ad-evidence > summary {
+  cursor: pointer;
+  min-block-size: 48px;
+  padding: 13px 16px;
+  font-weight: 650;
+}
+
+.adash .ad-evidence > summary:focus-visible,
+.adash .ad-vat-boxes > summary:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.adash .ad-evidence-body {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  padding: 0 12px 12px;
+}
+
+.adash .ad-progress i { transition: none; }
+.adash .ad-step-t > span { overflow-wrap: anywhere; }
+
+@media (max-width: 1000px) {
+  .adash .ad-workbench { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .adash .ad-workitem {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .adash .ad-workitem span { grid-row: 2; }
+  .adash .ad-workitem strong { grid-column: 2; grid-row: 1 / span 2; }
+  .adash .ad-step { flex-wrap: wrap; }
+  .adash .ad-step-t > span { display: block; }
+}
+
+.adash .ad-statement-date {
+  display: block;
+  color: var(--muted);
+}
+
+
+.adash :is(#ad-bank, #ad-unalloc, #ad-einv, #fin-close, #fin-health):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }

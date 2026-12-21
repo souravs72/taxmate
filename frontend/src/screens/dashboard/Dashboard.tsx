@@ -133,7 +133,7 @@ export default function Dashboard() {
   const session = useSession();
   if (!mode) return <div className="odash"><DashboardLoading /></div>;
   if (mode === "clients") return <ClientsDashboard />;
-  return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard key={JSON.stringify([session.user, session.company])} />;
+  return mode === "accountant" ? <AccountantDashboard key={JSON.stringify([session.user, session.company])} /> : <OwnerDashboard key={JSON.stringify([session.user, session.company])} />;
 }
 
 function OwnerDashboard() {

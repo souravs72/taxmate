@@ -88,6 +88,16 @@ def to_company_currency(row: dict) -> float:
 	return amount * (flt(rate) or 1.0)
 
 
+def vat_ledger_comparison(
+	ledger: dict | None, net_vat: float, company_currency: str, return_currency: str, rate: float
+) -> dict | None:
+	"""Compare the ledger with the return in the currency of the filed boxes."""
+	if ledger is None or (company_currency != return_currency and rate <= 0):
+		return None
+	net = round(ledger["net"] * (rate if company_currency != return_currency else 1), 2)
+	return {**ledger, "net": net, "diff": round(net - net_vat, 2)}
+
+
 def ageing_by_party(rows: list[dict], on: date, top: int = TOP_PARTIES) -> dict:
 	"""Outstanding by party x ageing bucket: the largest ``top`` parties, then Others.
 
@@ -643,6 +653,8 @@ class _Ctx:
 				"status",
 				"docstatus",
 				"net_vat_due",
+				"tax_currency",
+				"tax_currency_rate",
 				"generated_on",
 			],
 			order_by="docstatus desc, modified desc",
@@ -674,6 +686,8 @@ class _Ctx:
 			]
 		ledger = self._vat_ledger(getdate(log.period_start), getdate(log.period_end))
 		net = flt(log.net_vat_due)
+		company_currency = frappe.get_cached_value("Company", self.company, "default_currency")
+		currency = log.tax_currency or company_currency
 		due = getdate(log.filing_due_date) if log.filing_due_date else None
 		return {
 			"log": {
@@ -689,7 +703,8 @@ class _Ctx:
 			},
 			"boxes": boxes,
 			"net": round(net, 2),
-			"ledger": ledger if ledger is None else {**ledger, "diff": round(ledger["net"] - net, 2)},
+			"currency": currency,
+			"ledger": vat_ledger_comparison(ledger, net, company_currency, currency, flt(log.tax_currency_rate)),
 		}
 
 	def _vat_ledger(self, start: date, end: date) -> dict | None:

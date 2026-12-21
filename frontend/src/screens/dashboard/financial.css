@@ -76,29 +76,25 @@
 .odash .fin-band button:focus-visible {
 	outline-color: var(--fin-mint);
 }
-.fin-pair,
-.fin-controls {
+.fin-pair {
 	display: grid;
 	gap: 16px;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.fin-trend,
-.fin-fixes {
+.fin-trend {
 	padding: 16px 20px;
 	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 }
-.fin-trend header,
-.fin-fixes header {
+.fin-trend header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 8px;
 }
-.fin-trend h2,
-.fin-fixes h2 {
+.fin-trend h2 {
 	font-weight: 650;
 	font-size: 16px;
 	margin: 0;
@@ -181,8 +177,7 @@
 	border-top: 1px solid var(--border);
 	font-size: 12px;
 }
-.fin-trend footer span,
-.fin-fixes header span {
+.fin-trend footer span {
 	color: var(--muted);
 }
 .fin-trend footer b {
@@ -214,76 +209,6 @@
 .odash .od-kpi .delta.down {
 	color: var(--muted);
 }
-.fin-close {
-	grid-template-columns: 1.2fr 1fr;
-	align-items: stretch;
-}
-.fin-close button {
-	flex-direction: row;
-	align-items: center;
-	justify-content: start;
-	gap: 16px;
-}
-.fin-close b {
-	font-size: 19px;
-	letter-spacing: -0.03em;
-	display: block;
-	margin: 5px 0;
-	color: var(--fin-ink);
-}
-.fin-ring {
-	width: clamp(68px, 6vw, 104px);
-	position: relative;
-	flex-shrink: 0;
-	display: grid;
-	place-items: center;
-}
-.fin-ring svg {
-	display: block;
-	width: 100%;
-	transform: rotate(-90deg);
-}
-.fin-ring circle {
-	fill: none;
-	stroke-width: 8;
-	stroke: var(--fin-divider);
-}
-.fin-ring circle + circle {
-	stroke: var(--fin-mint);
-	stroke-linecap: round;
-}
-.fin-ring strong {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	place-items: center;
-	height: 100%;
-	font-size: 19px;
-}
-.fin-fixes header {
-	font-size: 12px;
-	margin-bottom: 8px;
-}
-.fin-fixes button {
-	display: grid;
-	grid-template-columns: 1fr 1fr 35px;
-	gap: 10px;
-	align-items: center;
-	min-height: 44px;
-	text-align: start;
-	font: inherit;
-	color: var(--text);
-	border: 0;
-	background: transparent;
-	padding: 0;
-	cursor: pointer;
-}
-.fin-fixes button:hover {
-	background: var(--sunk);
-}
-.fin-fixes button b {
-	text-align: end;
-}
 .fin-track {
 	height: 9px;
 	border-radius: 6px;
@@ -312,24 +237,6 @@
 .fin-portfolio i.ok {
 	background: var(--fin-mint);
 }
-.odash .ad-queues {
-	grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-	gap: 12px;
-}
-.odash .ad-queues button:only-child {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 14px;
-	flex-wrap: wrap;
-	padding: 10px 18px;
-}
-.odash .ad-queues button:only-child .ad-q-s {
-	margin-inline-start: auto;
-}
-.odash .ad-queues button:only-child .ad-q-n {
-	font-size: 21px;
-}
 .odash .cd-tile-big {
 	font-size: clamp(17px, 1.42vw, 25px);
 	overflow-wrap: anywhere;
@@ -349,8 +256,7 @@
 	}
 }
 @media (max-width: 1160px) {
-	.fin-pair,
-	.fin-controls {
+	.fin-pair {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.fin-portfolio {
@@ -373,31 +279,14 @@
 	.fin-band strong {
 		font-size: clamp(16px, 4.2vw, 20px);
 	}
-	.fin-trend,
-	.fin-fixes {
+	.fin-trend {
 		padding: 14px;
-	}
-	.fin-close {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 16px;
-	}
-	.fin-close button {
-		border: 0;
-		padding-inline: 18px;
-	}
-	.fin-close button + button {
-		border-top: 1px solid var(--fin-divider);
-		padding-top: 14px;
 	}
 	.fin-legend {
 		gap: 6px 10px;
 	}
 	.fin-trend footer b {
 		font-size: 13px;
-	}
-	.odash .ad-queues button:only-child .ad-q-s {
-		margin-inline-start: 0;
-		display: block;
 	}
 }
 .fin-axis {
@@ -409,38 +298,6 @@
 }
 .odash .cd-stack {
 	overflow-wrap: break-word;
-}
-.fin-stack {
-	display: grid;
-	gap: 16px;
-	min-width: 0;
-}
-.fin-age {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	padding: 16px;
-	align-items: center;
-	gap: 9px;
-	width: 100%;
-	font: inherit;
-	color: inherit;
-	background: none;
-	border: 0;
-	text-align: start;
-	cursor: pointer;
-}
-.fin-age:hover {
-	background: var(--hover);
-}
-.fin-age .fin-track,
-.fin-age small {
-	grid-column: 1/-1;
-}
-.fin-age small {
-	color: var(--muted);
-}
-.fin-age + .fin-age {
-	border-top: 1px solid var(--border);
 }
 .fin-toggle {
 	padding: 12px 14px;
@@ -517,14 +374,11 @@
 .odash .od-body {
 	gap: 20px;
 }
-.odash :is(.fin-band, .fin-trend, .fin-controls > .card, .cd-table) {
+.odash :is(.fin-band, .fin-trend, .cd-table) {
 	box-shadow: 0 5px 20px var(--fin-shadow);
 }
 .odash .card .chead {
 	min-height: 50px;
-}
-.fin-ring circle + circle {
-	stroke: var(--fin-gold);
 }
 .fin-trend footer {
 	align-items: start;
@@ -565,10 +419,6 @@
 
 .odash [id^="fin-fix-"] {
 	scroll-margin-block-start: 82px;
-}
-.odash :is([id^="fin-fix-"], #fin-close, #fin-health):focus-visible {
-	outline: 2px solid var(--brand);
-	outline-offset: -2px;
 }
 @media (min-width: 761px) {
 	.odash .phead h1 {
