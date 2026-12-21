@@ -237,6 +237,7 @@ export const METHOD = {
   customerLookup: "taxmate.api.customer.lookup",
   customerPrintSelected: "taxmate.api.customer.print_selected",
   customerChangeLink: "taxmate.api.customer.change_link",
+  customerAttachPdf: "taxmate.api.customer.attach_pdf",
   customerBatch: "taxmate.api.customer.batch",
   customerActivity: "taxmate.api.customer.activity",
   customerAnnotate: "taxmate.api.customer.annotate",

@@ -37,13 +37,24 @@ export function customerTabs(
   lookup: string,
   addresses: string[],
   contacts: string[],
-  showSeries = false
+  showSeries = false,
+  company = ""
 ) {
   function control(field: LayoutField): LayoutField {
     const f = { ...field };
     // Show Desk's marker. The active company remains mandatory at save time.
     if (f.desk_reqd !== undefined) f.reqd = f.desk_reqd;
-    if (f.columns) f.columns = f.columns.map(control);
+    if (f.fieldtype === "Read Only") f.read_only = 1;
+    if (f.columns) {
+      f.rowActions = true;
+      f.columns = f.columns.map(control);
+      if (company && ["accounts", "credit_limits", "supplier_numbers"].includes(f.fieldname)) {
+        f.initialCompany = company;
+        for (const col of f.columns) {
+          if (col.fieldname === "company") col.link_filters = { name: company };
+        }
+      }
+    }
     if (f.fieldtype === "Link" && lookupTypes.has(f.options || "")) f.searchMethod = lookup;
     if (f.fieldname === "customer_primary_address" || f.fieldname === "customer_primary_contact") {
       const names = f.options === "Address" ? addresses : contacts;

@@ -10,6 +10,23 @@ from taxmate.utils.company import get_default_company
 
 
 class TestCustomerForm(IntegrationTestCase):
+	def test_attach_pdf_requires_customer_write_and_print(self):
+		with (
+			patch.object(customer, "_customer") as scoped,
+			patch("frappe.utils.print_format.attach_pdf", create=True) as attach,
+		):
+			doc = scoped.return_value
+			doc.name = "QA"
+			doc.check_permission.side_effect = frappe.PermissionError
+			with self.assertRaises(frappe.PermissionError):
+				customer.attach_pdf("QA")
+			scoped.assert_called_once_with("QA", "write")
+			doc.check_permission.assert_called_once_with("print")
+			attach.assert_not_called()
+			doc.check_permission.side_effect = None
+			customer.attach_pdf("QA")
+			attach.assert_called_once_with("Customer", "QA")
+
 	def test_layout_matches_customer(self):
 		meta = frappe.get_meta("Customer")
 		tabs = form_layout.get("Customer")["tabs"]

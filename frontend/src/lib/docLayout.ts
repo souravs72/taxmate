@@ -21,6 +21,8 @@ export type LayoutField = {
   depends_on?: string | null;
   mandatory_depends_on?: string | null;
   searchMethod?: string;
+  rowActions?: boolean;
+  initialCompany?: string;
   filterByCompany?: boolean;
   link_filters?: unknown;
   default?: string | null;

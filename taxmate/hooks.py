@@ -47,6 +47,7 @@ app_include_js = [
 
 # include js in doctype views
 doctype_js = {
+	"Customer": "public/js/customer.js",
 	"Company": "public/js/company.js",
 	"Sales Invoice": "public/js/sales_invoice.js",
 	"Purchase Invoice": "public/js/purchase_invoice.js",
