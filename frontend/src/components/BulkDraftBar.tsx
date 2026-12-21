@@ -9,12 +9,13 @@ import type { DraftDeleteApi } from "../lib/useDraftDelete";
 
 type Props = {
   drafts: DraftDeleteApi;
+  allowDelete?: boolean;
   extra?: ReactNode;
   extraSelected?: number;
   onClear?: () => void;
 };
 
-export default function BulkDraftBar({ drafts, extra, extraSelected = 0, onClear }: Props) {
+export default function BulkDraftBar({ drafts, allowDelete = true, extra, extraSelected = 0, onClear }: Props) {
   const count = drafts.picked.size + extraSelected;
   const note = drafts.failNote || drafts.error;
   const [closed, setClosed] = useState(false);
@@ -26,7 +27,7 @@ export default function BulkDraftBar({ drafts, extra, extraSelected = 0, onClear
       {(drafts.showBar || extraSelected > 0) && <div className="bulkbar">
         <span className="msg">{count} {t("inv.bulk.selected")}</span>
         <div className="grp">
-          {drafts.showBar && (
+          {allowDelete && drafts.showBar && (
             <button
               type="button"
               className="btn sm"

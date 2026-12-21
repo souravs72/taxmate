@@ -52,6 +52,7 @@ doctype_js = {
 	"Purchase Invoice": "public/js/purchase_invoice.js",
 }
 doctype_list_js = {
+	"Customer": "public/js/customer_list.js",
 	"Sales Invoice": "public/js/sales_invoice_list.js",
 	"Purchase Invoice": "public/js/purchase_invoice_list.js",
 }

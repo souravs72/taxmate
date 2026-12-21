@@ -99,13 +99,13 @@ class Parser {
 
   or(): unknown {
     let left = this.and();
-    while (this.isOp("||")) { this.eat(); left = truthy(left) || truthy(this.and()); }
+    while (this.isOp("||")) { this.eat(); const right = this.and(); left = truthy(left) || truthy(right); }
     return left;
   }
 
   and(): unknown {
     let left = this.cmp();
-    while (this.isOp("&&")) { this.eat(); left = truthy(left) && truthy(this.cmp()); }
+    while (this.isOp("&&")) { this.eat(); const right = this.cmp(); left = truthy(left) && truthy(right); }
     return left;
   }
 

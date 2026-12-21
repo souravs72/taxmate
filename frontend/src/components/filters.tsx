@@ -239,14 +239,15 @@ export function SelectFilter<T extends string>({ value, onChange, allLabel, opti
 }
 
 /** A link-search filter that can actually be cleared again. */
-export function LinkFilter({ doctype, value, onChange, placeholder, clearLabel, filters }: {
+export function LinkFilter({ doctype, value, onChange, placeholder, clearLabel, filters, searchMethod }: {
+  searchMethod?: string;
   doctype: string; value: string; onChange: (v: string) => void;
   placeholder: string; clearLabel?: string; filters?: unknown;
 }) {
   return (
     <div style={{ minWidth: 0, display: "flex", gap: 6, alignItems: "center" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <LinkField doctype={doctype} value={value} placeholder={placeholder} filters={filters} onChange={onChange} />
+        <LinkField doctype={doctype} value={value} placeholder={placeholder} searchMethod={searchMethod} filters={filters} onChange={onChange} />
       </div>
       {value && (
         <button className="rm" aria-label={clearLabel ?? t("filter.clear")} onClick={() => onChange("")}>

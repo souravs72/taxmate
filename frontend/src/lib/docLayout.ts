@@ -16,9 +16,12 @@ export type LayoutField = {
   fieldtype: string;
   options?: string | null;
   reqd?: number;
+  desk_reqd?: number;
   read_only?: number;
   depends_on?: string | null;
   mandatory_depends_on?: string | null;
+  searchMethod?: string;
+  filterByCompany?: boolean;
   link_filters?: unknown;
   default?: string | null;
   is_virtual?: number;
@@ -26,6 +29,9 @@ export type LayoutField = {
 };
 
 export type LayoutSection = {
+  hidden?: boolean;
+  collapsible?: boolean;
+  collapsible_depends_on?: string;
   id: string;
   label: string;
   columns: LayoutField[][];
@@ -46,15 +52,16 @@ export type DocLayout = {
   has_connections: boolean;
 };
 
-export function useDocLayout(doctype: string | undefined) {
+export function useDocLayout(doctype: string | undefined, transform?: (tabs: DocTab[]) => DocTab[], selectedTab?: string) {
   const { data, error, isLoading } = useFrappeGetCall<{ message: DocLayout }>(
     METHOD.formLayout,
     { doctype },
     doctype ? `form-layout-${doctype}` : null,
   );
   const layout = data?.message;
-  const tabs = layout?.tabs ?? [];
-  const [active, setActive] = useState<string>("");
+  const tabs = transform ? transform(layout?.tabs ?? []) : layout?.tabs ?? [];
+  const [localActive, setActive] = useState<string>("");
+  const active = selectedTab ?? localActive;
 
   const resolvedActive = useMemo(() => {
     if (active && tabs.some((t) => t.id === active)) return active;

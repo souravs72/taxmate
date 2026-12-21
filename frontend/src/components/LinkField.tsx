@@ -44,6 +44,7 @@ export default function LinkField({
   placeholder = t("search.placeholder"),
   disabled,
   filters,
+  searchMethod = METHOD.searchLink,
   displayValue,
   id,
   required,
@@ -55,6 +56,7 @@ export default function LinkField({
   disabled?: boolean;
   filters?: unknown;
   /** Closed-field label. The stored value is still ``value``. */
+  searchMethod?: string;
   displayValue?: string;
   id?: string;
   required?: boolean;
@@ -67,7 +69,7 @@ export default function LinkField({
   const inputRef = useRef<HTMLInputElement>(null);
   const suppressClear = useRef(false);
   const activeReqId = useRef(0);
-  const search = useFrappePostCall<{ message: Hit[] }>(METHOD.searchLink);
+  const search = useFrappePostCall<{ message: Hit[] }>(searchMethod);
   const filterKey = JSON.stringify(filters ?? null);
 
   useEffect(() => {

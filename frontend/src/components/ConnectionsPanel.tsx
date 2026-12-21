@@ -71,7 +71,7 @@ export default function ConnectionsPanel({ doctype, name, filterValue }: Props) 
               const field = item.fieldname || defaultField;
               const href =
                 item.spa_path && field && (filterValue || name)
-                  ? `${item.spa_path}?${encodeURIComponent(field)}=${encodeURIComponent(filterValue || name)}`
+                  ? `${item.spa_path}?${encodeURIComponent(doctype === "Customer" ? "linked_customer" : field)}=${encodeURIComponent(filterValue || name)}`
                   : item.spa_path || null;
               const badge = (
                 <>

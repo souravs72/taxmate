@@ -29,9 +29,15 @@ export type ListViewSpec = {
   search_fields: string[];
   sort_field: string;
   sort_order: "asc" | "desc";
+  today?: string;
   image_field?: string | null;
   is_submittable: number;
   columns: ListColumn[];
+  extra_columns?: ListColumn[];
+  editable?: string[];
+  admin?: boolean;
+  developer?: boolean;
+  permissions?: Record<string, boolean>;
   standard_filters: ListFilterField[];
   fields: string[];
 };
@@ -55,7 +61,7 @@ export function saveColumnPref(doctype: string, fieldnames: string[]): void {
 
 /** Visible columns: preference ∩ available, else all; title/name always kept. */
 export function resolveVisibleColumns(spec: ListViewSpec, pref: string[] | null): ListColumn[] {
-  const byName = new Map(spec.columns.map((c) => [c.fieldname, c]));
+  const byName = new Map([...spec.columns, ...(spec.extra_columns ?? [])].map((c) => [c.fieldname, c]));
   const locked = new Set<string>();
   if (spec.title_field && byName.has(spec.title_field)) locked.add(spec.title_field);
   locked.add("name");

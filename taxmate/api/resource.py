@@ -250,17 +250,21 @@ def _permission_aware_count(doctype, filters=None, or_filters=None) -> int:
 	return cint(rows[0].total) if rows else 0
 
 
-@frappe.whitelist()
+# GET requests serialize arrays and filter objects as JSON strings.
+Filters = str | dict | list | tuple | None
+
+
+@frappe.whitelist(methods=["GET", "POST"])
 def get_list(
-	doctype,
-	fields=None,
-	filters=None,
-	order_by=None,
-	limit_start=None,
-	limit_page_length=20,
-	or_filters=None,
-	parent=None,
-	group_by=None,
+	doctype: str,
+	fields: str | list | tuple | None = None,
+	filters: Filters = None,
+	order_by: str | None = None,
+	limit_start: int | None = None,
+	limit_page_length: int = 20,
+	or_filters: Filters = None,
+	parent: str | None = None,
+	group_by: str | None = None,
 ):
 	require_login()
 	require_company_entitlement()
@@ -279,8 +283,8 @@ def get_list(
 	)
 
 
-@frappe.whitelist()
-def get_count(doctype, filters=None, or_filters=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_count(doctype: str, filters: Filters = None, or_filters: Filters = None):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
@@ -291,8 +295,8 @@ def get_count(doctype, filters=None, or_filters=None):
 	return client_get_count(doctype, filters=filters)
 
 
-@frappe.whitelist()
-def group_by_count(doctype: str, current_filters=None, field: str = "status"):
+@frappe.whitelist(methods=["GET", "POST"])
+def group_by_count(doctype: str, current_filters: Filters = None, field: str = "status"):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
@@ -333,8 +337,8 @@ def _adopt_active_company_for_doc(doctype: str, name: str | None) -> str | None:
 	return company
 
 
-@frappe.whitelist()
-def get(doctype, name=None, filters=None, parent=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get(doctype: str, name: str | int | None = None, filters: Filters = None, parent: str | None = None):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
@@ -420,6 +424,8 @@ def _stamp_company_if_missing(doc: dict) -> dict:
 	doctype = doc.get("doctype")
 	if not doctype or not frappe.db.exists("DocType", doctype):
 		return doc
+	if doctype == "Customer":
+		_refuse_outside_active_company(doctype, doc.get("name"), doc)
 	meta = frappe.get_meta(doctype)
 	active = get_default_company()
 	if not active:
@@ -564,7 +570,7 @@ def _ensure_desk_price_list(doc: dict) -> dict:
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def insert(doc=None):
+def insert(doc: str | dict | None = None):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
@@ -578,7 +584,7 @@ def insert(doc=None):
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def save(doc):
+def save(doc: str | dict):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
@@ -620,12 +626,14 @@ def _delete_one(doctype: str, name: str) -> None:
 	assert_allowed_doctype(doctype)
 	if not name:
 		frappe.throw(_("name is required"))
+	if doctype == "Customer":
+		_refuse_outside_active_company(doctype, name)
 	_assert_deletable(doctype, name)
 	client_delete(doctype, name)
 
 
 @frappe.whitelist(methods=["DELETE", "POST"])
-def delete(doctype, name):
+def delete(doctype: str, name: str):
 	require_login()
 	require_company_entitlement()
 	_delete_one(doctype, name)
@@ -633,7 +641,7 @@ def delete(doctype, name):
 
 
 @frappe.whitelist(methods=["POST"])
-def bulk_delete(doctype: str, names=None):
+def bulk_delete(doctype: str, names: str | list | tuple | None = None):
 	"""Delete many draft documents.
 
 	Each name is committed independently (same idea as ``frappe.desk.reportview.delete_bulk``):
@@ -709,7 +717,7 @@ def _caught_message(exc: BaseException) -> str:
 	return _plain(str(exc)) or type(exc).__name__
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_meta(doctype: str) -> dict[str, Any]:
 	require_login()
 	assert_allowed_doctype(doctype)
@@ -759,11 +767,11 @@ def _field_meta(field, nest_children: bool = False) -> dict[str, Any]:
 	return row
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def search_link(
 	doctype: str,
 	txt: str = "",
-	filters=None,
+	filters: Filters = None,
 	page_length: int = 10,
 	searchfield: str | None = None,
 	reference_doctype: str | None = None,
@@ -938,7 +946,7 @@ def _shape_version(row: dict[str, Any], labels: dict[str, str]) -> dict[str, Any
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_versions(doctype: str, name: str, limit: int = 50) -> dict[str, Any]:
 	"""Field-level change history for one document.
 

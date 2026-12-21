@@ -3,7 +3,7 @@
  * API: insert/save on "Pricing Rule". Callers: App.tsx. Phase 9.
  */
 import { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { useLocation, useParams, useNavigate, Navigate } from "react-router-dom";
 import { DT } from "../../lib/frappe";
 import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
@@ -55,7 +55,8 @@ export default function PricingRuleForm() {
   const [itemCode, setItemCode] = useState("");
   const [itemGroup, setItemGroup] = useState("");
   const [brand, setBrand] = useState("");
-  const [customer, setCustomer] = useState("");
+  const location = useLocation();
+  const [customer, setCustomer] = useState<string>(isNew ? location.state?.customer || "" : "");
   const [minQty, setMinQty] = useState(0);
   const [rateOrDiscount, setRateOrDiscount] = useState("Discount Percentage");
   const [discountPct, setDiscountPct] = useState(0);
@@ -107,6 +108,7 @@ export default function PricingRuleForm() {
         items: applyOn === "Item Code" && itemCode ? [{ item_code: itemCode }] : [],
         item_groups: applyOn === "Item Group" && itemGroup ? [{ item_group: itemGroup }] : [],
         brands: applyOn === "Brand" && brand ? [{ brand }] : [],
+        applicable_for: customer ? "Customer" : undefined,
         customer: customer || undefined,
         min_qty: minQty,
         rate_or_discount: rateOrDiscount,

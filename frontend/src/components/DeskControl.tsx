@@ -140,6 +140,7 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
           doctype={field.options}
           value={asStr(raw)}
           onChange={set}
+          searchMethod={field.searchMethod}
           filters={field.link_filters ?? undefined}
           required={reqd}
           placeholder=""

@@ -13,7 +13,7 @@ from typing import Any
 import frappe
 from frappe import _
 
-from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_doctype, require_login
 
 _PARTIES = frozenset({"Supplier", "Customer"})
 
@@ -33,6 +33,8 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 	if doctype not in _PARTIES:
 		frappe.throw(_("Addresses are listed for suppliers and customers only"), frappe.ValidationError)
 	assert_allowed_doctype(doctype)
+	if doctype == "Customer":
+		_refuse_outside_active_company(doctype, name)
 	# One answer for missing and forbidden, so names of other tenants' parties are not confirmed.
 	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, "read", doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -47,7 +49,9 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 			"address_title": row.get("address_title"),
 			"address_type": row.get("address_type"),
 			"display": _plain(row.get("display")),
-			"is_primary_address": row.get("is_primary_address"),
+			"is_primary_address": int(doc.customer_primary_address == row.get("name"))
+			if doctype == "Customer"
+			else row.get("is_primary_address"),
 			"is_shipping_address": row.get("is_shipping_address"),
 		}
 		for row in onload.get("addr_list") or []
@@ -59,8 +63,13 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 			"email_id": row.get("email_id"),
 			"phone": row.get("phone"),
 			"mobile_no": row.get("mobile_no"),
-			"is_primary_contact": row.get("is_primary_contact"),
+			"is_primary_contact": int(doc.customer_primary_contact == row.get("name"))
+			if doctype == "Customer"
+			else row.get("is_primary_contact"),
 		}
 		for row in onload.get("contact_list") or []
 	]
+	if doctype == "Customer":
+		addresses.sort(key=lambda row: not row["is_primary_address"])
+		contacts.sort(key=lambda row: not row["is_primary_contact"])
 	return {"addresses": addresses, "contacts": contacts}
