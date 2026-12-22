@@ -303,6 +303,7 @@ class TestMandateCustomFields(unittest.TestCase):
 			names,
 			{
 				"uae_e_invoice_mandate_section",
+				"uae_non_vat_tin",
 				"uae_is_government_entity",
 				"uae_e_invoice_revenue_band",
 				"uae_e_invoice_cohort_override",
@@ -328,6 +329,7 @@ class TestMandateFieldsAfterMigrate(unittest.TestCase):
 		except RuntimeError:
 			self.skipTest("No Frappe site")
 		for fieldname in (
+			"uae_non_vat_tin",
 			"uae_is_government_entity",
 			"uae_e_invoice_revenue_band",
 			"uae_e_invoice_cohort_override",

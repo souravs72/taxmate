@@ -230,6 +230,9 @@ def _party(party: dict[str, Any]) -> dict[str, Any]:
 		if group_tin:
 			result["PartyIdentification"] = [{"ID": {"schemeID": "AE:VAT-GROUP", "value": group_tin}}]
 
+	elif party.get("tin"):
+		result["PartyTaxScheme"] = {"CompanyID": party["tin"], "TaxScheme": {"ID": "TAX"}}
+
 	postal = _postal_address(party.get("address"))
 	if postal:
 		result["PostalAddress"] = postal

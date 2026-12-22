@@ -130,9 +130,7 @@ def principal_trn_validation_messages(
 	if not value:
 		return [_("Disclosed-agent invoices require the principal TRN (BTAE-14).")]
 	if not is_valid_uae_trn(value):
-		return [
-			_("Principal TRN must be 15 digits, starting with 1 and ending with 03 (IBR-132-AE).")
-		]
+		return [_("Principal TRN must be 15 digits, starting with 1 and ending with 03 (IBR-132-AE).")]
 	if seller_trn and value == str(seller_trn).strip():
 		return [_("Principal TRN must differ from the seller TRN (IBR-176-AE).")]
 	return []
@@ -140,9 +138,7 @@ def principal_trn_validation_messages(
 
 def licence_authority_validation_messages(party_label: str, party: dict[str, Any], rule: str) -> list[str]:
 	"""IBR-172-AE / IBR-191-AE: a trade licence needs the issuing authority name."""
-	legal_id = (
-		party.get("legal_registration_identifier") or party.get("trade_license_number") or ""
-	).strip()
+	legal_id = (party.get("legal_registration_identifier") or party.get("trade_license_number") or "").strip()
 	if not legal_id:
 		return []
 	kind = (party.get("legal_registration_identifier_type") or "").strip()
@@ -167,6 +163,12 @@ def buyer_fz_validation_messages(flags: dict[str, bool], fz_beneficiary_id: str 
 			)
 		]
 	return []
+
+
+def valid_seller_tin(tin: str) -> bool:
+	import re
+
+	return bool(re.fullmatch(r"1[0-9]{9}", tin))
 
 
 class UAETransactionData:
@@ -394,6 +396,7 @@ class UAETransactionData:
 		return {
 			"name": self.company.company_name or self.company.name,
 			"trn": self.company.tax_id,
+			"tin": (self.company.get("uae_non_vat_tin") or "").strip(),
 			"vat_group_tin": vat_group_tin(self.company.tax_id),
 			"peppol_id": self.company.get("uae_peppol_id"),
 			"trade_license_number": self.company.get("trade_license_number"),
@@ -628,7 +631,7 @@ class UAETransactionData:
 				continue
 			try:
 				parsed = json.loads(detail) if isinstance(detail, str) else detail
-			except (ValueError, TypeError):
+			except ValueError, TypeError:
 				continue
 			for item_code, rate_amount in parsed.items():
 				amount = rate_amount[1] if isinstance(rate_amount, (list, tuple)) else rate_amount
@@ -851,7 +854,19 @@ class UAETransactionData:
 					self.company.default_currency
 				)
 			)
-		if not is_valid_uae_trn(self.company.tax_id):
+		tin = (self.company.get("uae_non_vat_tin") or "").strip()
+		if tin and self.doc.doctype == "Sales Invoice":
+			if self.company.tax_id or not valid_seller_tin(tin):
+				self.errors.append(_("Use a 10-digit TIN beginning with 1 only for a non-VAT seller."))
+			if tin != self.company.get("uae_peppol_id"):
+				self.errors.append(_("Reconcile the seller TIN with its Peppol endpoint."))
+			if not self._all_lines_out_of_scope() or self.get_document_type_code() != (
+				"81" if self.doc.get("is_return") else "480"
+			):
+				self.errors.append(_("A non-VAT seller needs commercial invoice lines and code 480 or 81."))
+			if any(self._is_vat_tax_row(row) and row.get("tax_amount") for row in self.doc.taxes or []):
+				self.errors.append(_("A non-VAT seller cannot charge VAT."))
+		elif not is_valid_uae_trn(self.company.tax_id):
 			self.errors.append(
 				_("Company Tax ID must be 15 digits, starting with 1 and ending with 03 (IBR-132-AE).")
 			)
@@ -898,6 +913,12 @@ class UAETransactionData:
 			)
 
 		flags = self.get_transaction_flags()
+		if self.get_document_type_code() in ("480", "81") and not (
+			customer.get("legal_registration_identifier") or customer.get("trade_license_number")
+		):
+			self.errors.append(
+				_("Enter the buyer legal registration identifier for commercial invoices and credits.")
+			)
 		if not flags["export"]:
 			if not customer["peppol_id"]:
 				self.errors.append(
@@ -906,7 +927,11 @@ class UAETransactionData:
 						"invoices — set it on the Customer (use Verify Peppol ID to confirm registration)."
 					)
 				)
-			if not customer["trn"] and not customer["trade_license_number"]:
+			if (
+				not customer["trn"]
+				and not customer["trade_license_number"]
+				and not customer.get("legal_registration_identifier")
+			):
 				self.errors.append(
 					_("Customer must have a TRN or Trade License Number for domestic invoices (IBR-135-ae).")
 				)
@@ -916,14 +941,15 @@ class UAETransactionData:
 				)
 
 		self.errors.extend(buyer_fz_validation_messages(flags, customer.get("fz_beneficiary_id")))
-		self.errors.extend(
-			licence_authority_validation_messages(_("Company"), supplier, "IBR-172-AE")
-		)
-		self.errors.extend(
-			licence_authority_validation_messages(_("Customer"), customer, "IBR-191-AE")
-		)
+		self.errors.extend(licence_authority_validation_messages(_("Company"), supplier, "IBR-172-AE"))
+		self.errors.extend(licence_authority_validation_messages(_("Customer"), customer, "IBR-191-AE"))
 
-		if self.doc.get("is_return") and not customer["trade_license_number"] and not customer["trn"]:
+		if (
+			self.doc.get("is_return")
+			and not customer["trade_license_number"]
+			and not customer["trn"]
+			and not customer.get("legal_registration_identifier")
+		):
 			self.errors.append(_("Customer legal identifier is mandatory for Credit Notes (IBR-136-ae)."))
 
 	def _check_address(self, address: dict, label: str):
@@ -1067,6 +1093,6 @@ class UAETransactionData:
 			return False
 		for row in self.doc.items:
 			label, _reason, _rcm = self._get_line_vat_meta(row)
-			if VAT_CATEGORY_CODES.get(label or "Standard", "S") != "O":
+			if VAT_CATEGORY_CODES.get(label or "Standard", "S") not in ("O", "E"):
 				return False
 		return True

@@ -201,10 +201,11 @@ def compute_ct(
 	credit = flt(review.get("tax_credit"))
 	if loss > flt(review.get("loss_available")):
 		frappe.throw(_("Loss utilisation exceeds the verified balance."))
-	if credit and not 0 <= credit <= flt(review.get("source_credit_cap")) <= flt(
-		review.get("foreign_tax_paid")
-	):
-		frappe.throw(_("Check foreign tax paid and the credit limit for each income source."))
+	sources = review.get("credit_sources") or []
+	if sources and (elect_sbr or elect_qfzp or settings.get("ct_scope") != "Resident"):
+		frappe.throw(
+			_("Foreign credits outside the standard resident calculation require specialist review.")
+		)
 	try:
 		top_up = requires_top_up_review(
 			getdate(period_start), bool(review.get("multinational")), int(review.get("dmtt_years") or 0)
@@ -252,9 +253,12 @@ def compute_ct(
 			frappe.throw(_("Check the loss claim against the 75% limit."))
 		tax = standard_tax(taxable, zero_band=zero_band, rate=rate)
 	try:
+		from taxmate.uae_corporate_tax.utils.foreign_credit import foreign_credits
+
+		paid, limits = foreign_credits(sources, taxable, tax, credit)
 		tax = net_due(tax, credit)
-	except ValueError:
-		frappe.throw(_("Tax credits cannot exceed tax due or be negative."))
+	except ValueError as exc:
+		frappe.throw(str(exc))
 
 	return {
 		"company": company,
@@ -267,6 +271,9 @@ def compute_ct(
 		"accounting_profit": r2(profit),
 		"taxable_profit": r2(taxable),
 		"tax_payable": r2(tax),
+		"foreign_tax_paid": paid,
+		"credit_limits": limits,
+		"source_credit_cap": r2(sum(limits)),
 		"zero_rate_band": r2(zero_band),
 		"standard_rate": r2(rate),
 		"sbr_elected": int(elect_sbr or 0),

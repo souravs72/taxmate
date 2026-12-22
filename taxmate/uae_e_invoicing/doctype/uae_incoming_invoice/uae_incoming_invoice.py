@@ -43,7 +43,7 @@ def create_from_webhook(payload: dict[str, Any]) -> str | None:
 			"issue_date": document.get("IssueDate"),
 			"currency": document.get("DocumentCurrencyCode"),
 			"supplier_name": (supplier_party.get("PartyName") or {}).get("Name"),
-			"supplier_trn": (supplier_party.get("PartyTaxScheme") or {}).get("CompanyID"),
+			"supplier_trn": _vat_id(supplier_party),
 			"total_amount": _amount(monetary_total.get("TaxInclusiveAmount")),
 			"tax_amount": _first_tax_amount(document),
 			"payload": frappe.as_json(document),
@@ -53,11 +53,14 @@ def create_from_webhook(payload: dict[str, Any]) -> str | None:
 	return record.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_purchase_invoice(name: str) -> str:
 	"""Draft a Purchase Invoice from a received e-invoice."""
-	record = frappe.get_doc("UAE Incoming Invoice", name)
+	record = frappe.get_doc("UAE Incoming Invoice", name, for_update=True)
 	record.check_permission("write")
+	if record.company:
+		frappe.has_permission("Company", "read", record.company, throw=True)
+	frappe.has_permission("Purchase Invoice", "create", throw=True)
 	return _draft_purchase_invoice(record)
 
 
@@ -77,10 +80,12 @@ def _draft_purchase_invoice(record, ignore_permissions: bool = False) -> str:
 	if not supplier:
 		frappe.throw(
 			_(
-				"No Supplier found with TRN {0}. Create the Supplier first, then draft the Purchase Invoice."
+				"Verify the supplier VAT registration or non-VAT Peppol endpoint. No unique match for {0}."
 			).format(record.supplier_trn or _("(unknown)"))
 		)
 
+	if not ignore_permissions:
+		frappe.has_permission("Supplier", "read", supplier, throw=True)
 	invoice = frappe.new_doc("Purchase Invoice")
 	invoice.company = record.company
 	invoice.supplier = supplier
@@ -139,7 +144,7 @@ def _append_received_vat(invoice, record) -> None:
 		"account",
 	)
 	if not account:
-		return
+		frappe.throw(_("Map the received VAT account before creating a purchase draft."))
 
 	invoice.append(
 		"taxes",
@@ -167,11 +172,17 @@ def _party_by_trn(doctype: str, trn: str | None) -> str | None:
 		return None
 	if doctype not in ("Company", "Supplier"):
 		return None
-	row = frappe.db.sql(
-		f"select name from `tab{doctype}` where replace(ifnull(tax_id, ''), ' ', '') = %s limit 1",
-		cleaned,
+	from frappe.query_builder.functions import Replace
+
+	party = frappe.qb.DocType(doctype)
+	rows = (
+		frappe.qb.from_(party)
+		.select(party.name)
+		.where(Replace(party.tax_id, " ", "") == cleaned)
+		.limit(2)
+		.run(pluck=True)
 	)
-	return row[0][0] if row else None
+	return rows[0] if len(rows) == 1 else None
 
 
 def _company_emirate(company: str | None) -> str | None:
@@ -193,16 +204,52 @@ def _company_emirate(company: str | None) -> str | None:
 def _resolve_company(document: dict[str, Any]) -> str | None:
 	"""Match the buyer TRN to a local company. Missing or unmatched TRN is not the default company."""
 	buyer_party = (document.get("AccountingCustomerParty") or {}).get("Party") or {}
-	buyer_trn = (buyer_party.get("PartyTaxScheme") or {}).get("CompanyID")
+	buyer_trn = _vat_id(buyer_party)
 	return _party_by_trn("Company", buyer_trn)
 
 
 def _resolve_supplier(record) -> str | None:
 	if record.supplier_trn:
 		return _party_by_trn("Supplier", record.supplier_trn)
-	if record.supplier_name:
-		return frappe.db.get_value("Supplier", {"supplier_name": record.supplier_name}, "name")
-	return None
+	from taxmate.uae_e_invoicing.utils.transaction_data import valid_seller_tin
+
+	document = json.loads(record.payload or "{}")
+	party = (document.get("AccountingSupplierParty") or {}).get("Party") or {}
+	tin = _tax_identifier(party, vat=False)
+	if not tin or not valid_seller_tin(tin) or not frappe.db.has_column("Supplier", "uae_peppol_id"):
+		return None
+	endpoint = party.get("EndpointID") or {}
+	if not isinstance(endpoint, dict) or endpoint.get("schemeID") != "0235" or endpoint.get("value") != tin:
+		return None
+	matches = frappe.get_all(
+		"Supplier",
+		filters={"uae_peppol_id": tin, "disabled": 0, "tax_id": ["is", "not set"]},
+		pluck="name",
+		limit=2,
+	)
+	return matches[0] if len(matches) == 1 else None
+
+
+def _tax_identifier(party, *, vat):
+	schemes = party.get("PartyTaxScheme") or []
+	values = []
+	for scheme in schemes if isinstance(schemes, list) else [schemes]:
+		if not isinstance(scheme, dict):
+			return None
+		tax_scheme = scheme.get("TaxScheme") or {}
+		if not isinstance(tax_scheme, dict):
+			return None
+		kind = tax_scheme.get("ID", "VAT")
+		if (str(kind).strip().upper() == "VAT") == vat:
+			values.append(str(scheme.get("CompanyID") or "").strip())
+	return values[0] if len(values) == 1 else None
+
+
+def _vat_id(party):
+	from taxmate.uae.validation import is_valid_uae_trn
+
+	value = _tax_identifier(party, vat=True)
+	return value if is_valid_uae_trn(value) else None
 
 
 def _amount(value) -> float:

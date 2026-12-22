@@ -202,6 +202,8 @@ class UAEVAT201FilingLog(Document):
 				or (self.vat_group and self.vat_group != group["name"])
 			):
 				frappe.throw(_("Split the filing at the VAT group membership change."))
+		if self.vat_group and not group:
+			frappe.throw(_("The selected VAT group is not active for this company and period."))
 		if group and not self.vat_group:
 			self.vat_group = group["name"]
 		if group and group["is_representative"] and not cint(self.get("include_group_members")):
@@ -238,6 +240,8 @@ class UAEVAT201FilingLog(Document):
 			)
 		validate_trn(self.company_trn, _("VAT group TRN"))
 		companies = member_windows(self.vat_group, self.period_start, self.period_end)
+		if len(companies) < 2:
+			frappe.throw(_("At least two VAT group members must overlap this period."))
 		if (self.company, getdate(self.period_start), getdate(self.period_end)) not in companies:
 			frappe.throw(
 				_("Representative {0} must belong to {1} throughout the filing period.").format(

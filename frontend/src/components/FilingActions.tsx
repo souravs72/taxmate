@@ -9,7 +9,11 @@ import { useSession } from "../lib/session";
 import { canSubmitSales } from "../lib/roles";
 import { ErrorBox } from "./ui";
 
+const sourceKeys = ["income_source", "evidence", "net_income", "paid", "claimed"] as const;
+type CreditSource = Partial<Record<typeof sourceKeys[number], string | number>> & { credit_limit?: number };
+
 export type FilingState = {
+  credit_sources?: CreditSource[];
   name: string;
   modified?: string;
   company?: string;
@@ -42,6 +46,7 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
   const draft = doc.docstatus === 0;
   const updated = Object.keys(changes).length > 0;
   const values = { ...doc, ...changes };
+  const sources = (changes.credit_sources ?? doc.credit_sources ?? []) as CreditSource[];
   function relevant(key: string) {
     if (key === "correction_authorization") return !draft;
     if (key === "correction_reason") return !!doc.amended_from;
@@ -58,7 +63,7 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
   const controls = layout?.tabs.flatMap(tab => tab.sections?.flatMap(section => section.columns.flat()) ?? [])
     .filter(field => (draft || field.allow_on_submit) && relevant(field.fieldname) && [
       "eligibility_reference", "history_verified", "prior_revenue", "qfzp_review", "qfzp_total",
-      "loss_available", "foreign_tax_paid", "source_credit_cap", "multinational", "dmtt_years",
+      "loss_available", "multinational", "dmtt_years",
       "ct_analysis", "specialist_required", "qfzp_nonqualifying", "qfzp_taxable", "loss_relief", "tax_credit", "elimination_reference",
       "input_review", "input_confirmed", "annual_method", "annual_end", "annual_eligible", "annual_ineligible",
       "annual_residual", "annual_claimed", "annual_actual", "annual_special", "annual_adjustment",
@@ -99,6 +104,33 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
             </select>
           </label>}
         </div>
+        {doctype === DT.ctFiling && (draft || sources.length > 0) && (
+          <fieldset disabled={save.loading} style={{ minWidth: 0, border: 0, padding: 0, marginBlock: 16 }}>
+            <legend>{t("ftc.title")}</legend>
+            {draft && <p className="sub">{t("ftc.help")}</p>}
+            {sources.map((row, i) => (
+              <fieldset key={i} style={{ minWidth: 0, marginBlock: 12, border: 0, padding: 0 }}>
+                <legend>{t("ftc.title")} {i + 1}</legend>
+                <div className="fg">
+                  {sourceKeys.map(key => {
+                    const numeric = !["income_source", "evidence"].includes(key);
+                    return <label key={key}>{t(`ftc.${key}`)}
+                      <input className="ctl" style={{ minHeight: 44 }} readOnly={!draft} type={numeric ? "number" : "text"}
+                        step={numeric ? "0.01" : undefined} min={numeric ? 0 : undefined}
+                        value={row[key] ?? ""} onChange={e => change("credit_sources", sources.map((source, index) =>
+                          index === i ? { ...source, [key]: e.target.value } : source))} />
+                    </label>;
+                  })}
+                </div>
+                {doc.prepared_by && !updated && <p>{t("ftc.limit")} · {row.credit_limit}</p>}
+                {draft && <button type="button" className="btn quiet" style={{ minHeight: 44, marginBlock: 8 }}
+                  onClick={() => change("credit_sources", sources.filter((_, index) => index !== i))}>{t("ftc.remove")} {i + 1}</button>}
+              </fieldset>
+            ))}
+            {draft && <button type="button" className="btn ghost" style={{ minHeight: 44 }}
+              onClick={() => change("credit_sources", [...sources, { claimed: 0 }])}>{t("ftc.add")}</button>}
+          </fieldset>
+        )}
         <button type="button" className="btn" disabled={!updated || save.loading || dirty || !doc.modified}
           onClick={() => void save.updateDoc(doctype, doc.name, { ...changes, modified: doc.modified })
             .then(() => { setChanges({}); return reload(); }).catch(() => undefined)}>{t("common.save")}</button>

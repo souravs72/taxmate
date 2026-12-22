@@ -97,6 +97,19 @@ def _worksheet_csv(doc) -> str:
 	):
 		writer.writerow([label, doc.get(field)])
 	writer.writerow([])
+	if doc.get("credit_sources"):
+		writer.writerow(["Source", "Evidence", "Net income", "Foreign tax", "Limit", "Claim"])
+		for row in doc.credit_sources:
+			writer.writerow(
+				[
+					"Source " + row.income_source,
+					"Ref " + row.evidence,
+					row.net_income,
+					row.paid,
+					row.credit_limit,
+					row.claimed,
+				]
+			)
 	writer.writerow(["Note", FTA_RETURN_NOTE])
 	return buf.getvalue()
 

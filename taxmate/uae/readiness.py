@@ -10,7 +10,7 @@ from taxmate.uae.setup import company_has_uae_tax_templates
 from taxmate.uae.validation import is_valid_uae_trn, setting_enabled
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_uae_readiness_checklist(company: str) -> dict:
 	"""Return a checklist of UAE VAT readiness items for a company."""
 	if not company:
@@ -104,6 +104,26 @@ def get_uae_readiness_checklist(company: str) -> dict:
 		),
 	]
 
+	if _has_company_field(company, "uae_non_vat_tin"):
+		from taxmate.uae_e_invoicing.utils.transaction_data import valid_seller_tin
+
+		tin = frappe.db.get_value("Company", company, "uae_non_vat_tin").strip()
+		if not tax_id:
+			items = [
+				i for i in items if i["key"] not in {"trn", "tax_templates", "vat_settings", "print_formats"}
+			]
+		items.insert(
+			0,
+			_item(
+				"seller_tin",
+				_("Non-VAT seller TIN"),
+				not tax_id
+				and valid_seller_tin(tin)
+				and tin == frappe.db.get_value("Company", company, "uae_peppol_id"),
+				_("Use a matching 10-digit TIN and Peppol endpoint only when not registered for VAT."),
+				"/app/company/" + company,
+			),
+		)
 	ready = all(i["ok"] for i in items)
 	return {
 		"applicable": True,
@@ -111,9 +131,9 @@ def get_uae_readiness_checklist(company: str) -> dict:
 		"country": country,
 		"items": items,
 		"ready": ready,
-		"message": _("UAE VAT setup is complete.")
+		"message": _("UAE setup is complete.")
 		if ready
-		else _("Complete the remaining UAE VAT setup items below."),
+		else _("Complete the remaining UAE setup items below."),
 		# Informational only — does not affect `ready` above. A company can be
 		# fully VAT-ready today and still not yet be in scope for e-invoicing;
 		# this just tells them which cohort/deadlines apply when they are.

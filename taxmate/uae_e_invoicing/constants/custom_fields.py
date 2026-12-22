@@ -44,6 +44,16 @@ CUSTOM_FIELDS = {
 	],
 	"Company": [
 		{
+			"fieldname": "uae_non_vat_tin",
+			"fieldtype": "Data",
+			"label": "Non-VAT seller TIN",
+			"insert_after": "uae_peppol_id",
+			"depends_on": _UAE_ONLY,
+			"description": "Only for sellers without VAT registration. Enter the 10-digit FTA TIN, never the Corporate Tax TRN.",
+			"no_copy": 1,
+			"translatable": 0,
+		},
+		{
 			"fieldname": "uae_asp_appointed_on",
 			"fieldtype": "Date",
 			"label": "Accredited provider appointment date",

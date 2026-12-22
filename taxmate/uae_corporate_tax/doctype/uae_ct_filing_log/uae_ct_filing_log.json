@@ -27,6 +27,7 @@
   "qfzp_nonqualifying",
   "qfzp_taxable",
   "loss_available",
+  "credit_sources",
   "foreign_tax_paid",
   "source_credit_cap",
   "multinational",
@@ -457,7 +458,8 @@
    "fieldtype": "Currency",
    "options": "AED",
    "precision": "2",
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "source_credit_cap",
@@ -465,7 +467,8 @@
    "fieldtype": "Currency",
    "options": "AED",
    "precision": "2",
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "multinational",
@@ -499,6 +502,13 @@
    "allow_on_submit": 1,
    "no_copy": 1,
    "depends_on": "eval:doc.docstatus==1"
+  },
+  {
+   "fieldname": "credit_sources",
+   "label": "Taxable foreign income by source",
+   "fieldtype": "Table",
+   "options": "UAE CT Credit Source",
+   "no_copy": 1
   }
  ],
  "index_web_pages_for_search": 0,
