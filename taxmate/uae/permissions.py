@@ -38,6 +38,17 @@ def get_permission_query_conditions(user=None, doctype=None):
 	column = f"`tab{doctype}`.`{fieldname}`"
 	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
 
+	if doctype == "UAE VAT Group":
+		# The representative follows the switcher. Members can span assignments,
+		# but Frappe denies the document if even one member is inaccessible.
+		members = ", ".join(frappe.db.escape(name) for name in companies)
+		return (
+			f"{column} in ({quoted}) and not exists ("
+			"select 1 from `tabUAE VAT Group Member` as member_row "
+			"where member_row.parent = `tabUAE VAT Group`.name "
+			"and member_row.parenttype = 'UAE VAT Group' "
+			f"and (member_row.company is null or member_row.company not in ({members})))"
+		)
 	if required or doctype in STRICT_CUSTOM_COMPANY:
 		return f"{column} in ({quoted})"
 	# Optional link: this company's rows, plus rows that were never tagged.

@@ -348,6 +348,10 @@ def get(doctype: str, name: str | int | None = None, filters: Filters = None, pa
 	_adopt_active_company_for_doc(doctype, name)
 	if isinstance(name, str) and name:
 		_refuse_outside_active_company(doctype, name)
+	if doctype == "UAE VAT Group" and name:
+		# Avoid exposing another tenant's name in a child-row permission message.
+		if not frappe.get_list(doctype, filters={"name": name}, pluck="name", limit=1):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if doctype == "Mode of Payment" and name:
 		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
 
