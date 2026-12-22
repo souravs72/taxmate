@@ -286,3 +286,68 @@ class TestCompanyBoundary(unittest.TestCase):
 			self.assertFalse(any(name.startswith("UAE ") for name in names))
 			self.assertNotIn("EmaraTax Export", names)
 			self.assertRaises(frappe.PermissionError, assert_allowed_report, "UAE VAT 201")
+
+	def test_catalog_and_portfolio_recheck_entitlement_per_company(self):
+		from taxmate.api.clients_dashboard import _readable_companies
+		from taxmate.api.resource import assert_company_read
+		from taxmate.setup.channels import _guard_action, visible_actions
+
+		user = self.identity("accountant")
+		self.assign(self.company, user)
+		self.assign(self.other, user)
+		frappe.set_user(user)
+		set_active_company(self.company)
+		with patch("taxmate.billing.entitlement.company_may_access", return_value=True):
+			self.assertEqual(set(_readable_companies()), {self.company, self.other})
+			self.assertRaises(frappe.PermissionError, assert_company_read, self.other)
+			self.assertIn("clients_dashboard", visible_actions())
+			self.assertRaises(
+				frappe.PermissionError, _guard_action, "taxmate.api.users.invite_user", "accountant"
+			)
+		with patch("taxmate.billing.entitlement.company_may_access", side_effect=lambda c: c == self.company):
+			self.assertEqual(_readable_companies(), [self.company])
+		with patch("taxmate.billing.entitlement.company_may_access", return_value=False):
+			self.assertEqual(_readable_companies(), [])
+			self.assertNotIn("clients_dashboard", visible_actions())
+			self.assertIn("switch_company", visible_actions())
+			self.assertRaises(
+				frappe.PermissionError, _guard_action, "taxmate.api.resource.insert", "accountant"
+			)
+
+	def test_transaction_links_follow_active_company(self):
+		from taxmate.setup.access import validate_commercial_links
+
+		user = self.identity("clerk")
+		add_user_permission("Company", self.company, user, ignore_permissions=True)
+		frappe.set_user(user)
+		order = frappe.get_doc(
+			doctype="Sales Order",
+			company=self.company,
+			customer="Party",
+			selling_price_list="Standard Selling",
+			items=[{"item_code": "Product"}, {"item_code": "Product"}],
+		)
+		quote = frappe.get_doc(
+			doctype="Quotation", company=self.company, quotation_to="Customer", party_name="Party"
+		)
+		ownership = {"Customer": self.company, "Item": None}
+
+		def master_rows(doctype, **kwargs):
+			return [
+				frappe._dict(name=name, custom_company=ownership[doctype])
+				for name in kwargs["filters"]["name"][1]
+			]
+
+		with (
+			patch("taxmate.utils.company.get_default_company", return_value=self.company),
+			patch("frappe.get_all", side_effect=master_rows),
+		):
+			validate_commercial_links(order)
+			validate_commercial_links(quote)
+			ownership["Item"] = self.other
+			self.assertRaises(frappe.PermissionError, validate_commercial_links, order)
+			ownership["Item"] = self.company
+			for company in (self.other, None):
+				ownership["Customer"] = company
+				self.assertRaises(frappe.PermissionError, validate_commercial_links, order)
+				self.assertRaises(frappe.PermissionError, validate_commercial_links, quote)

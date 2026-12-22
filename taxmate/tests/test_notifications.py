@@ -201,6 +201,7 @@ class TestNotificationInbox(FrappeTestCase):
 		).insert(ignore_permissions=True)
 		self._log(self.user_a, "ESR due", "UAE ESR Filing", filing.name)
 		frappe.set_user(self.user_a)
+		company_utils.set_active_company(company)
 		row = next(item for item in list_inbox()["items"] if item["document_name"] == filing.name)
 		self.assertEqual(row["route"], f"/esr/{quote(filing.name, safe='')}")
 		self.assertNotIn("/app", row["route"])

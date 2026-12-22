@@ -47,6 +47,10 @@ def _assert_can_submit() -> None:
 
 
 def _assert_can_cancel() -> None:
+	# The built-in Administrator has no SPA marker. Keep the native lifecycle
+	# available for this identity only, including cancellation after submission.
+	if frappe.session.user == "Administrator":
+		return
 	spa = spa_role_of()
 	if spa not in ("owner", "accountant") or not _holds_standard_role(spa):
 		frappe.throw(_("Only an Owner or Accountant can cancel"), frappe.PermissionError)

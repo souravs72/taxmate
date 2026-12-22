@@ -221,6 +221,14 @@ class TestMobileAuth(FrappeTestCase):
 		self.assertEqual(self._as_guest_hook("TaxMate not-a-real-token"), "Guest")
 		self.assertEqual(self._as_guest_hook(f"TaxMate {token} extra"), "Guest")
 
+	def test_hook_rejects_mixed_device_and_cookie_credentials(self):
+		token = self._code_login()["token"]
+		frappe.set_user("Administrator")
+		for value in (token, "invalid", "invalid extra"):
+			with self._request(f"TaxMate {value}"), self.assertRaises(frappe.AuthenticationError):
+				mobile_auth.validate()
+			self.assertEqual(frappe.session.user, "Administrator")
+
 	def test_hook_keeps_form_dict(self):
 		token = self._code_login()["token"]
 		frappe.set_user("Guest")

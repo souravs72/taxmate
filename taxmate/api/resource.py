@@ -58,11 +58,18 @@ def assert_allowed_doctype(doctype: str) -> None:
 		)
 
 
-def assert_company_read(company: str | None) -> None:
+def assert_company_read(company: str | None, *, portfolio: bool = False) -> None:
+	from taxmate.setup.access import client_role
+
 	if not company:
 		return
 	if not can_use_company(company):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	role = client_role(frappe.session.user)
+	if role:
+		if company != get_default_company() and not (portfolio and role == "accountant"):
+			frappe.throw(_("Select the company first."), frappe.PermissionError)
+		require_company_entitlement(company)
 
 
 def _refuse_outside_active_company(doctype: str, name: str | None = None, doc: dict | None = None) -> None:
@@ -616,8 +623,7 @@ def _delete_one(doctype: str, name: str) -> None:
 	assert_allowed_doctype(doctype)
 	if not name:
 		frappe.throw(_("name is required"))
-	if doctype == "Customer":
-		_refuse_outside_active_company(doctype, name)
+	_refuse_outside_active_company(doctype, name, {})
 	_assert_deletable(doctype, name)
 	client_delete(doctype, name)
 

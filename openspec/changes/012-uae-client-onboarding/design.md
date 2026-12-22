@@ -13,3 +13,13 @@ Bind each support conversation and user-initiated background job to its initiati
 Serialize filing actions and CA transfers in company then filing order. Read the current mandate under lock before accepting a reviewer. Inspect the queued report owner and recipient even when the worker runs under an operator identity.
 
 Separate the pending checkout snapshot from the last settled invoice. Only a submitted, fully paid operator invoice matching the stored request, customer, company, currency, amount, plan and cycle can activate a subscription. Serialize concurrent checkouts and callbacks on the subscription. Replayed and partial payments cannot extend access. Use synthetic integration fixtures and never send client documents or money to external providers in demo tests.
+
+### Phase 1 signed-in action boundaries
+
+Classify each catalog method once by the minimum permitted role and whether it needs a current, entitled company. Resolve the same policy for catalog discovery and authenticated HTTP dispatch. Keep document permissions, assignment checks, approval limits and provider-only controls in the service layer. Preserve company selection, personal preferences and renewal when no active subscription is available. Missing classifications must fail closed for clients. A permitted catalog entry never grants document access.
+
+Device credentials must not change an authenticated browser's identity. Require signed ASP bodies, reject malformed signed events before inserting logs and verify retries using synthetic documents. Verify role visibility, direct denials and successful transaction paths separately on the local site.
+
+For client requests, require the selected company for individual accounting helpers and for every deletion. The CA portfolio may aggregate other assigned clients only after checking each entitlement. Preserve Frappe Administrator's native document lifecycle for local administration, with no additional client or delegated operator rights. Keep regression fixtures company-specific and independent of language and quotation expiry.
+
+Validate customer, supplier, address, contact and item links on commercial documents and child rows across native Frappe and TaxMate saves. Resolve dynamic links using their declared target. Batch ownership reads by master type. Allow shared untagged items according to the existing master policy. Client permissions never follow a foreign party, including when a price list is already present.

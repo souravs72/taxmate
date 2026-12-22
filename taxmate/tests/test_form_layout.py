@@ -27,7 +27,7 @@ class TestFormLayout(FrappeTestCase):
 		self.assertTrue(details.get("sections"))
 		# Address & Contact / Terms / More Info exist as later tabs
 		labels = " ".join(t["label"].lower() for t in out["tabs"])
-		self.assertIn("address", labels)
+		self.assertIn(frappe._("Address & Contact").lower(), labels)
 		# Field meta includes labels for rendering
 		flat = details["sections"][0]["columns"][0]
 		self.assertTrue(flat and flat[0].get("label") and flat[0].get("fieldtype"))
@@ -37,7 +37,7 @@ class TestFormLayout(FrappeTestCase):
 		out = form_layout.get("Customer")
 		labels = [t["label"] for t in out["tabs"]]
 		joined = " ".join(labels).lower()
-		self.assertIn("address", joined)
+		self.assertIn(frappe._("Address & Contact").lower(), joined)
 
 	def test_customer_mandatory_fields_expose_reqd(self):
 		"""SPA Desk controls mark reqd with *; meta must carry the flag."""

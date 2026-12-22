@@ -178,6 +178,11 @@ def _load_device(token_hash: str) -> dict[str, Any] | None:
 
 def validate() -> None:
 	"""``auth_hooks`` entry. No-op unless the header scheme is ``TaxMate``."""
+	header = frappe.get_request_header("Authorization", "") or ""
+	if header.split(" ", 1)[0].lower() == SCHEME and frappe.session.user not in (None, "", "Guest"):
+		# The mobile client never carries session cookies. Do not switch a
+		# browser session or fall back to it when a device token is invalid.
+		raise frappe.AuthenticationError
 	token = read_token_from_header()
 	if token is None:
 		return

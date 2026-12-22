@@ -29,9 +29,11 @@ def uae_e_invoice_webhook():
 		return {"ok": False, "message": "Invalid webhook signature"}
 
 	payload = frappe.request.get_json(silent=True)
-	if not isinstance(payload, dict) or not isinstance(payload.get("data") or {}, dict):
+	if not isinstance(payload, dict) or not isinstance(payload.get("data", {}), dict):
 		frappe.throw(_("Invalid webhook payload."))
 	event_type = payload.get("event") or payload.get("event_type") or "unknown"
+	if not isinstance(event_type, str):
+		frappe.throw(_("Invalid webhook event."))
 	document_id = (
 		payload.get("document_id")
 		or payload.get("documentId")
@@ -127,33 +129,15 @@ def get_webhook_subscription():
 
 
 def _verify_signature(raw_body: bytes) -> bool:
-	"""HMAC-SHA256 signature check; falls back to shared-secret header.
-
-	Fail closed: unsigned requests are rejected. A webhook secret must be set
-	in UAE Tax Settings; sandbox is not an exception.
-	"""
-	settings = frappe.get_cached_doc("UAE Tax Settings")
-	getter = getattr(settings, "get_password", None)
-	secret = (
-		getter("webhook_secret", raise_exception=False)
-		if callable(getter)
-		else settings.get("webhook_secret")
-	)
+	"""Authenticate the exact body. A plaintext secret header is insufficient."""
+	signature = frappe.request.headers.get("X-Webhook-Signature", "").removeprefix("sha256=")
+	if len(signature) != 64 or not signature.isascii():
+		return False
+	secret = frappe.get_cached_doc("UAE Tax Settings").get_password("webhook_secret", raise_exception=False)
 	if not secret:
 		return False
-	headers = frappe.request.headers
-
-	signature = headers.get("X-Webhook-Signature")
-	if signature:
-		expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
-		provided = signature.removeprefix("sha256=")
-		return hmac.compare_digest(expected, provided)
-
-	shared = headers.get("X-Webhook-Secret")
-	if shared:
-		return hmac.compare_digest(secret, shared)
-
-	return False
+	expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+	return hmac.compare_digest(expected, signature)
 
 
 def _is_incoming_document_event(event_type: str, payload: dict) -> bool:

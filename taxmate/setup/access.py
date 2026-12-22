@@ -127,3 +127,60 @@ def check_grant(doc, method=None):
 	):
 		frappe.throw(_("This company already has an owner."), frappe.PermissionError)
 	doc.hide_descendants = 1
+
+
+# These masters use custom_company, which Frappe's standard Company link
+# validation cannot infer. Check native form saves and mapped documents too.
+_COMMERCIAL = frozenset(
+	{
+		"Quotation",
+		"Sales Order",
+		"Delivery Note",
+		"Sales Invoice",
+		"Purchase Invoice",
+		"Supplier Quotation",
+		"Purchase Order",
+		"Purchase Receipt",
+		"Request for Quotation",
+		"Material Request",
+		"Payment Entry",
+		"Journal Entry",
+		"Opportunity",
+		"Stock Entry",
+		"Stock Reconciliation",
+		"Pick List",
+	}
+)
+
+
+def validate_commercial_links(doc, method=None):
+	if doc.doctype not in _COMMERCIAL or not client_role(frappe.session.user):
+		return
+	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
+	from taxmate.utils.company import get_default_company
+
+	company = get_default_company()
+	if not company or doc.get("company") != company:
+		frappe.throw(_("Select the company first."), frappe.PermissionError)
+	links = {}
+	for row in (doc, *doc.get_all_children()):
+		for field in row.meta.fields:
+			if field.fieldtype not in ("Link", "Dynamic Link"):
+				continue
+			target = row.get(field.options) if field.fieldtype == "Dynamic Link" else field.options
+			if target != "Item" and target not in STRICT_CUSTOM_COMPANY:
+				continue
+			value = row.get(field.fieldname)
+			if value:
+				links.setdefault(target, set()).add(value)
+
+	for target, names in links.items():
+		# Read only ownership, including records the caller cannot read.
+		owners = frappe.get_all(
+			target, filters={"name": ["in", sorted(names)]}, fields=["name", "custom_company"]
+		)
+		if len(owners) != len(names) or any(
+			row.custom_company != company and (row.custom_company or target in STRICT_CUSTOM_COMPANY)
+			for row in owners
+		):
+			frappe.throw(_("Select records from the active company."), frappe.PermissionError)

@@ -71,6 +71,32 @@ FLOW_SESSION = {
 }
 
 
+def visible_actions() -> frozenset[str] | None:
+	"""None preserves native provider controls. Never cache grants across requests."""
+	from taxmate.billing.entitlement import company_may_access
+	from taxmate.setup.action_rules import allowed_actions
+
+	user = frappe.session.user
+	if is_app_provider(user):
+		return None
+	company = get_default_company()
+	return allowed_actions(client_role(user), bool(company), bool(company and company_may_access(company)))
+
+
+def _guard_action(method: str, role: str | None) -> None:
+	from taxmate.api import action_methods
+	from taxmate.setup.action_rules import PERSONAL, ROLE_ACTIONS
+
+	action = action_methods().get(method)
+	if not action or (not role and is_app_provider()):
+		return
+	if action in PERSONAL and action in ROLE_ACTIONS.get(role, ()):
+		return
+	allowed = visible_actions()
+	if allowed is not None and action not in allowed:
+		deny()
+
+
 def guard_request():
 	"""Run after authentication, including token authentication."""
 	user = frappe.session.user
@@ -94,9 +120,14 @@ def guard_request():
 		):
 			deny()
 		return
-	if not client_role(user):
+	if not isinstance(method, str):
+		deny()
+	role = client_role(user)
+	if method.startswith("taxmate."):
+		_guard_action(method, role)
+	if not role:
 		return
-	if not isinstance(method, str) or method in NATIVE:
+	if method in NATIVE:
 		deny()
 	if method.startswith("frappe.flow."):
 		from taxmate.api.client_support import available, check_session

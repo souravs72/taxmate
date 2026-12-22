@@ -13,6 +13,26 @@ Local checkpoint on taxmate.site, port 8001. No production rollout.
 - [x] Provide a company-scoped assignment operator, restrict the operator API and validate staff report permissions. Verify catalog registration and guest rejection.
 - [ ] Obtain independent review for the mobile authentication paths and the public ASP endpoint. Finish authenticated action permutations, provider sandbox validation and isolation sign-off before moving to Phase 2.
 
+## Signed-in action checks on 22 December 2026
+
+[Action results](phase-one-actions.csv) cover the 192 catalog methods for Owner, Accountant, Manager, Member and Viewer. Each column records the response from the selected Brightpath demo company on port 8001. The matrix uses the following conventions.
+
+- **403** means the method was absent from that role's catalog and a direct POST with an authenticated session and CSRF token was refused. All 282 hidden combinations returned 403. For a GET-only method a POST alone cannot establish the reason for denial. A separate automated dispatch test calls the role guard for all 960 combinations.
+- **200** means the method was visible and a request with demo parameters succeeded. There were 215 successful requests, including Customer details, linked information, pricing, inbox, reports and dashboards. This records HTTP outcomes only.
+- **listed** means the entry was visible. The matrix did not execute these 463 combinations. Some have separate transaction tests below. Full successful workflow coverage is still open.
+
+Separate HTTP runs created and edited Leads, rejected foreign company writes and checked deletion against native permissions. All five roles were refused a foreign customer on a Quotation. Owner and Accountant submitted, mapped to Sales Order and cancelled their own test quotations. Manager and Member created drafts and received 403 on submission with no delegated amount. Viewer creation was refused. Temporary users and documents were removed. The platform Administrator and assignment operator have separate browser and transfer checks.
+
+The CA portfolio showed only one eligible company out of two before renewal, then both. An individual dashboard request for the other company was refused in both runs. Trials for Al Noor, Gulfline, Olive Grove and Al Madina were extended on the demo site through 29 December 2026. No payment was recorded. Brightpath remains the seller.
+
+### Local configuration and deployment prerequisites
+
+- Back up the site and synchronize the ERPNext schema before rollout. The demo site lacked Item Standard Cost, causing cancellation of Stock Reconciliation to fail. The local repair used a targeted ERPNext DocType reload.
+- On the shared demo site, automatic insertion and updating of Item Price from transaction rates are off in Stock Settings. Automatic insertion attempted to create an unscoped shared price on a client quotation. Keep these settings off on comparable shared sites and verify with a new quotation. This is site configuration, not a migration.
+- ASP delivery requires a hexadecimal HMAC-SHA256 in X-Webhook-Signature over the exact request body, optionally prefixed with sha256=. The plaintext secret header is no longer accepted. Verify the provider's signing convention before enabling delivery. Mixed mobile and browser credentials are refused.
+- The targeted local runs passed 142 access and related tests, 26 mobile and billing tests and 120 of 123 broader regression tests. The remaining three passed separately with temporary draft receipts, a draft Delivery Note and a default sales tax template in a rolled-back transaction. The broader run used selected test cases on the demo site without class-wide fixture setup. The full bench suite remains outstanding.
+- Frappe Semgrep still flags five items for review. Four relate to mobile authentication and one to the guest ASP callback. The deployment gate remains open for independent review and real sandbox integrations. No production changes were made.
+
 ## 22 December 2026 local verification
 
 [HTTP results](phase-one-http.csv) show 810 requests on port 8001 across five active roles. For each role, the runner requested each of 142 DocTypes via the list API, using a foreign company filter where the catalog specified a company column. It checked the returned company column against the active company when present. The other 20 requests ran reports with a foreign company filter. The report API pins the selected company. The runner checked for foreign company names in the response. A 200 may represent an empty or filtered result. A 403 represents a refusal. These checks do not exercise every mutation, every report filter or every row.

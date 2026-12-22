@@ -8,6 +8,8 @@ from __future__ import annotations
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from taxmate.utils.company import get_default_company
+
 
 class TestTxnHelpers(FrappeTestCase):
 	def test_catalog_lists_txn_helpers(self):
@@ -74,13 +76,13 @@ class TestTxnHelpers(FrappeTestCase):
 		self.assertEqual(float(out.get("conversion_factor") or 0), 1.0)
 
 	def test_preview_taxes_and_totals_matches_saved(self):
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
-		customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
+		company = get_default_company()
+		customer = frappe.db.get_value("Customer", {"custom_company": company, "disabled": 0}, "name")
 		# Prefer a non-export domestic goods item so item tax templates do not
 		# replace the document tax template with VAT Zero.
 		item = frappe.db.get_value(
-			"Item", {"disabled": 0, "is_sales_item": 1, "is_stock_item": 1}, "name"
-		) or frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1}, "name")
+			"Item", {"custom_company": company, "disabled": 0, "is_sales_item": 1, "is_stock_item": 1}, "name"
+		) or frappe.db.get_value("Item", {"custom_company": company, "disabled": 0, "is_sales_item": 1}, "name")
 		tax = (
 			frappe.db.get_value(
 				"Sales Taxes and Charges Template",
@@ -130,26 +132,39 @@ class TestTxnHelpers(FrappeTestCase):
 
 	def test_item_details_uses_settings_price_list_when_party_has_none(self):
 		"""Desk fills the line rate from Selling/Buying Settings when the party has no price list."""
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		selling = frappe.db.get_single_value("Selling Settings", "selling_price_list")
 		buying = frappe.db.get_single_value("Buying Settings", "buying_price_list")
 		if not company or not selling or not buying:
 			self.skipTest("Need company and default price lists")
 
+		items = frappe.get_all("Item", filters={"custom_company": company, "disabled": 0}, pluck="name")
 		sales_item = frappe.db.get_value(
 			"Item Price",
-			{"price_list": selling, "selling": 1},
+			{"price_list": selling, "selling": 1, "item_code": ["in", items]},
 			["item_code", "price_list_rate"],
 			as_dict=True,
 		)
 		buy_item = frappe.db.get_value(
 			"Item Price",
-			{"price_list": buying, "buying": 1},
+			{"price_list": buying, "buying": 1, "item_code": ["in", items]},
 			["item_code", "price_list_rate"],
 			as_dict=True,
 		)
-		if not sales_item or not buy_item:
-			self.skipTest("Need Item Price rows on the default lists")
+		def demo_price(price_list, rate):
+			item = frappe.db.get_value(
+				"Item",
+				{"custom_company": company, "disabled": 0, "is_sales_item": 1, "is_purchase_item": 1},
+				"name",
+			)
+			if not item:
+				self.skipTest("No company item for the default lists")
+			return frappe.get_doc(
+				doctype="Item Price", item_code=item, price_list=price_list, price_list_rate=rate
+			).insert()
+
+		sales_item = sales_item or demo_price(selling, 110)
+		buy_item = buy_item or demo_price(buying, 80)
 
 		from taxmate.api.accounts import get_item_details, get_party_details
 
@@ -165,7 +180,7 @@ class TestTxnHelpers(FrappeTestCase):
 		self.assertAlmostEqual(float(purchase.get("rate") or 0), float(buy_item.price_list_rate))
 
 		customer = frappe.db.get_value(
-			"Customer", {"disabled": 0, "default_price_list": ["in", ["", None]]}, "name"
+			"Customer", {"disabled": 0, "custom_company": company, "default_price_list": ["is", "not set"]}, "name"
 		)
 		if customer:
 			party = get_party_details(
@@ -175,8 +190,8 @@ class TestTxnHelpers(FrappeTestCase):
 
 	def test_party_details_stamps_default_taxes_when_no_tax_rule(self):
 		"""Desk apply_default_taxes: company default (is_default=1) when Tax Rule empty."""
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
-		customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
+		company = get_default_company()
+		customer = frappe.db.get_value("Customer", {"disabled": 0, "custom_company": company}, "name")
 		if not company or not customer:
 			self.skipTest("Need company and customer")
 

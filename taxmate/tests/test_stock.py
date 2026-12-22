@@ -12,11 +12,12 @@ from frappe.tests.utils import FrappeTestCase
 
 from taxmate.api.resource import insert
 from taxmate.api.workflow import cancel, submit
+from taxmate.utils.company import get_default_company
 
 
 def _require_company_warehouse() -> tuple[str, str, str]:
 	"""Return (company, warehouse, item) or skip."""
-	company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+	company = get_default_company()
 	if not company:
 		raise unittest.SkipTest("No Company configured")
 	warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name")
@@ -153,11 +154,21 @@ class TestStockReconciliation(FrappeTestCase):
 		except unittest.SkipTest as exc:
 			self.skipTest(str(exc))
 
-		# Opening Stock reconciliation requires a difference_account of Asset/Liability type.
+		# Opening Stock is legal only before the first ledger entry for this item.
+		item = frappe.get_doc(
+			doctype="Item",
+			item_code="TM-OPEN-" + frappe.generate_hash(length=10),
+			item_group=frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+			stock_uom=frappe.db.get_value("Item", item, "stock_uom"),
+			custom_company=company,
+			is_stock_item=1,
+		).insert().name
+
+		# Opening Stock reconciliation requires an expense_account of Asset/Liability type.
 		# ERPNext's own fixtures use "Temporary Opening" or a Current Asset account.
 		diff_account = frappe.db.get_value(
 			"Account",
-			{"account_type": "Temporary", "company": company},
+			{"account_type": "Temporary", "company": company, "is_group": 0, "root_type": ["in", ["Asset", "Liability"]]},
 			"name",
 		) or frappe.db.get_value(
 			"Account",
@@ -174,7 +185,7 @@ class TestStockReconciliation(FrappeTestCase):
 				"purpose": "Opening Stock",
 				"posting_date": "2026-09-23",
 				"set_posting_time": 1,
-				"difference_account": diff_account,
+				"expense_account": diff_account,
 				"items": [
 					{
 						"item_code": item,
@@ -266,7 +277,7 @@ class TestItemQtyShape(FrappeTestCase):
 
 class TestQuotationInsert(FrappeTestCase):
 	def test_quotation_insert_then_submit(self):
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		if not company:
 			self.skipTest("No Company configured")
 		customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
@@ -300,7 +311,7 @@ class TestQuotationInsert(FrappeTestCase):
 
 		setup()
 		frappe.clear_cache(doctype="Quotation")
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		if not company:
 			self.skipTest("No Company configured")
 		customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
@@ -448,13 +459,13 @@ class TestQuotationMapper(FrappeTestCase):
 		from taxmate.api.resource import insert
 		from taxmate.api.workflow import cancel, submit
 
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		if not company:
 			self.skipTest("No Company configured")
-		customer = frappe.db.get_value("Customer", {"disabled": 0}, "name")
+		customer = frappe.db.get_value("Customer", {"disabled": 0, "custom_company": company}, "name")
 		if not customer:
 			self.skipTest("No active Customer available")
-		item = frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1}, "name")
+		item = frappe.db.get_value("Item", {"disabled": 0, "is_sales_item": 1, "custom_company": company}, "name")
 		if not item:
 			self.skipTest("No sales item available")
 
@@ -463,8 +474,8 @@ class TestQuotationMapper(FrappeTestCase):
 				"doctype": "Quotation",
 				"quotation_to": "Customer",
 				"party_name": customer,
-				"transaction_date": "2026-10-01",
-				"valid_till": "2026-10-31",
+				"transaction_date": getdate(),
+				"valid_till": add_days(getdate(), 30),
 				"company": company,
 				"vat_emirate": "Dubai",
 				"items": [{"item_code": item, "qty": 1, "rate": 100}],
@@ -476,7 +487,7 @@ class TestQuotationMapper(FrappeTestCase):
 
 		mapped = make_sales_order(qtn["name"])
 		self.assertTrue(mapped.get("delivery_date"))
-		self.assertEqual(getdate(mapped["delivery_date"]), add_days(getdate("2026-10-01"), 21))
+		self.assertEqual(getdate(mapped["delivery_date"]), add_days(getdate(), 21))
 		for row in mapped.get("items") or []:
 			self.assertEqual(getdate(row["delivery_date"]), getdate(mapped["delivery_date"]))
 
@@ -484,12 +495,15 @@ class TestQuotationMapper(FrappeTestCase):
 			"doctype": "Sales Order",
 			"customer": mapped["customer"],
 			"company": mapped.get("company") or company,
-			"transaction_date": mapped.get("transaction_date") or "2026-10-01",
+			"transaction_date": mapped.get("transaction_date") or getdate(),
 			"delivery_date": mapped["delivery_date"],
 			"vat_emirate": mapped.get("vat_emirate") or "Dubai",
 			"items": [
 				{
 					"item_code": row["item_code"],
+					"warehouse": row.get("warehouse") or frappe.db.get_value(
+						"Warehouse", {"company": company, "is_group": 0, "disabled": 0}, "name"
+					),
 					"qty": row.get("qty") or 1,
 					"rate": row.get("rate") or 0,
 					"delivery_date": mapped["delivery_date"],
@@ -545,7 +559,7 @@ class TestMakeDnReturn(FrappeTestCase):
 	"""make_return on a submitted Delivery Note produces a valid unsaved return."""
 
 	def test_make_dn_return_requires_submitted(self):
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		if not company:
 			self.skipTest("No Company configured")
 		# Use a Draft DN to verify the guard
@@ -562,7 +576,7 @@ class TestMakeDnReturn(FrappeTestCase):
 			make_return(source_name=draft_dn)
 
 	def test_make_pr_return_requires_submitted(self):
-		company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+		company = get_default_company()
 		if not company:
 			self.skipTest("No Company configured")
 		draft_pr = frappe.db.get_value(
