@@ -16,6 +16,7 @@ export type Session = {
   spa_role?: "owner" | "accountant" | "clerk" | "viewer" | null;
   spa_roles?: Array<"owner" | "accountant" | "clerk" | "viewer">;
   is_app_provider?: boolean;
+  client_support?: boolean;
   extra_roles?: string[];
   /** The SITE's date, so anything date-driven agrees with the server. */
   today?: string;
