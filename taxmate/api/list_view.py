@@ -191,7 +191,7 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		actions.extend(["submit", "cancel", "amend"])
 	for action in actions:
 		allowed = frappe.has_permission(doctype, action)
-		permissions[action] = bool(allowed and register_allowed(doctype,action))
+		permissions[action] = bool(allowed and register_allowed(doctype, action))
 	customer_tools = {}
 	if doctype == "Customer":
 		from taxmate.api.customer import BATCH_FIELDS

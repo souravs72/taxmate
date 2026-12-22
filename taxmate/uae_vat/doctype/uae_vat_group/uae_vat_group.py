@@ -27,7 +27,7 @@ class UAEVATGroup(Document):
 		for row in self.members:
 			if row.to_date and getdate(row.to_date) < getdate(row.from_date):
 				frappe.throw(_("Row #{0}: Member To cannot be before Member From.").format(row.idx))
-			frappe.has_permission("Company","read",doc=row.company,throw=True)
+			frappe.has_permission("Company", "read", doc=row.company, throw=True)
 			country = frappe.db.get_value("Company", row.company, "country")
 			if country != UAE_COUNTRY:
 				frappe.throw(_("Row #{0}: {1} is not a UAE company.").format(row.idx, row.company))

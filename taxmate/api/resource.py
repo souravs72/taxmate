@@ -584,7 +584,7 @@ def _ensure_desk_price_list(doc: dict) -> dict:
 def _check_register_write(doctype: str) -> None:
 	from taxmate.uae.register_access import require_register
 
-	require_register(doctype,"write")
+	require_register(doctype, "write")
 	if doctype in ("UAE Late Filing Notice", "UAE E-Invoice Log"):
 		frappe.throw(_("This register is maintained by the source workflow."), frappe.PermissionError)
 

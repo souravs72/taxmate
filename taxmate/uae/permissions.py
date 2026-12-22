@@ -15,7 +15,7 @@ from taxmate.uae.register_access import allowed
 
 def get_permission_query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
-	if not allowed(doctype,"read",user):
+	if not allowed(doctype, "read", user):
 		return "1=0"
 	if not user or user == "Administrator":
 		return ""
@@ -55,7 +55,7 @@ def _is_new_party_record(doc) -> bool:
 def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not doc:
 		return True
-	if not allowed(getattr(doc,"doctype",None),ptype,user):
+	if not allowed(getattr(doc, "doctype", None), ptype, user):
 		return False
 	user = user or frappe.session.user
 	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):

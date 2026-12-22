@@ -102,8 +102,8 @@ def amend(doctype: str, name: str):
 	new_doc = frappe.copy_doc(source, ignore_no_copy=False)
 	new_doc.docstatus = 0
 	new_doc.amended_from = source.name
-	if doctype=="UAE Bad Debt Relief":
-		new_doc.evidence=None
+	if doctype == "UAE Bad Debt Relief":
+		new_doc.evidence = None
 	new_doc.insert()
 	return new_doc.as_dict()
 

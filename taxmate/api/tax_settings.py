@@ -64,7 +64,7 @@ def _public_payload(doc) -> dict[str, Any]:
 
 
 def _assert_write() -> None:
-	require_register(_DT,"write")
+	require_register(_DT, "write")
 	if not frappe.has_permission(_DT, "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
