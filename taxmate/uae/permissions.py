@@ -29,6 +29,45 @@ def check_member_settings_read(doc):
 		_ct_member_setting.reset(token)
 
 
+def _vat_scope(doctype: str, companies: list[str]) -> str:
+	"""The active representative alone cannot authorize a consolidated return."""
+	allowed = ", ".join(frappe.db.escape(name) for name in companies)
+	group = "`tabUAE VAT Group`.`name`"
+	if doctype == "UAE VAT 201 Filing Log":
+		group = "`tabUAE VAT 201 Filing Log`.`vat_group`"
+	membership = f"m.parent = {group} and m.parenttype = 'UAE VAT Group'"
+	condition = (
+		f"exists (select 1 from `tabUAE VAT Group Member` m where {membership}) "
+		f"and not exists (select 1 from `tabUAE VAT Group Member` m where {membership} "
+		f"and (m.company is null or m.company not in ({allowed})))"
+	)
+	if doctype == "UAE VAT 201 Filing Log":
+		return f"({group} is null or {group} = '' or ({condition}))"
+	return condition
+
+
+def _vat_members_accessible(doc, companies: list[str]) -> bool:
+	"""Check persisted rows too, even when an edit removes a transferred member."""
+	if doc.doctype == "UAE VAT Group":
+		if any(row.company not in companies for row in doc.get("members") or []):
+			return False
+		if doc.is_new():
+			return True
+		group = doc.name
+	else:
+		group = doc.get("vat_group")
+		if not doc.is_new():
+			saved = frappe.db.get_value(doc.doctype, doc.name, "vat_group")
+			if saved and saved != group:
+				return False
+		if not group:
+			return True
+	members = frappe.get_all(
+		"UAE VAT Group Member", filters={"parent": group, "parenttype": "UAE VAT Group"}, pluck="company"
+	)
+	return bool(members) and all(member in companies for member in members)
+
+
 def get_permission_query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
 	if not user or user == "Administrator":
@@ -63,6 +102,8 @@ def get_permission_query_conditions(user=None, doctype=None):
 	column = f"`tab{doctype}`.`{fieldname}`"
 	from taxmate.setup.company_fields import SOFT_CUSTOM_COMPANY, STRICT_CUSTOM_COMPANY
 
+	if doctype in ("UAE VAT Group", "UAE VAT 201 Filing Log"):
+		return f"{column} in ({quoted}) and ({_vat_scope(doctype, companies)})"
 	if required or doctype in STRICT_CUSTOM_COMPANY or (role and doctype not in SOFT_CUSTOM_COMPANY):
 		return f"{column} in ({quoted})"
 	# Optional link: this company's rows, plus rows that were never tagged.
@@ -171,6 +212,8 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	):
 		return True
 	if cstr(company) in _companies_for_query(user, companies):
+		if doctype in ("UAE VAT Group", "UAE VAT 201 Filing Log"):
+			return _vat_members_accessible(doc, companies)
 		return True
 
 	return False

@@ -50,7 +50,12 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 	from taxmate.setup.access import client_role
 	from taxmate.setup.access_rules import permits
 
-	role = client_role(frappe.session.user) if doctype.startswith("UAE ") else None
+	role = None
+	if doctype.startswith("UAE "):
+		from taxmate.billing.entitlement import require_company_entitlement
+
+		require_company_entitlement()
+		role = client_role(frappe.session.user)
 	if not frappe.has_permission(doctype, "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 

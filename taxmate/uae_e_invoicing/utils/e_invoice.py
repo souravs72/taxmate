@@ -5,7 +5,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
-from frappe.utils.file_manager import save_file
+from frappe.utils.file_manager import get_content_hash, save_file
 
 from taxmate.uae_e_invoicing.utils.pint_ae import build_pint_ae_payload, payload_to_json
 
@@ -181,7 +181,7 @@ def generate_and_submit(doc) -> str:
 		payload_json = payload_to_json(payload)
 		log = _get_or_create_log(doc, doc_uuid, payload_json)
 
-	_replace_attachment(
+	_archive_attachment(
 		("UAE E-Invoice Log", log.name),
 		f"{doc.name}-uae-e-invoice.json",
 		payload_json.encode("utf-8"),
@@ -190,6 +190,8 @@ def generate_and_submit(doc) -> str:
 	try:
 		api = get_api()
 		result = api.submit_invoice(payload)
+		if not isinstance(result, dict) or not str(result.get("document_id") or "").strip():
+			frappe.throw(_("No provider document ID was returned. Reconcile the fiscal UUID before retrying."))
 	except Exception as e:
 		frappe.log_error(
 			title=f"UAE e-invoice submission failed for {doc.name}",
@@ -385,15 +387,15 @@ def _fetch_documents(log):
 	try:
 		xml_content = api.get_document_xml(log.asp_document_id)
 		if xml_content:
-			_replace_attachment(reference, f"{log.reference_name}-uae-e-invoice.xml", xml_content)
-			_replace_attachment(
+			_archive_attachment(reference, f"{log.reference_name}-uae-e-invoice.xml", xml_content)
+			_archive_attachment(
 				("UAE E-Invoice Log", log.name), f"{log.reference_name}-uae-e-invoice.xml", xml_content
 			)
 
 		pdf_content = api.get_document_pdf(log.asp_document_id)
 		if pdf_content:
-			_replace_attachment(reference, f"{log.reference_name}-uae-e-invoice.pdf", pdf_content)
-			_replace_attachment(
+			_archive_attachment(reference, f"{log.reference_name}-uae-e-invoice.pdf", pdf_content)
+			_archive_attachment(
 				("UAE E-Invoice Log", log.name), f"{log.reference_name}-uae-e-invoice.pdf", pdf_content
 			)
 	except Exception:
@@ -509,10 +511,9 @@ def _get_or_create_log(doc, doc_uuid: str, payload_json: str):
 		)
 	if existing and frappe.db.exists("UAE E-Invoice Log", existing):
 		log = frappe.get_doc("UAE E-Invoice Log", existing)
-		updates = {"payload": payload_json, "status": "Generated", "absence_reference": None}
-		# Never overwrite an existing fiscal UUID (ASP idempotency)
-		if not log.uuid and doc_uuid:
-			updates["uuid"] = doc_uuid
+		if not log.uuid or log.uuid != doc_uuid or log.payload != payload_json:
+			frappe.throw(_("The fiscal UUID or invoice data changed. Reconcile the original transmission."))
+		updates = {"status": "Generated", "absence_reference": None}
 		if not log.get("issued_on"):
 			issued = _invoice_issued_on(doc)
 			updates["issued_on"] = issued
@@ -574,20 +575,19 @@ def _enqueue_fetch_documents(log_name: str):
 	)
 
 
-def _replace_attachment(reference: tuple[str, str], file_name: str, content: bytes):
+def _archive_attachment(reference: tuple[str, str], file_name: str, content: bytes):
 	doctype, name = reference
-	stale = frappe.get_all(
+	# Frappe disambiguates changed files. Keep previous versions as evidence.
+	if frappe.db.exists(
 		"File",
-		filters={
+		{
 			"attached_to_doctype": doctype,
 			"attached_to_name": name,
-			"file_name": file_name,
+			"content_hash": get_content_hash(content),
+			"is_private": 1,
 		},
-		pluck="name",
-	)
-	for file_name_to_delete in stale:
-		frappe.delete_doc("File", file_name_to_delete, force=1, ignore_permissions=True)
-
+	):
+		return
 	save_file(file_name, content, doctype, name, is_private=1)
 
 

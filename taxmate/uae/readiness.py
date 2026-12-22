@@ -16,12 +16,10 @@ def get_uae_readiness_checklist(company: str, include_vat_period: bool = False) 
 	if not company:
 		frappe.throw(_("Company is required"))
 
-	if include_vat_period:
-		from taxmate.api.resource import assert_company_read
+	from taxmate.api.resource import assert_company_read
 
-		assert_company_read(company)
-	if not frappe.has_permission("Company", "read", company):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	# CA portfolio summaries omit period details but still require an active plan.
+	assert_company_read(company, portfolio=not include_vat_period)
 
 	country = frappe.db.get_value("Company", company, "country")
 	if country != UAE_COUNTRY:

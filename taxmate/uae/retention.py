@@ -55,6 +55,7 @@ def protect_filing_evidence(doc, method=None):
 			"UAE CT Exemption Review",
 			"UAE VAT 201 Filing Log",
 			"UAE Bad Debt Relief",
+			"UAE E-Invoice Log",
 		)
 		or not old.attached_to_name
 	):
@@ -64,5 +65,7 @@ def protect_filing_evidence(doc, method=None):
 		for k in ("file_url", "is_private", "attached_to_name", "attached_to_doctype", "content_hash")
 	):
 		return
-	if frappe.db.get_value(old.attached_to_doctype, old.attached_to_name, "docstatus") in (1, 2):
+	if old.attached_to_doctype == "UAE E-Invoice Log" or frappe.db.get_value(
+		old.attached_to_doctype, old.attached_to_name, "docstatus"
+	) in (1, 2):
 		frappe.throw(_("Retain the original filing evidence with this statutory record."))

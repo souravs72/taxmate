@@ -25,7 +25,11 @@ export default function LifecycleAction({
   const nav = useNavigate();
   const locked = useRef(false);
   const action = availableAction(doc?.docstatus, spec.permissions);
-  const rpc = useFrappePostCall<{ message: { name: string } }>(METHOD[action ?? "submit"]);
+  // The SDK retains the initial RPC method across document status changes.
+  type Result = { message: { name: string } };
+  const submit = useFrappePostCall<Result>(METHOD.submit);
+  const cancel = useFrappePostCall<Result>(METHOD.cancel);
+  const amend = useFrappePostCall<Result>(METHOD.amend);
   if (!action || !doc?.modified || !spec.is_submittable) return null;
   const saveFirst = action === "submit" && !!saveDraft;
   const label = saveFirst ? "form.saveSubmit" : "inv." + action;
@@ -40,7 +44,7 @@ export default function LifecycleAction({
       const current = saveFirst && saveDraft ? await saveDraft() : doc;
       const request = actionRequest(action, doctype, name, current?.modified);
       if (!request) throw new Error(t("filing.unavailable"));
-      const result = await rpc.call(request);
+      const result = await ({ submit, cancel, amend })[action].call(request);
       if (action === "amend") nav(route + "/" + encodeURIComponent(result.message.name));
       else await refresh();
     } catch (err) {

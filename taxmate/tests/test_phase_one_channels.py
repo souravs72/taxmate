@@ -151,7 +151,7 @@ class TestBoundChannels(unittest.TestCase):
 			patch.object(frappe, "get_doc", return_value=log),
 			patch.object(frappe.db, "get_value", return_value="A") as company,
 			patch.object(e_invoice, "get_api") as api,
-			patch.object(e_invoice, "_replace_attachment") as attach,
+			patch.object(e_invoice, "_archive_attachment") as attach,
 		):
 			args = ("log", "A", "provider", "Sales Invoice", "SI")
 			self.assertRaises(

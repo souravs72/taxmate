@@ -111,3 +111,107 @@ class TestReviewedRevision(TestCase):
 			load.assert_called_once_with("UAE ESR Filing", "ESR", for_update=True)
 			with self.assertRaises(frappe.TimestampMismatchError):
 				_reviewed_document("UAE ESR Filing", "ESR", "2026-11-01 10:00:00")
+
+
+class TestGroupPortfolio(TestCase):
+	def test_removed_member_cannot_be_hidden_by_edit(self):
+		from taxmate.uae.permissions import _vat_members_accessible
+
+		group = frappe._dict(
+			doctype="UAE VAT Group", name="G", is_new=lambda: False, members=[frappe._dict(company="A")]
+		)
+		with patch.object(frappe, "get_all", return_value=["A", "B"]):
+			self.assertTrue(_vat_members_accessible(group, ["A", "B"]))
+			self.assertFalse(_vat_members_accessible(group, ["A"]))
+		group.is_new = lambda: True
+		self.assertTrue(_vat_members_accessible(group, ["A"]))
+		self.assertFalse(_vat_members_accessible(group, ["B"]))
+
+	def test_filing_follows_saved_group(self):
+		from taxmate.uae.permissions import _vat_members_accessible
+
+		doc = frappe._dict(doctype="UAE VAT 201 Filing Log", name="R", is_new=lambda: False, vat_group="G")
+		with (
+			patch.object(frappe.db, "get_value", return_value="G") as saved,
+			patch.object(frappe, "get_all", return_value=["A", "B"]) as rows,
+		):
+			self.assertTrue(_vat_members_accessible(doc, ["A", "B"]))
+			self.assertFalse(_vat_members_accessible(doc, ["A"]))
+			rows.return_value = []
+			self.assertFalse(_vat_members_accessible(doc, ["A", "B"]))
+			doc.vat_group = None
+			self.assertFalse(_vat_members_accessible(doc, ["A"]))
+			saved.return_value = None
+			self.assertTrue(_vat_members_accessible(doc, ["A"]))
+
+
+class TestProviderEvidence(TestCase):
+	def test_private_evidence_is_append_only(self):
+		with (
+			patch.object(frappe.db, "exists", side_effect=[False, True, False]),
+			patch.object(e_invoice, "save_file") as save,
+			patch.object(frappe, "delete_doc") as delete,
+		):
+			for content in [b"one", b"one", b"two"]:
+				e_invoice._archive_attachment(("UAE E-Invoice Log", "L"), "test.xml", content)
+			self.assertEqual([c.args[1] for c in save.call_args_list], [b"one", b"two"])
+			self.assertTrue(all(c.kwargs["is_private"] for c in save.call_args_list))
+			delete.assert_not_called()
+
+	def test_retry_cannot_replace_the_payload_or_uuid(self):
+		doc = frappe._dict(uae_e_invoice_log="L")
+		log = Mock(uuid="original", payload="data")
+		with (
+			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(frappe, "get_doc", return_value=log),
+		):
+			for identity, payload in (("changed", "data"), ("original", "changed")):
+				with self.assertRaises(frappe.ValidationError):
+					e_invoice._get_or_create_log(doc, identity, payload)
+			log.db_set.assert_not_called()
+
+	def test_provider_files_cannot_be_detached_or_removed(self):
+		from taxmate.uae.retention import protect_filing_evidence
+
+		file = frappe._dict(attached_to_doctype="UAE E-Invoice Log", attached_to_name="LOG", is_private=1)
+		self.assertRaises(frappe.ValidationError, protect_filing_evidence, file, "on_trash")
+		change = frappe._dict(file, get_doc_before_save=lambda: file)
+		protect_filing_evidence(change, "validate")
+		for key, value in (("attached_to_name", "OTHER"), ("is_private", 0), ("content_hash", "other")):
+			change = frappe._dict(file, get_doc_before_save=lambda: file)
+			change[key] = value
+			self.assertRaises(frappe.ValidationError, protect_filing_evidence, change, "validate")
+
+	def test_uae_attachments_recheck_subscription_and_protect_log(self):
+		from taxmate.api import attachments
+
+		with (
+			patch.object(attachments, "require_login"),
+			patch.object(attachments, "assert_allowed_doctype"),
+			patch.object(attachments, "require_company_entitlement") as entitlement,
+		):
+			self.assertRaises(frappe.PermissionError, attachments.upload, "UAE E-Invoice Log", "L")
+			self.assertRaises(frappe.PermissionError, attachments.remove, "UAE E-Invoice Log", "L", "file")
+			entitlement.side_effect = frappe.PermissionError
+			self.assertRaises(frappe.PermissionError, attachments.get, "UAE Bad Debt Relief", "D")
+			self.assertEqual(entitlement.call_count, 3)
+
+
+class TestPlanChanges(TestCase):
+	def test_readiness_rechecks_the_plan_even_without_dates(self):
+		from taxmate.uae.readiness import get_uae_readiness_checklist
+
+		with patch("taxmate.api.resource.assert_company_read", side_effect=frappe.PermissionError) as check:
+			for period in (False, True):
+				self.assertRaises(frappe.PermissionError, get_uae_readiness_checklist, "A", period)
+				check.assert_called_with("A", portfolio=not period)
+
+	def test_expired_plan_stops_register_metadata(self):
+		from taxmate.api import list_view
+
+		with (
+			patch.object(list_view, "require_login"),
+			patch.object(list_view, "assert_allowed_doctype"),
+			patch("taxmate.billing.entitlement.require_company_entitlement", side_effect=frappe.PermissionError),
+		):
+			self.assertRaises(frappe.PermissionError, list_view.list_view_spec, "UAE ESR Filing")

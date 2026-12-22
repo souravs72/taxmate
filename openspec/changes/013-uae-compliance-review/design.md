@@ -7,3 +7,15 @@
 5. **Release, QA and platform.** Record role, company, filters and expected server state per action. Test Owner, both CAs, Manager, Member, Viewer, platform, assignment operator and Guest. Repeat after transfer, on expired subscriptions and with stale tabs. Test English and Arabic, light and dark, keyboard, 390/768/1440 widths, slow requests, duplicate clicks, empty, failed and populated data. Require 4.5:1 text contrast, 44px targets, no lost fields, no cross-client reads, and no duplicate dispatch. Capture before and after screenshots. Run site tests, Ruff, Frappe Semgrep, frontend tests and production build. Roll back via Git and recheck any in-flight transmissions with the provider before retry.
 
 Dependencies include a sandbox provider, client-specific credentials policy and regulatory review of filing periods and figures. Keep open items separate from verified fixes. Do not use real filings for UI acceptance.
+
+### VAT group access after a portfolio transfer
+
+A representative may see a group and its linked VAT 201 returns only while every
+member belongs to the user's current portfolio. Apply this on list, count and
+document access, including saved membership before edits. Preserve individual
+returns and platform oversight. Verify with a temporary group, a change in
+member access, a stale document and an unrelated return within a rollback.
+
+### Evidence and register actions
+
+Check entitlement at each UAE attachment request. Keep provider log attachments read-only in the client and preserve the original files through Frappe retention hooks. A saved bad-debt claim may select evidence only from its own private files. Draft saving stays available before evidence is complete. Test consecutive workflow actions in one browser tab to catch stale RPC bindings.

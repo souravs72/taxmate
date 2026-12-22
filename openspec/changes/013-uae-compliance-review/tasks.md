@@ -45,3 +45,29 @@
 The local Chromium runs covered the 11 company menu routes, provider settings and readiness for Owner, two CAs, Administrator, Manager, Clerk and Viewer. Separate checks covered 10 creation URLs, permissions and search. Guest and assignment-only operator were denied company register API access. Temporary users were removed. The UI tests covered selected workflows and access decisions. They did not exercise every mutation with every role. Most browser passes preceded the last lifecycle button changes.
 
 The Frappe site run passed 281 UAE tests and 142 access tests before the final lifecycle changes. The final six focused Python tests passed with mocked framework services, including the new revision test. All three frontend test files passed, including eight compliance tests. TypeScript and Vite passed with the existing bundle-size warning. Ruff passed and the offline Frappe rule scan returned zero findings on 35 files. Re-run the complete site suites after the final changes. The assignment audit exceptions above remain unresolved.
+
+### Follow-up checks for VAT groups and provider retries
+
+- Restrict membership choices to unused UAE companies in the current portfolio. Exercise the picker in English and Arabic at mobile and desktop widths.
+- Keep private evidence on repeated downloads. Refuse a changed payload under an existing fiscal UUID. Exercise timeouts and duplicate dispatch locally with a simulated provider.
+
+## Third local verification · 22 December 2026
+
+This run supersedes the pending lifecycle check above. Chromium used the local TaxMate site on port 8001.
+
+| Check | Result and scope |
+|---|---|
+| Routes and roles | Two passes covered 11 register destinations, provider settings, readiness and 10 creation paths at 1366 and 390 pixels. Owner, two CAs with separate portfolios, Administrator, Manager, Clerk and Viewer completed both passes. The assignment operator and Guest could not list any register. The checks covered routes, overflow, page errors and access. They did not exercise every action on every record. |
+| Register controls | Incomplete ESR and Capital Goods submissions returned validation errors and the buttons recovered. Successful ESR submission exposed a stale endpoint when the next action changed to Cancel. After the fix, Owner and CA both submitted, cancelled and amended without reloading. These browser actions used the real Frappe controllers in a rollback transaction. The separate repeatable test in frontend/tests/compliance_lifecycle.py uses simulated responses. |
+| VAT groups | A rollback exercise removed one member grant. The group and its linked VAT 201 disappeared from list and document access while unrelated individual returns stayed available. A saved group with an omitted member was refused. The CA could select only the remaining eligible UAE company. Checked the Arabic form in dark mode at 390 and 1440 pixels with simulated language and theme preferences. |
+| Claims | Owner uploaded a private file, selected it and saved the draft. The assigned CA reopened and saved the same evidence. Staff had read-only controls. The second CA could not read the attachments. The draft and file were removed. |
+| Transfers and plans | A demo transfer invalidated the old session on all 11 list endpoints, the private file and mobile token. Reassignment did not revive a prior job or Flow session. A separate rollback exercise expired the subscription for a demo client. Owner and CA lost register lists, metadata, readiness with and without dates, and UBO attachments. |
+| Provider | A simulated timeout and a missing document ID required reconciliation. The authorized retry reused the UUID and a repeat send was refused. Changed payloads and replacement identifiers were refused. A simulated rejection could not be reversed by replay. The file tests covered private deduplication and retention hooks. |
+
+The final checks passed 290 UAE unit tests and 142 access tests. All three frontend test files, TypeScript, Vite and Ruff passed. Vite reported the existing bundle size warning. The Frappe scan ran 47 rules on 40 files with zero findings.
+
+### Still open before release
+
+- Validate actual provider callbacks, concurrent dispatch and archived XML and PDF retrieval in the provider sandbox. No external invoice or tax filing was sent.
+- Obtain CA review of first registration periods, corrections and ledger reconciliations. Review historical cancelled notices and the 30 demo assignment exceptions before changing data or grants.
+- Complete the role-by-role mutation and export checks for complex ownership, mixed assets, locked periods, claim adjustments and cancellations. Extend keyboard, screen reader and translated layout checks across all menus. The targeted browser reruns after the last changes covered affected controls and permissions.
