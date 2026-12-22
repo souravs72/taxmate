@@ -286,6 +286,8 @@ class TestReadAccess(IntegrationTestCase):
 	def test_another_users_scan_reads_as_missing(self):
 		from taxmate.idp import scan as scan_mod
 
+		if not frappe.db.exists("DocType", scan_mod.SCAN_DOCTYPE):
+			self.skipTest("IDP is not installed")
 		name = frappe.db.get_value(scan_mod.SCAN_DOCTYPE, {"user": ["not in", ["", "Guest"]]}, "name")
 		if not name:
 			self.skipTest("no scan on the site")

@@ -12,3 +12,9 @@ Review register actions, reusable onboarding fields and desktop and mobile layou
 - [x] Exercise CT and VAT recalculation, CSV and PDF packs, local filing, cancellation and amendment. Check private bad debt evidence, customs declarations, capital goods, historical ESR, VAT group member access, UBO edits, related parties and system-managed logs.
 - [ ] Before rollout, migrate the selected site, rebuild the frontend and repeat on a clean copy of the target schema. Reconcile overlapping CT settings and permissions if the earlier access-control PR lands first.
 - [ ] Validate the provider connection in its sandbox with credentials. Check reviewed registrations and period dates against the client's certificates and EmaraTax before use.
+
+## Clean installation and continuous integration
+
+- Verify the baseline from the target branch, then migrate without demo metadata. Check Company links for all scoped masters and registration columns on the migrated schema.
+- Provision the test site with ERPNext setup and reference records before testing. Keep fixtures off existing companies. Exercise the normal validation paths.
+- Recheck the port 8001 preview with the compiled assets and existing roles.

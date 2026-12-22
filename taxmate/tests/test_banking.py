@@ -98,6 +98,8 @@ class TestTheFieldsTheFormWrites(FrappeTestCase):
 		self.assertTrue(meta.has_field("party"))
 
 	def test_company_wps_fields_exist(self):
+		if "uae_wps" not in frappe.get_installed_apps():
+			self.skipTest("Requires UAE WPS")
 		meta = frappe.get_meta("Company")
 		self.assertTrue(meta.has_field("wps_enabled"))
 		self.assertTrue(meta.has_field("mohre_establishment_id"))

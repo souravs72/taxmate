@@ -55,10 +55,10 @@ class TestLoginPage(unittest.TestCase):
 	def test_guest_context_fills_taxmate_copy(self):
 		previous = frappe.session.user
 		previous_request = getattr(frappe.local, "request", None)
-		previous_form = frappe.form_dict
+		previous_form = frappe.local.form_dict
 		try:
 			frappe.set_user("Guest")
-			frappe.form_dict = frappe._dict()
+			frappe.local.form_dict = frappe._dict()
 			req = MagicMock()
 			req.args = {}
 			frappe.local.request = req
@@ -66,7 +66,7 @@ class TestLoginPage(unittest.TestCase):
 		finally:
 			frappe.set_user(previous)
 			frappe.local.request = previous_request
-			frappe.form_dict = previous_form
+			frappe.local.form_dict = previous_form
 
 		self.assertEqual(ctx.full_width, 1)
 		self.assertEqual(ctx.no_sidebar, 1)
@@ -81,28 +81,30 @@ class TestLoginPage(unittest.TestCase):
 	def test_guest_context_sanitises_redirect_query(self):
 		previous = frappe.session.user
 		previous_request = getattr(frappe.local, "request", None)
-		previous_form = frappe.form_dict
+		previous_form = frappe.local.form_dict
 		try:
 			frappe.set_user("Guest")
 			req = MagicMock()
 			req.args = {}
 			frappe.local.request = req
 
-			frappe.form_dict = frappe._dict({"redirect-to": "/taxmate/invoices"})
+			frappe.local.form_dict = frappe._dict({"redirect-to": "/taxmate/invoices"})
 			ok = get_context(frappe._dict())
 			self.assertEqual(ok.tm_redirect_qs, "&redirect-to=/taxmate/invoices")
 
-			frappe.form_dict = frappe._dict({"redirect-to": "https://evil.example/phish"})
+			frappe.local.form_dict = frappe._dict({"redirect-to": "https://evil.example/phish"})
 			bad = get_context(frappe._dict())
 			self.assertEqual(bad.tm_redirect_qs, "")
 		finally:
 			frappe.set_user(previous)
 			frappe.local.request = previous_request
-			frappe.form_dict = previous_form
+			frappe.local.form_dict = previous_form
 
 	def test_signed_in_user_is_redirected(self):
 		req = MagicMock()
 		req.args = {"redirect-to": "/taxmate"}
+		req.host = "taxmate.site"
+		req.scheme = "http"
 		req.url = "http://taxmate.site/login?redirect-to=/taxmate"
 		previous_request = getattr(frappe.local, "request", None)
 		try:

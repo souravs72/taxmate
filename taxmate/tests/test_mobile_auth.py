@@ -19,8 +19,8 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from taxmate.api import mobile, mobile_auth
-from taxmate.api.users import change_password, invite_user
-from taxmate.setup.spa_roles import ensure_spa_roles
+from taxmate.api.users import change_password
+from taxmate.setup.spa_roles import apply_spa_role, ensure_spa_roles
 
 PASSWORD = "Tm-Mobile-Test-9!xQ"
 
@@ -31,19 +31,21 @@ class TestMobileAuth(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.local.request_ip = "127.0.0.1"
 		self.email = f"tm-mobile-{uuid.uuid4().hex[:8]}@example.com"
-		invite_user(
-			email=self.email,
-			first_name="Mobile",
-			last_name="Tester",
-			spa_role="clerk",
-			send_welcome_email=0,
-		)
+		self._create_user(self.email, "clerk")
 		update_password(self.email, PASSWORD)
 		self.mail = []
 		patcher = mock.patch("frappe.sendmail", side_effect=lambda **kw: self.mail.append(kw))
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		self.addCleanup(self._cleanup)
+
+	@staticmethod
+	def _create_user(email, role):
+		"""Mobile authentication needs a user, not an owner-only team invitation."""
+		frappe.get_doc(
+			doctype="User", email=email, first_name="Mobile", last_name="Tester", send_welcome_email=0
+		).insert()
+		apply_spa_role(email, role)
 
 	def _cleanup(self):
 		frappe.set_user("Administrator")
@@ -251,7 +253,7 @@ class TestMobileAuth(FrappeTestCase):
 		name = frappe.db.get_value(mobile_auth.DEVICE_DOCTYPE, {"user": self.email}, "name")
 		other = f"tm-mobile-other-{uuid.uuid4().hex[:8]}@example.com"
 		frappe.set_user("Administrator")
-		invite_user(email=other, first_name="Other", spa_role="viewer", send_welcome_email=0)
+		self._create_user(other, "viewer")
 		try:
 			frappe.set_user(other)
 			with self.assertRaises(frappe.DoesNotExistError):

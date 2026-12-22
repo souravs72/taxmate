@@ -6,8 +6,21 @@ Covers save(scan_id) without re-extract. User: "Implement the plan as specifiedâ
 
 from __future__ import annotations
 
+import sys
 import unittest
+from contextlib import contextmanager
+from types import ModuleType
 from unittest.mock import MagicMock, patch
+
+
+@contextmanager
+def _create_document_tool():
+	"""Supply only the IDP tool used by the save contract, even on a core-only site."""
+	module = ModuleType("idp.tools.create_document")
+	create = MagicMock()
+	module.create_document = create
+	with patch.dict(sys.modules, {module.__name__: module}):
+		yield create
 
 
 class TestSaveRequiresScanId(unittest.TestCase):
@@ -94,7 +107,7 @@ class TestFrozenExtractUsedOnSave(unittest.TestCase):
 			patch.object(desk, "_proposals", return_value=[]),
 			patch.object(desk, "_coerce_proposal_defaults", return_value=[]),
 			patch.object(desk, "_context", return_value=MagicMock()),
-			patch("idp.tools.create_document.create_document") as create_mock,
+			_create_document_tool() as create_mock,
 			patch.object(scan_mod, "mark_scan"),
 		):
 			create_mock.return_value = MagicMock(success=True, data={"name": "PINV-1", "docstatus": 0})
@@ -374,7 +387,7 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 				),
 			),
 			patch.object(scan_mod, "mark_scan") as mark,
-			patch("idp.tools.create_document.create_document") as create_mock,
+			_create_document_tool() as create_mock,
 		):
 			out = desk._save_create(
 				planned,

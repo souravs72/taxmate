@@ -10,6 +10,15 @@ from taxmate.utils.company import get_default_company
 
 
 class TestCustomerForm(IntegrationTestCase):
+	def setUp(self):
+		super().setUp()
+		if not get_default_company():
+			from taxmate.utils.company import set_active_company
+
+			company = frappe.db.get_value("Company", {}, "name")
+			if company:
+				set_active_company(company)
+
 	def test_attach_pdf_requires_customer_write_and_print(self):
 		with (
 			patch.object(customer, "_customer") as scoped,

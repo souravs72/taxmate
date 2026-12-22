@@ -65,6 +65,8 @@ ENSURE_CUSTOM_COMPANY = frozenset(
 )
 
 _INSERT_AFTER = {
+	"Customer": "customer_name",
+	"Supplier": "supplier_name",
 	"Address": "country",
 	"Contact": "company_name",
 	"Payment Terms Template": "template_name",
@@ -99,7 +101,7 @@ def _field_def(doctype: str) -> dict:
 def ensure_company_link_fields() -> None:
 	"""Create missing custom_company fields; keep ignore_user_permissions on."""
 	fields: dict[str, list] = {}
-	for doctype in sorted(ENSURE_CUSTOM_COMPANY):
+	for doctype in sorted(ENSURE_CUSTOM_COMPANY | STRICT_CUSTOM_COMPANY | SOFT_CUSTOM_COMPANY):
 		if not frappe.db.exists("DocType", doctype):
 			continue
 		meta = frappe.get_meta(doctype)
