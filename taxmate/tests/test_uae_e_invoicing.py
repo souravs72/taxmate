@@ -232,10 +232,10 @@ class TestPintAePayload(unittest.TestCase):
 			item["StandardItemIdentification"],
 			{"ID": {"schemeID": "0160", "value": "6291000000006"}},
 		)
-		self.assertEqual(item["RCMType"], "ELECTRONIC_DEVICES")
+		self.assertEqual(item["CommodityClassification"][0]["NatureCode"], "DL8.48.8.2")
 		self.assertEqual(
 			item["CommodityClassification"],
-			[{"ItemClassificationCode": {"listID": "HS", "value": "85171200"}}],
+			[{"ItemClassificationCode": {"listID": "HS", "value": "85171200"}, "NatureCode": "DL8.48.8.2"}],
 		)
 
 	def test_earlier_tax_point_date_is_kept(self):
@@ -436,7 +436,7 @@ class TestPintAePayload(unittest.TestCase):
 		data["lines"][0]["rcm_nature"] = "GOLD_AND_DIAMONDS"
 		_, payload = build_payload_from_data(data)
 		item = payload["InvoiceLine"][0]["Item"]
-		self.assertEqual(item["RCMType"], "GOLD_AND_DIAMONDS")
+		self.assertEqual(item["CommodityClassification"][0]["NatureCode"], "DL8.48.8.1")
 		self.assertNotIn("RCMNature", item["ClassifiedTaxCategory"])
 
 
@@ -544,7 +544,10 @@ class TestIbtRules(unittest.TestCase):
 		self.assertIn("IBR-172-AE", msgs[0])
 		party["licence_authority"] = "Dubai Department of Economy and Tourism"
 		self.assertEqual(licence_authority_validation_messages("Company", party, "IBR-172-AE"), [])
-		eid = {"legal_registration_identifier": "784-0000-0000000-0", "legal_registration_identifier_type": "EID"}
+		eid = {
+			"legal_registration_identifier": "784-0000-0000000-0",
+			"legal_registration_identifier_type": "EID",
+		}
 		self.assertEqual(licence_authority_validation_messages("Customer", eid, "IBR-191-AE"), [])
 
 	def test_gtin_barcode_rejects_hs_and_short_codes(self):
@@ -563,9 +566,7 @@ class TestComplyanceUnify(unittest.TestCase):
 		from taxmate.uae_e_invoicing.api_classes.complyance import build_unify_request
 
 		_, payload = build_payload_from_data(golden_transaction_data())
-		body = build_unify_request(
-			payload, source="taxmate:1.0", environment="sandbox", purpose="invoicing"
-		)
+		body = build_unify_request(payload, source="taxmate:1.0", environment="sandbox", purpose="invoicing")
 		self.assertEqual(body["country"], "AE")
 		self.assertEqual(body["environment"], "sandbox")
 		self.assertEqual(body["purpose"], "invoicing")
@@ -593,9 +594,7 @@ class TestComplyanceUnify(unittest.TestCase):
 	def test_export_flag_adds_modifier(self):
 		from taxmate.uae_e_invoicing.api_classes.complyance import document_type_for
 
-		doc_type = document_type_for(
-			{"InvoiceTypeCode": "389", "InvoiceTransactionTypeCode": "00000001"}
-		)
+		doc_type = document_type_for({"InvoiceTypeCode": "389", "InvoiceTransactionTypeCode": "00000001"})
 		self.assertEqual(doc_type["modifiers"], ["self_billed", "export"])
 
 	def test_source_splits_on_the_last_colon(self):

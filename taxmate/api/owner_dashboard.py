@@ -463,12 +463,17 @@ class _Ctx:
 			limit_page_length=0,
 		)
 		buckets = dict.fromkeys(AGE_BUCKETS, 0.0)
+		due_soon = 0.0
 		for r in rows:
-			buckets[age_bucket(getdate(r.due_date) if r.due_date else None, self.on)] += flt(r.v)
+			due = getdate(r.due_date) if r.due_date else None
+			if due and 0 <= (due - self.on).days < 7:
+				due_soon += flt(r.v)
+			buckets[age_bucket(due, self.on)] += flt(r.v)
 		total = sum(buckets.values())
 		return {
 			"total": round(total, 2),
 			"overdue": round(total - buckets["current"], 2),
+			"due_soon": round(due_soon, 2),
 			"buckets": [round(buckets[k], 2) for k in AGE_BUCKETS],
 		}
 
@@ -647,6 +652,7 @@ class _Ctx:
 					"period_end",
 					"filing_due_date",
 					"deadline_status",
+					"prepared_by",
 					amount_field,
 				],
 				order_by="filing_due_date asc",
@@ -654,6 +660,8 @@ class _Ctx:
 			)
 			for r in rows:
 				row = _filing_row(r, self.on, amount_field)
+				if kind=="ct" and not r.get("prepared_by"):
+					row["amount"]=None
 				row["kind"] = kind
 				out.append(row)
 		return sorted(out, key=lambda r: r["due_date"])[:3]

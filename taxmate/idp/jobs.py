@@ -11,6 +11,7 @@ from typing import Any
 import frappe
 
 from taxmate.idp import scan as scan_mod
+from taxmate.setup.channels import check_job, deny, job_context
 
 QUEUE = "long"
 TIMEOUT = 600
@@ -48,6 +49,9 @@ def _json_value(value: Any) -> str:
 
 
 def enqueue_scan(*, scan_id: str, file_url: str, target_doctype: str, user: str) -> None:
+	doc = scan_mod.assert_scan_access(scan_id)
+	if doc.user != user or doc.file_url != file_url or doc.target_doctype != target_doctype:
+		deny()
 	frappe.enqueue(
 		"taxmate.idp.jobs.run_scan_job",
 		queue=QUEUE,
@@ -58,6 +62,7 @@ def enqueue_scan(*, scan_id: str, file_url: str, target_doctype: str, user: str)
 		file_url=file_url,
 		target_doctype=target_doctype,
 		user=user,
+		context=job_context(doc.company),
 	)
 
 
@@ -66,9 +71,17 @@ def run_scan_job(
 	file_url: str,
 	target_doctype: str,
 	user: str | None = None,
+	context: dict | None = None,
 ) -> None:
-	if user:
-		frappe.set_user(user)
+	def verify():
+		if not user or user != frappe.session.user:
+			deny()
+		row = scan_mod.assert_scan_access(scan_id)
+		check_job(context, row.company)
+		if row.user != user or row.file_url != file_url or row.target_doctype != target_doctype:
+			deny()
+
+	verify()
 	timings: dict[str, float] = {}
 	t0 = time.perf_counter()
 
@@ -85,6 +98,7 @@ def run_scan_job(
 			frappe.db.commit()
 		except Exception:
 			frappe.log_error(title="TaxMate scan stage timing write failed")
+		verify()
 		_publish(scan_id, name, "active", timings=dict(timings))
 
 	try:
@@ -146,11 +160,15 @@ def run_scan_job(
 		except Exception:
 			frappe.log_error(title="TaxMate idp_after_extract failed")
 		doc.status = scan_mod.REVIEW
+		verify()
 		doc.save(ignore_permissions=True)
 		frappe.db.commit()
 		stage("review")
 		_publish(scan_id, "review", "done", timings=dict(timings))
+	except frappe.PermissionError:
+		raise
 	except Exception as exc:
+		verify()
 		frappe.log_error(title="TaxMate scan job failed", message=frappe.get_traceback())
 		msg = str(exc).lower()
 		if "timeout" in msg:

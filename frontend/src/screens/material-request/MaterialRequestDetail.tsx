@@ -82,7 +82,7 @@ export default function MaterialRequestDetail() {
   const [busy, setBusy] = useState<"" | "po" | "se" | "sq" | "pick" | "wo">("");
   const [mapError, setMapError] = useState<unknown>(null);
   const [poRows, setPoRows] = useState<PendingRow[] | null>(null);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;

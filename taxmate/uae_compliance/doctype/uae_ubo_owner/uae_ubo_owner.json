@@ -23,6 +23,8 @@
   "control_section",
   "control_basis",
   "ownership_percentage",
+  "voting_percentage",
+  "control_reference",
   "position_title",
   "column_break_dates",
   "became_ubo_on",
@@ -133,7 +135,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Basis of Control",
-   "options": "Ownership of 25% or more of share capital\nHolds 25% or more of voting rights\nRight to appoint or dismiss majority of directors/managers\nOtherwise exercises significant control or influence\nSenior Management Official (fallback \u2014 no individual meets the above)",
+   "options": "Ownership of 25% or more of share capital\nHolds 25% or more of voting rights\nRight to appoint or dismiss majority of directors/managers\nOtherwise exercises significant control or influence\nSenior Management Official (fallback — no individual meets the above)",
    "reqd": 1
   },
   {
@@ -177,12 +179,22 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes (nominee arrangements, complex structures, etc.)"
+  },
+  {
+   "fieldname": "voting_percentage",
+   "fieldtype": "Percent",
+   "label": "Voting rights (%)"
+  },
+  {
+   "fieldname": "control_reference",
+   "fieldtype": "Data",
+   "label": "Control or fallback evidence reference"
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-09-10 00:00:00.000000",
+ "modified": "2026-12-21 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE UBO Owner",

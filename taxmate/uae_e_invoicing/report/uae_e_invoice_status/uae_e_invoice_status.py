@@ -62,6 +62,7 @@ def execute(filters=None):
 		"status",
 		"document_type_code",
 		"issued_on",
+		"submitted_on",
 		"accepted_on",
 		"modified",
 	]
@@ -77,7 +78,9 @@ def execute(filters=None):
 	)
 	out = []
 	for row in data:
-		row["sla"] = sla_status(row.get("issued_on"), row.get("accepted_on"), sla_days=days)
+		row["sla"] = sla_status(
+			row.get("issued_on"), row.get("submitted_on"), sla_days=days, deadline=row.get("sla_due")
+		)
 		if filters.get("sla") and row["sla"] != filters.get("sla"):
 			continue
 		out.append(row)

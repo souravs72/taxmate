@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
+import { t } from "../i18n/strings";
 import { METHOD } from "./frappe";
 import { useLang } from "./i18n";
 import { setSiteToday } from "./status";
@@ -8,6 +9,7 @@ import { applySessionPrefs } from "./uiPrefs";
 
 export type Session = {
   user: string;
+  assignment_companies?: string[];
   full_name?: string;
   company?: string | null;
   currency?: string | null;
@@ -16,6 +18,7 @@ export type Session = {
   spa_role?: "owner" | "accountant" | "clerk" | "viewer" | null;
   spa_roles?: Array<"owner" | "accountant" | "clerk" | "viewer">;
   is_app_provider?: boolean;
+  client_support?: boolean;
   extra_roles?: string[];
   /** The SITE's date, so anything date-driven agrees with the server. */
   today?: string;
@@ -45,7 +48,7 @@ export type Session = {
 const SessionContext = createContext<Session>({ user: "", roles: [] });
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const { data } = useFrappeGetCall<{ message: Session }>(METHOD.getSession);
+  const { data, error, mutate } = useFrappeGetCall<{ message: Session }>(METHOD.getSession);
   const session = data?.message ?? { user: "", roles: [] };
   const { set: setLocale } = useLang();
   const appliedFor = useRef<string>("");
@@ -65,6 +68,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (changed.theme) window.dispatchEvent(new Event("taxmate-theme"));
   }, [session.user, session.lang, session.theme, setLocale]);
 
+  if (error && !data) return <main role="alert" className="page">
+    <p>{t("error.title")}</p>
+    <button className="btn" style={{ minHeight: 44 }} onClick={() => void mutate()}>{t("error.retry")}</button>
+  </main>;
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }
 

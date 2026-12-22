@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import DocList from "../../components/DocList";
 import { DT } from "../../lib/frappe";
 import { t } from "../../i18n/strings";
@@ -11,6 +12,12 @@ export default function Vat201List() {
       newLabel={t("v201.new")}
       searchPlaceholder={t("v201.search")}
       emptyLabel={t("v201.empty")}
+      related={
+        <>
+          <Link to="/vat-registration">{t("filing.registration")}</Link>
+          <Link to="/excise-filings">{t("filing.excise")}</Link>
+        </>
+      }
     />
   );
 }

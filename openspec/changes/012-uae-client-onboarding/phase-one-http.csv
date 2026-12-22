@@ -1,0 +1,163 @@
+Kind,Name,Owner,Accountant,Manager,Member,Viewer
+DocType,Account,403,403,403,403,403
+DocType,Accounting Dimension,403,403,403,403,403
+DocType,Accounts Settings,403,403,403,403,403
+DocType,Additional Salary,403,403,403,403,403
+DocType,Address,200,200,200,200,200
+DocType,Asset,403,403,403,403,403
+DocType,Asset Category,200,200,200,200,200
+DocType,Attendance,403,403,403,403,403
+DocType,BOM,403,403,403,403,403
+DocType,Bank,200,200,200,200,200
+DocType,Bank Account,403,403,403,403,403
+DocType,Batch,200,200,200,200,200
+DocType,Branch,403,403,403,403,403
+DocType,Brand,200,200,200,200,200
+DocType,Buying Settings,403,403,403,403,403
+DocType,Company,200,200,200,200,200
+DocType,Contact,200,200,200,200,200
+DocType,Cost Center,403,403,403,403,403
+DocType,Country,200,200,200,200,200
+DocType,Currency,200,200,200,200,200
+DocType,Currency Exchange,200,200,200,200,200
+DocType,Customer,200,200,200,200,200
+DocType,Customer Group,200,200,200,200,200
+DocType,Delivery Note,403,403,403,403,403
+DocType,Delivery Trip,403,403,403,403,403
+DocType,Department,403,403,403,403,403
+DocType,Designation,200,200,200,200,200
+DocType,Driver,200,200,200,200,200
+DocType,Employee,403,403,403,403,403
+DocType,Employee Advance,403,403,403,403,403
+DocType,Employee Grade,200,200,200,200,200
+DocType,Employment Type,200,200,200,200,200
+DocType,Fiscal Year,200,200,200,200,200
+DocType,Holiday List,403,403,403,403,403
+DocType,IDP Batch Job,403,403,403,403,403
+DocType,IDP Conversation,403,403,403,403,403
+DocType,IDP Document Log,403,403,403,403,403
+DocType,IDP Extraction Correction,403,403,403,403,403
+DocType,IDP Extraction Template,403,403,403,403,403
+DocType,IDP Message,403,403,403,403,403
+DocType,IDP Plugin Configuration,403,403,403,403,403
+DocType,IDP Prompt Library,403,403,403,403,403
+DocType,IDP Prompt Template,403,403,403,403,403
+DocType,IDP Settings,403,403,403,403,403
+DocType,IDP Skill,403,403,403,403,403
+DocType,IDP Tool Call Log,403,403,403,403,403
+DocType,IDP Tool Configuration,403,403,403,403,403
+DocType,Installation Note,403,403,403,403,403
+DocType,Item,200,200,200,200,200
+DocType,Item Attribute,200,200,200,200,200
+DocType,Item Group,200,200,200,200,200
+DocType,Item Price,403,403,403,403,403
+DocType,Item Tax Template,403,403,403,403,403
+DocType,Journal Entry,403,403,403,403,403
+DocType,Landed Cost Voucher,403,403,403,403,403
+DocType,Lead,403,403,403,403,403
+DocType,Leave Allocation,403,403,403,403,403
+DocType,Leave Application,403,403,403,403,403
+DocType,Leave Type,200,200,200,200,200
+DocType,Letter Head,403,403,403,403,403
+DocType,Location,403,403,403,403,403
+DocType,Loyalty Point Entry,403,403,403,403,403
+DocType,Loyalty Program,403,403,403,403,403
+DocType,Material Request,403,403,403,403,403
+DocType,Mode of Payment,200,200,200,200,200
+DocType,Opportunity,403,403,403,403,403
+DocType,POS Invoice,403,403,403,403,403
+DocType,POS Profile,403,403,403,403,403
+DocType,Payment Entry,403,403,403,403,403
+DocType,Payment Request,403,403,403,403,403
+DocType,Payment Terms Template,200,200,200,200,200
+DocType,Payroll Entry,403,403,403,403,403
+DocType,Period Closing Voucher,403,403,403,403,403
+DocType,Pick List,403,403,403,403,403
+DocType,Price List,200,200,200,200,200
+DocType,Pricing Rule,403,403,403,403,403
+DocType,Purchase Invoice,403,403,403,403,403
+DocType,Purchase Order,403,403,403,403,403
+DocType,Purchase Receipt,403,403,403,403,403
+DocType,Purchase Taxes and Charges Template,403,403,403,403,403
+DocType,Quotation,403,403,403,403,403
+DocType,Request for Quotation,403,403,403,403,403
+DocType,Salary Component,403,403,403,403,403
+DocType,Salary Slip,403,403,403,403,403
+DocType,Salary Structure,403,403,403,403,403
+DocType,Salary Structure Assignment,403,403,403,403,403
+DocType,Sales Invoice,403,403,403,403,403
+DocType,Sales Order,403,403,403,403,403
+DocType,Sales Taxes and Charges Template,403,403,403,403,403
+DocType,Selling Settings,403,403,403,403,403
+DocType,Serial No,403,403,403,403,403
+DocType,Shipment,200,200,200,200,200
+DocType,Stock Entry,403,403,403,403,403
+DocType,Stock Ledger Entry,403,403,403,403,403
+DocType,Stock Reconciliation,403,403,403,403,403
+DocType,Subcontracting Inward Order,403,403,403,403,403
+DocType,Subcontracting Order,403,403,403,403,403
+DocType,Supplier,200,200,200,200,200
+DocType,Supplier Group,200,200,200,200,200
+DocType,Supplier Quotation,403,403,403,403,403
+DocType,Tax Category,200,200,200,200,200
+DocType,TaxMate Settings,403,403,403,403,403
+DocType,Terms and Conditions,200,200,200,200,200
+DocType,Territory,200,200,200,200,200
+DocType,ToDo,403,403,403,403,403
+DocType,UAE Bad Debt Relief,403,403,403,403,403
+DocType,UAE CT Exemption Review,403,403,403,403,403
+DocType,UAE CT Filing Log,403,403,403,403,403
+DocType,UAE CT Settings,403,403,403,403,403
+DocType,UAE CT Withholding Entry,403,403,403,403,403
+DocType,UAE Capital Goods Adjustment,403,403,403,403,403
+DocType,UAE Capital Goods Record,403,403,403,403,403
+DocType,UAE Compliance Settings,403,403,403,403,403
+DocType,UAE Customs Declaration,403,403,403,403,403
+DocType,UAE E-Invoice Log,403,403,403,403,403
+DocType,UAE ESR Filing,403,403,403,403,403
+DocType,UAE Establishment,403,403,403,403,403
+DocType,UAE Excise Filing Log,403,403,403,403,403
+DocType,UAE Excise Settings,403,403,403,403,403
+DocType,UAE FTA Audit Pack,403,403,403,403,403
+DocType,UAE Incoming Invoice,403,403,403,403,403
+DocType,UAE Late Filing Notice,403,403,403,403,403
+DocType,UAE Related Party,403,403,403,403,403
+DocType,UAE Shareholder Register,403,403,403,403,403
+DocType,UAE Tax Settings,403,403,403,403,403
+DocType,UAE UBO Register,403,403,403,403,403
+DocType,UAE VAT 201 Filing Log,403,403,403,403,403
+DocType,UAE VAT Audit Event,403,403,403,403,403
+DocType,UAE VAT Group,200,200,403,403,403
+DocType,UAE VAT Registration Review,403,403,403,403,403
+DocType,UAE VAT Settings,403,403,403,403,403
+DocType,UOM,200,200,200,200,200
+DocType,Vehicle,403,403,403,403,403
+DocType,WPS Agent,200,200,403,403,403
+DocType,WPS Bank Response,403,403,403,403,403
+DocType,WPS Employee Exclusion,403,403,403,403,403
+DocType,WPS File Format,200,200,403,403,403
+DocType,WPS Refund Request,403,403,403,403,403
+DocType,WPS Salary File,403,403,403,403,403
+DocType,Warehouse,403,403,403,403,403
+DocType,Work Order,403,403,403,403,403
+DocType,Workflow,403,403,403,403,403
+Report,Accounts Payable,200,200,200,200,200
+Report,Accounts Receivable,200,200,200,200,200
+Report,Balance Sheet,200,200,200,200,200
+Report,Cash Flow,200,200,200,200,200
+Report,Customer Ledger Summary,200,200,200,200,200
+Report,EmaraTax Export,200,200,403,403,403
+Report,General Ledger,200,200,200,200,200
+Report,Profit and Loss Statement,200,200,200,200,200
+Report,Stock Balance,200,200,403,200,200
+Report,Stock Ledger,200,200,403,200,200
+Report,Supplier Ledger Summary,200,200,200,200,200
+Report,Trial Balance,200,200,200,200,200
+Report,UAE Compliance Status,200,200,403,403,403
+Report,UAE Corporate Tax Worksheet,200,200,403,403,403
+Report,UAE E-Invoice Status,200,200,403,403,403
+Report,UAE E-Invoice VAT 201 Reconciliation,200,200,403,403,403
+Report,UAE Group VAT Status,200,200,403,403,403
+Report,UAE Import VAT Explanation,200,200,403,403,403
+Report,UAE Late Filing Status,200,200,403,403,403
+Report,UAE VAT 201,200,200,403,403,403

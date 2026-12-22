@@ -27,7 +27,8 @@
   "payload_section",
   "payload",
   "response_section",
-  "response_json"
+  "response_json",
+  "absence_reference"
  ],
  "fields": [
   {
@@ -173,11 +174,19 @@
    "fieldtype": "Code",
    "label": "Response JSON",
    "options": "JSON"
+  },
+  {
+   "fieldname": "absence_reference",
+   "label": "Provider confirmation of non-receipt for this retry",
+   "fieldtype": "Data",
+   "no_copy": 1,
+   "depends_on": "eval:doc.status=='Failed' && !doc.asp_document_id",
+   "description": "Enter only after the provider confirms no document exists for the fiscal UUID. Used once."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-11 07:00:00.000000",
+ "modified": "2026-12-21 23:51:00.000000",
  "modified_by": "Administrator",
  "module": "UAE E-Invoicing",
  "name": "UAE E-Invoice Log",

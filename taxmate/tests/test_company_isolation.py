@@ -14,10 +14,8 @@ from taxmate.setup.company_fields import (
 	OPTIONAL_COMPANY_SCOPED,
 	SOFT_CUSTOM_COMPANY,
 	STRICT_CUSTOM_COMPANY,
-	ensure_company_link_fields,
 )
 from taxmate.utils.company import company_scoped, set_active_company, soft_company_scoped
-
 
 SIDEBAR_DOCTYPES = (
 	"Customer",
@@ -93,8 +91,14 @@ class TestSidebarCompanyScope(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
 		frappe.set_user("Administrator")
-		ensure_company_link_fields()
-		frappe.db.commit()
+		# Check the installed schema without repairing it as part of the test.
+
+	def setUp(self):
+		from taxmate.utils.company import get_default_company
+
+		original = get_default_company()
+		if original:
+			self.addCleanup(set_active_company, original)
 
 	def test_sidebar_doctypes_are_scoped(self):
 		for dt in SIDEBAR_DOCTYPES:

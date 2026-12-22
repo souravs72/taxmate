@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from typing import Any
+
 import frappe
 from frappe import _
 from frappe.client import cancel as client_cancel
 from frappe.utils import cint
 
 from taxmate.api.resource import (
+	_refuse_outside_active_company,
 	_require_doc,
 	assert_allowed_doctype,
 	assert_company_read,
 	require_login,
 )
+from taxmate.api.users import _require_provider
 from taxmate.billing.entitlement import require_company_entitlement
 from taxmate.setup.spa_roles import STANDARD_ROLE_FOR_SPA, spa_role_of
 from taxmate.utils.company import get_default_company
@@ -39,19 +42,30 @@ def _holds_standard_role(spa: str | None) -> bool:
 
 def _assert_can_submit() -> None:
 	spa = spa_role_of()
-	if spa == "viewer" or not _holds_standard_role(spa):
-		frappe.throw(_("Viewers cannot submit"), frappe.PermissionError)
+	if spa in ("clerk", "viewer") or not _holds_standard_role(spa):
+		frappe.throw(_("Your role cannot submit this document."), frappe.PermissionError)
 
 
 def _assert_can_cancel() -> None:
+	# The built-in Administrator has no SPA marker. Keep the native lifecycle
+	# available for this identity only, including cancellation after submission.
+	if frappe.session.user == "Administrator":
+		return
 	spa = spa_role_of()
 	if spa not in ("owner", "accountant") or not _holds_standard_role(spa):
 		frappe.throw(_("Only an Owner or Accountant can cancel"), frappe.PermissionError)
 
 
+def _reviewed_document(doctype, name, modified):
+	doc = frappe.get_doc(doctype, name, for_update=True)
+	if modified and str(doc.modified) != str(modified):
+		frappe.throw(_("This record changed. Reload and review the latest version."), frappe.TimestampMismatchError)
+	return doc
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
-def submit(doc):
-	"""Submit by name. Reloads so clients need not send `modified`."""
+def submit(doc: str | dict):
+	"""Submit by name, checking the reviewed revision when provided."""
 	require_login()
 	require_company_entitlement()
 	_assert_can_submit()
@@ -59,28 +73,33 @@ def submit(doc):
 	name = doc.get("name")
 	if not name:
 		frappe.throw(_("name is required"))
-	loaded = frappe.get_doc(doc["doctype"], name)
+	_refuse_outside_active_company(doc["doctype"], name)
+	loaded = _reviewed_document(doc["doctype"], name, doc.get("modified"))
 	loaded.check_permission("submit")
 	loaded.submit()
 	return loaded.as_dict()
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def cancel(doctype, name):
+def cancel(doctype: str, name: str, modified: str | None = None):
 	require_login()
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
+	_refuse_outside_active_company(doctype, name)
+	if modified:
+		_reviewed_document(doctype, name, modified)
 	return client_cancel(doctype, name)
 
 
 @frappe.whitelist(methods=["POST"])
-def amend(doctype: str, name: str):
+def amend(doctype: str, name: str, modified: str | None = None):
 	require_login()
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
-	source = frappe.get_doc(doctype, name)
+	_refuse_outside_active_company(doctype, name)
+	source = _reviewed_document(doctype, name, modified)
 	source.check_permission("amend")
 	if source.docstatus != 2:
 		frappe.throw(_("Only cancelled documents can be amended"))
@@ -98,8 +117,11 @@ def amend(doctype: str, name: str):
 @frappe.whitelist()
 def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 	"""Return workflows available to the company (both entity-scoped and global)."""
+	_require_provider()
 	_require_login()
-	active_company = company or get_default_company()
+	active_company = get_default_company()
+	if not active_company or (company and company != active_company):
+		frappe.throw(_("Select an authorized company first."), frappe.PermissionError)
 	assert_company_read(active_company)
 
 	has_company_col = frappe.db.has_column("Workflow", "company")
@@ -166,6 +188,7 @@ def get_workflows(company: str | None = None) -> list[dict[str, Any]]:
 @frappe.whitelist()
 def get_workflow(name: str) -> dict[str, Any]:
 	"""Return the full details, states, and transitions of a Workflow."""
+	_require_provider()
 	_require_login()
 	if not frappe.db.exists("Workflow", name):
 		frappe.throw(_("Workflow {0} not found").format(name))
@@ -223,6 +246,7 @@ def get_document_transitions(doctype: str, name: str) -> list[dict[str, Any]]:
 	if not frappe.db.exists(doctype, name):
 		return []
 
+	_refuse_outside_active_company(doctype, name)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	from frappe.model.workflow import get_transitions
@@ -254,8 +278,10 @@ def apply_document_workflow(doctype: str, name: str, action: str) -> dict[str, A
 	_require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
+	_refuse_outside_active_company(doctype, name)
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
+	doc.check_permission("write")
 	from frappe.model.workflow import apply_workflow
 
 	updated = apply_workflow(doc, action)
@@ -265,6 +291,7 @@ def apply_document_workflow(doctype: str, name: str, action: str) -> dict[str, A
 @frappe.whitelist(methods=["POST"])
 def toggle_active(name: str, is_active: int) -> dict[str, Any]:
 	"""Toggle the is_active status of a workflow."""
+	_require_provider()
 	_require_login()
 	require_company_entitlement()
 	doc = frappe.get_doc("Workflow", name)
@@ -278,24 +305,29 @@ def toggle_active(name: str, is_active: int) -> dict[str, Any]:
 def ensure_workflow_state(state_name: str) -> None:
 	"""Idempotently ensure a Workflow State master document exists."""
 	if not frappe.db.exists("Workflow State", state_name):
-		frappe.get_doc({
-			"doctype": "Workflow State",
-			"workflow_state_name": state_name,
-		}).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		frappe.get_doc(
+			{
+				"doctype": "Workflow State",
+				"workflow_state_name": state_name,
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
 def ensure_workflow_action(action_name: str) -> None:
 	"""Idempotently ensure a Workflow Action Master document exists."""
 	if not frappe.db.exists("Workflow Action Master", action_name):
-		frappe.get_doc({
-			"doctype": "Workflow Action Master",
-			"workflow_action_name": action_name,
-		}).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		frappe.get_doc(
+			{
+				"doctype": "Workflow Action Master",
+				"workflow_action_name": action_name,
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
 @frappe.whitelist(methods=["POST"])
 def create_template_workflow(template_key: str, company: str | None = None) -> dict[str, Any]:
 	"""Quickly scaffold a high-value approval workflow template for an entity."""
+	_require_provider()
 	_require_login()
 	require_company_entitlement(company)
 	active_company = company or get_default_company()
@@ -318,13 +350,50 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			{"state": "Rejected", "doc_status": "0", "allow_edit": "Accounts Manager"},
 		]
 		transitions = [
-			{"state": "Draft", "action": "Submit for Review", "next_state": "Pending Manager Approval", "allowed": "Accounts User"},
-			{"state": "Pending Manager Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager", "condition": "doc.grand_total <= 50000"},
-			{"state": "Pending Manager Approval", "action": "Escalate to Director", "next_state": "Pending Director Approval", "allowed": "Accounts Manager", "condition": "doc.grand_total > 50000"},
-			{"state": "Pending Manager Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-			{"state": "Pending Director Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
-			{"state": "Pending Director Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-			{"state": "Rejected", "action": "Reopen Draft", "next_state": "Draft", "allowed": "Accounts User"},
+			{
+				"state": "Draft",
+				"action": "Submit for Review",
+				"next_state": "Pending Manager Approval",
+				"allowed": "Accounts User",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Approve",
+				"next_state": "Approved",
+				"allowed": "Accounts Manager",
+				"condition": "doc.grand_total <= 50000",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Escalate to Director",
+				"next_state": "Pending Director Approval",
+				"allowed": "Accounts Manager",
+				"condition": "doc.grand_total > 50000",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Reject",
+				"next_state": "Rejected",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending Director Approval",
+				"action": "Approve",
+				"next_state": "Approved",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending Director Approval",
+				"action": "Reject",
+				"next_state": "Rejected",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Rejected",
+				"action": "Reopen Draft",
+				"next_state": "Draft",
+				"allowed": "Accounts User",
+			},
 		]
 
 		for s in states:
@@ -360,10 +429,30 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			{"state": "Declined", "doc_status": "0", "allow_edit": "Accounts Manager"},
 		]
 		transitions = [
-			{"state": "Draft", "action": "Send for PO Authorization", "next_state": "Pending PO Approval", "allowed": "Accounts User"},
-			{"state": "Pending PO Approval", "action": "Authorize", "next_state": "Authorized", "allowed": "Accounts Manager"},
-			{"state": "Pending PO Approval", "action": "Decline", "next_state": "Declined", "allowed": "Accounts Manager"},
-			{"state": "Declined", "action": "Revise Order", "next_state": "Draft", "allowed": "Accounts User"},
+			{
+				"state": "Draft",
+				"action": "Send for PO Authorization",
+				"next_state": "Pending PO Approval",
+				"allowed": "Accounts User",
+			},
+			{
+				"state": "Pending PO Approval",
+				"action": "Authorize",
+				"next_state": "Authorized",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending PO Approval",
+				"action": "Decline",
+				"next_state": "Declined",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Declined",
+				"action": "Revise Order",
+				"next_state": "Draft",
+				"allowed": "Accounts User",
+			},
 		]
 
 		for s in states:
@@ -398,6 +487,7 @@ def create_custom_workflow(
 	workflow_state_field: str = "workflow_state",
 ) -> dict[str, Any]:
 	"""Create a new custom workflow for an entity with standard approval lifecycle states."""
+	_require_provider()
 	_require_login()
 	require_company_entitlement(company)
 	active_company = company or get_default_company()
@@ -433,10 +523,30 @@ def create_custom_workflow(
 				{"state": "Rejected", "doc_status": "0", "allow_edit": "Accounts Manager"},
 			],
 			"transitions": [
-				{"state": "Draft", "action": "Submit for Approval", "next_state": "Pending Approval", "allowed": "Accounts User"},
-				{"state": "Pending Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
-				{"state": "Pending Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-				{"state": "Rejected", "action": "Reopen Draft", "next_state": "Draft", "allowed": "Accounts User"},
+				{
+					"state": "Draft",
+					"action": "Submit for Approval",
+					"next_state": "Pending Approval",
+					"allowed": "Accounts User",
+				},
+				{
+					"state": "Pending Approval",
+					"action": "Approve",
+					"next_state": "Approved",
+					"allowed": "Accounts Manager",
+				},
+				{
+					"state": "Pending Approval",
+					"action": "Reject",
+					"next_state": "Rejected",
+					"allowed": "Accounts Manager",
+				},
+				{
+					"state": "Rejected",
+					"action": "Reopen Draft",
+					"next_state": "Draft",
+					"allowed": "Accounts User",
+				},
 			],
 		}
 	)

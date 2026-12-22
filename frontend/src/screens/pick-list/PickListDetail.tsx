@@ -52,7 +52,7 @@ export default function PickListDetail() {
   const amendCall = useFrappePostCall<{ message?: { name?: string } }>(METHOD.amend);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;

@@ -14,8 +14,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from taxmate.api import form_layout, resource
+from taxmate.utils.company import get_default_company
 
-COMPANY = "Ascra Technology LLP"
 _LAYOUT_ONLY = {"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Fold", "Heading"}
 
 
@@ -32,7 +32,7 @@ def _layout_fields(out: dict) -> set[str]:
 class TestSupplierFormParity(IntegrationTestCase):
 	def test_tabs_follow_desk_tab_breaks_in_order(self):
 		meta = frappe.get_meta("Supplier")
-		desk = [df.label for df in meta.fields if df.fieldtype == "Tab Break" and not df.hidden]
+		desk = [frappe._(df.label) for df in meta.fields if df.fieldtype == "Tab Break" and not df.hidden]
 		out = form_layout.get("Supplier")
 		spa = [t["label"] for t in out["tabs"] if t["id"] != "__details"]
 		# The SPA may drop a tab that has no visible fields; it never adds or reorders one.
@@ -69,7 +69,8 @@ class TestSupplierFormParity(IntegrationTestCase):
 
 class TestSupplierFormCreate(IntegrationTestCase):
 	def setUp(self):
-		if not frappe.db.exists("Company", COMPANY):
+		self.company = get_default_company()
+		if not self.company:
 			self.skipTest("UAE demo company not installed")
 		self.group = frappe.db.get_value("Supplier Group", {"is_group": 0}, "name")
 		if not self.group:
@@ -83,7 +84,7 @@ class TestSupplierFormCreate(IntegrationTestCase):
 				"supplier_name": name,
 				"supplier_group": self.group,
 				"supplier_type": "Company",
-				"custom_company": COMPANY,
+				"custom_company": self.company,
 				"address_line1": "Shop 4, Al Rigga Road",
 				"city": "Dubai",
 				"state": "Dubai",
@@ -93,12 +94,12 @@ class TestSupplierFormCreate(IntegrationTestCase):
 			}
 		)
 		supplier = frappe.get_doc("Supplier", doc["name"] if isinstance(doc, dict) else doc.name)
-		self.assertEqual(supplier.custom_company, COMPANY)
+		self.assertEqual(supplier.custom_company, self.company)
 		self.assertTrue(supplier.supplier_primary_address)
 		address = frappe.get_doc("Address", supplier.supplier_primary_address)
-		self.assertEqual(address.custom_company, COMPANY)
+		self.assertEqual(address.custom_company, self.company)
 		if address.meta.has_field("emirate"):
 			self.assertEqual(address.emirate, "Dubai")
 		self.assertTrue(supplier.supplier_primary_contact)
 		contact = frappe.get_doc("Contact", supplier.supplier_primary_contact)
-		self.assertEqual(contact.custom_company, COMPANY)
+		self.assertEqual(contact.custom_company, self.company)

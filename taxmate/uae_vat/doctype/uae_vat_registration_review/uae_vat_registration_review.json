@@ -1,0 +1,219 @@
+{
+ "name": "UAE VAT Registration Review",
+ "module": "UAE VAT",
+ "doctype": "DocType",
+ "autoname": "format:VATREG-{as_of}-{#####}",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "Company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "as_of",
+   "label": "Assessment date",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "residency",
+   "label": "Residency",
+   "fieldtype": "Select",
+   "options": "\nResident\nNon-resident",
+   "reqd": 1
+  },
+  {
+   "fieldname": "registered",
+   "label": "Already registered",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "other_liable",
+   "label": "Another UAE party settles VAT on all taxable supplies",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.residency=='Non-resident'"
+  },
+  {
+   "fieldname": "past",
+   "label": "Previous 12 months",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "past_standard",
+   "label": "Standard-rated supplies excluding capital assets",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "past_zero",
+   "label": "Zero-rated supplies excluding capital assets",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "past_imports",
+   "label": "Taxable imports and relevant services",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "past_expenses",
+   "label": "Eligible taxable expenses (separate voluntary test)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "past_total",
+   "label": "Supplies and imports (AED)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "forecast",
+   "label": "Expected next 30 days",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "forecast_standard",
+   "label": "Standard-rated supplies excluding capital assets",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "forecast_zero",
+   "label": "Zero-rated supplies excluding capital assets",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "forecast_imports",
+   "label": "Taxable imports and relevant services",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "forecast_expenses",
+   "label": "Eligible taxable expenses (separate voluntary test)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "forecast_total",
+   "label": "Supplies and imports (AED)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source",
+   "label": "Reconciliation and forecast reference",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "description": "Reconcile returns, imports and adjustments. Exclude exempt and out-of-scope amounts and avoid duplicate supplies."
+  },
+  {
+   "fieldname": "result",
+   "label": "Screening result",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "decision",
+   "label": "Application or decision reference",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "notes",
+   "label": "Exceptions and follow-up",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "as_of",
+  "residency",
+  "registered",
+  "other_liable",
+  "past",
+  "past_standard",
+  "past_zero",
+  "past_imports",
+  "past_expenses",
+  "past_total",
+  "forecast",
+  "forecast_standard",
+  "forecast_zero",
+  "forecast_imports",
+  "forecast_expenses",
+  "forecast_total",
+  "source",
+  "result",
+  "decision",
+  "notes"
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "creation": "2026-12-21 21:30:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-21 23:41:00.000000"
+}

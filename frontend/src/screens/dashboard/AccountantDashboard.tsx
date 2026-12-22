@@ -876,7 +876,7 @@ function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string 
               <b>{f.kind === "ct" ? t("od.k.ct") : t("od.k.vat")}</b>
               <span className="od-muted">{f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}</span>
               <span className="num">
-                {f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(cur, -f.amount)}` : amt(cur, f.amount)}
+                {f.amount == null ? "—" : f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(cur, -f.amount)}` : amt(cur, f.amount)}
               </span>
               {f.draft_status && <span className="od-muted">{f.draft_status}</span>}
             </button>
@@ -895,7 +895,7 @@ function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string 
         }
         if (f.kind !== "readiness") return null;
         return (
-          <button key="readiness" type="button" className="od-cmp-i" onClick={() => nav("/tax-settings")}>
+          <button key="readiness" type="button" className="od-cmp-i" onClick={() => nav("/uae-readiness")}>
             <Pill cls={f.done === f.total ? "p-done" : "p-warn"}>{f.done} / {f.total}</Pill>
             <b>{t("od.readiness")}</b>
             <span className="od-muted">{f.done === f.total ? t("od.readyAll") : fill(t("od.readyMissing"), { n: f.total - f.done })}</span>

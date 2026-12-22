@@ -2,18 +2,16 @@
  * VAT 201 filing detail. Catalog get, generate_vat_201, workflow.submit.
  */
 import { useNavigate, useParams } from "react-router-dom";
-import { useFrappePostCall } from "frappe-react-sdk";
 
-import { DT, METHOD } from "../../lib/frappe";
+import { DT } from "../../lib/frappe";
 import { useDeleteDraftAction } from "../../lib/useDraftDelete";
 import { useDoc } from "../../lib/resource";
 import { useSession } from "../../lib/session";
-import { canCancelSales, canSubmitSales } from "../../lib/roles";
-import { confirmCancel } from "../../lib/workflow";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
 import { Card, ErrorBox, Loading, PageHead, Pill, ReadRow, SumRow } from "../../components/ui";
 import { PrintLangButtons } from "../../components/PrintLangButtons";
+import { FilingActions, type FilingState } from "../../components/FilingActions";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
 import { FormLayout } from "../../components/form";
@@ -28,7 +26,7 @@ type Box = {
   is_subtotal?: number;
 };
 
-type Doc = {
+type Doc = FilingState & {
   name: string;
   company?: string;
   period_start?: string;
@@ -68,25 +66,13 @@ export default function Vat201Detail() {
   const session = useSession();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.vat201, name);
   const draft = data?.docstatus === 0;
-  const generate = useFrappePostCall(METHOD.generateVat201);
-  const submitCall = useFrappePostCall(METHOD.submit);
-  const cancelCall = useFrappePostCall(METHOD.cancel);
-  const amendCall = useFrappePostCall<{ message?: { name?: string } }>(METHOD.amend);
 
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
   if (!data) return null;
 
   const cur = data.tax_currency || session.currency || "";
-  const canSubmit = canSubmitSales(session.roles);
-  const canCancel = canCancelSales(session.roles);
   const boxes = data.boxes ?? [];
-  const busyError = generate.error || submitCall.error || cancelCall.error || amendCall.error;
-
-  async function regenerate() {
-    await generate.call({ name });
-    await mutate();
-  }
 
   return (
     <>
@@ -100,46 +86,11 @@ export default function Vat201Detail() {
         actions={
           <>
             <DocHistory doctype={DT.vat201} name={name} />
-            <PrintLangButtons doctype={DT.vat201} name={name} format="UAE VAT 201 Worksheet" />
-            {draft && (
-              <button type="button" className="btn ghost" disabled={generate.loading}
-                onClick={() => void regenerate()}>
-                {generate.loading ? t("soc.saving") : t("v201.generate")}
-              </button>
-            )}
-
+            {(!!data.prepared_by || data.docstatus === 1) && <PrintLangButtons doctype={DT.vat201} name={name} format="UAE VAT 201 Worksheet" />}
             {draft && (
               <button type="button" className="btn quiet" disabled={deleteAction.loading}
                 onClick={deleteAction.onDelete}>
                 {deleteAction.loading ? t("soc.saving") : t("inv.delete")}
-              </button>
-            )}
-            {draft && canSubmit && (
-              <button type="button" className="btn" disabled={submitCall.loading || generate.loading}
-                onClick={() => void generate.call({ name })
-                  .then(() => submitCall.call({ doc: { doctype: DT.vat201, name } }))
-                  .then(() => mutate())
-                  .catch(() => undefined)}>
-                {t("inv.submit")}
-              </button>
-            )}
-            {data.docstatus === 1 && canCancel && (
-              <button type="button" className="btn quiet" disabled={cancelCall.loading}
-                onClick={() => {
-                  if (!confirmCancel(name)) return;
-                  void cancelCall.call({ doctype: DT.vat201, name }).then(() => mutate()).catch(() => undefined);
-                }}>
-                {t("inv.cancel")}
-              </button>
-            )}
-            {data.docstatus === 2 && canSubmit && (
-              <button type="button" className="btn ghost" disabled={amendCall.loading}
-                onClick={() => void amendCall.call({ doctype: DT.vat201, name }).then((res) => {
-                  const next = res?.message?.name;
-                  if (next) nav(`/vat-201/${encodeURIComponent(next)}`);
-                  else mutate();
-                }).catch(() => undefined)}>
-                {amendCall.loading ? t("soc.saving") : t("inv.amend")}
               </button>
             )}
           </>
@@ -151,12 +102,12 @@ export default function Vat201Detail() {
         </p>
       </PageHead>
 
+      <FilingActions key={name} doctype={DT.vat201} doc={data} reload={mutate} />
       <DocTabShell editDetails doctype={DT.vat201} name={name} doc={data as unknown as Record<string, unknown>}>
-      {busyError && <ErrorBox error={busyError} />}
       <FormLayout
         aside={
           <Card title={t("v201.summary")}>
-            <SumRow k={t("v201.col.net")} v={`${cur} ${money(data.net_vat_due)}`} />
+            <SumRow k={t("v201.col.net")} currency={cur} v={money(data.net_vat_due)} />
             <ReadRow k={t("v201.col.due")} v={date(data.filing_due_date)} />
             <ReadRow k={t("v201.generated")} v={data.generated_on ? date(data.generated_on) : "—"} />
             <ReadRow k={t("v201.filedOn")} v={data.filed_on ? date(data.filed_on) : "—"} />

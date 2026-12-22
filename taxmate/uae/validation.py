@@ -10,7 +10,7 @@ from frappe import _
 from taxmate.uae.constants import UAE_COUNTRY, UAE_EMIRATES, UAE_TRN_LENGTH
 
 # IBR-132-AE: 15 digits, starts with 1, ends with 03.
-_TRN_RE = re.compile(rf"^1\d{{{UAE_TRN_LENGTH - 3}}}03$")
+_TRN_RE = re.compile(rf"^1[0-9]{{{UAE_TRN_LENGTH - 3}}}03$")
 
 
 def get_taxmate_settings():

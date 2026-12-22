@@ -297,12 +297,10 @@ PURCHASE_INVOICE_E_INVOICE_FIELDS = [
 		"fieldtype": "Data",
 		"insert_after": "uae_transaction_type_code",
 		"depends_on": (
-			"eval:doc.uae_submit_to_fta && "
-			'(doc.uae_transaction_type_code || "").charAt(5) == "1"'
+			'eval:doc.uae_submit_to_fta && (doc.uae_transaction_type_code || "").charAt(5) == "1"'
 		),
 		"mandatory_depends_on": (
-			"eval:doc.uae_submit_to_fta && "
-			'(doc.uae_transaction_type_code || "").charAt(5) == "1"'
+			'eval:doc.uae_submit_to_fta && (doc.uae_transaction_type_code || "").charAt(5) == "1"'
 		),
 		"description": (
 			"BTAE-14. UAE TRN of the principal on a disclosed-agent invoice. "
@@ -499,6 +497,52 @@ TRADE_ITEM_FIELDS = [
 		"fetch_if_empty": 1,
 		"print_hide": 1,
 		"translatable": 0,
+	},
+]
+
+DOMESTIC_RCM_FIELDS = [
+	{
+		"fieldname": "uae_rcm_section",
+		"fieldtype": "Section Break",
+		"label": "UAE domestic reverse charge",
+		"insert_after": "uae_establishment",
+		"collapsible": 1,
+	},
+	{
+		"fieldname": "uae_rcm_purpose",
+		"fieldtype": "Select",
+		"label": "Recipient purpose for qualifying domestic goods",
+		"options": "\nResale\nManufacture electronic devices\nManufacture qualifying precious goods\nProcessing scrap",
+		"insert_after": "uae_rcm_section",
+		"no_copy": 1,
+	},
+	{
+		"fieldname": "uae_rcm_supply",
+		"fieldtype": "Date",
+		"label": "Domestic date of supply",
+		"insert_after": "uae_rcm_purpose",
+		"no_copy": 1,
+	},
+	{
+		"fieldname": "uae_rcm_declared",
+		"fieldtype": "Date",
+		"label": "Purpose and VAT registration declarations received by supplier",
+		"insert_after": "uae_rcm_supply",
+		"no_copy": 1,
+	},
+	{
+		"fieldname": "uae_rcm_verified",
+		"fieldtype": "Date",
+		"label": "Recipient VAT registration verified",
+		"insert_after": "uae_rcm_declared",
+		"no_copy": 1,
+	},
+	{
+		"fieldname": "uae_rcm_evidence",
+		"fieldtype": "Data",
+		"label": "Retained declarations, qualification and registration check reference",
+		"insert_after": "uae_rcm_verified",
+		"no_copy": 1,
 	},
 ]
 
@@ -704,7 +748,7 @@ CUSTOM_FIELDS = {
 			"label": "UAE RCM Type",
 			"fieldtype": "Select",
 			"options": (
-				"\nELECTRONIC_DEVICES\nGOLD_AND_DIAMONDS\nCRUDE_OR_REFINED_OIL"
+				"\nELECTRONIC_DEVICES\nGOLD_AND_DIAMONDS\nPRECIOUS_METALS_AND_STONES\nMETAL_SCRAP\nCRUDE_OR_REFINED_OIL"
 				"\nUNPROCESSED_OR_PROCESSED_NATURAL_GAS\nPURE_HYDROCARBONS"
 			),
 			"insert_after": "uae_exemption_reason",
@@ -753,6 +797,7 @@ CUSTOM_FIELDS = {
 		},
 	],
 	"Sales Invoice": [
+		*[dict(field) for field in DOMESTIC_RCM_FIELDS],
 		*INVOICE_E_INVOICE_FIELDS,
 		{
 			"fieldname": "uae_establishment",
@@ -764,6 +809,7 @@ CUSTOM_FIELDS = {
 		},
 	],
 	"Purchase Invoice": [
+		*[dict(field) for field in DOMESTIC_RCM_FIELDS],
 		*PURCHASE_VAT_OPS_FIELDS,
 		*PURCHASE_INVOICE_E_INVOICE_FIELDS,
 		{

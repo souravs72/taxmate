@@ -60,7 +60,7 @@ export default function StockEntryDetail() {
   const submitCall = useFrappePostCall(METHOD.submit);
   const cancelCall = useFrappePostCall(METHOD.cancel);
   const amendCall = useFrappePostCall<{ message?: { name?: string } }>(METHOD.amend);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;

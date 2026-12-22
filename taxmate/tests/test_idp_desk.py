@@ -42,6 +42,12 @@ def _full_surface(*, llm_ready: bool = True):
 
 
 class TestIdpDeskSurface(unittest.TestCase):
+	def setUp(self):
+		# Panel mapping fixtures represent readable links, independent of the site catalog.
+		from unittest.mock import patch
+
+		self.enterContext(patch("taxmate.idp.masters.link_readable", return_value=True))
+
 	def test_dashboard_surface_is_create_only(self):
 		surface = build_surface(can=_allow_all, llm_ready=True)
 		ids = [row["id"] for row in surface["actions"]]
@@ -1240,10 +1246,14 @@ class TestScanCreate(unittest.TestCase):
 	def _clerk(self):
 		import frappe
 
-		email = frappe.db.get_value(
-			"User",
-			{"enabled": 1, "name": ["not in", ["Administrator", "Guest"]]},
-			"name",
+		from taxmate.setup.access import company_grants
+		from taxmate.setup.spa_roles import MARKER
+
+		users = frappe.get_all(
+			"Has Role", filters={"parenttype": "User", "role": MARKER["clerk"]}, pluck="parent"
+		)
+		email = next(
+			(u for u in users if frappe.db.get_value("User", u, "enabled") and company_grants(u)), None
 		)
 		self.assertTrue(email)
 		return email
@@ -1255,8 +1265,6 @@ class TestScanCreate(unittest.TestCase):
 
 		email = self._clerk()
 		real = frappe.has_permission
-		real_roles = frappe.get_roles
-		frappe.get_roles = lambda user=None: ["Accounts User"]
 
 		def invoice_only(doctype, ptype="read", *args, **kwargs):
 			if doctype == "IDP Document Log":
@@ -1278,7 +1286,6 @@ class TestScanCreate(unittest.TestCase):
 			self.assertTrue(frappe.db.exists("IDP Document Log", name))
 		finally:
 			frappe.has_permission = real
-			frappe.get_roles = real_roles
 			frappe.set_user("Administrator")
 			if name:
 				frappe.db.delete("IDP Document Log", {"name": name})
@@ -1303,9 +1310,7 @@ class TestScanCreate(unittest.TestCase):
 
 		email = self._clerk()
 		real = frappe.has_permission
-		real_roles = frappe.get_roles
 		frappe.set_user(email)
-		frappe.get_roles = lambda user=None: ["Accounts User"]
 		frappe.has_permission = lambda *args, **kwargs: False
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -1317,38 +1322,37 @@ class TestScanCreate(unittest.TestCase):
 				)
 		finally:
 			frappe.has_permission = real
-			frappe.get_roles = real_roles
 			frappe.set_user("Administrator")
 
 	def test_a_blank_page_is_read_from_the_image(self):
-		from idp.extractors.extractor import PDFExtractor
 		from idp.extractors import llm_vision
+		from idp.extractors.extractor import PDFExtractor
 
 		extractor = PDFExtractor()
 		extractor._extract_text_pypdf = lambda path: ""
 		extractor._get_page_count = lambda path: 1
-		original = llm_vision.read_pages
-		llm_vision.read_pages = lambda path: "EMIRATES GOLD TRADING LLC\nTRN 100234567800003"
+		original = llm_vision.read_pages_meta
+		llm_vision.read_pages_meta = lambda path: ("EMIRATES GOLD TRADING LLC\nTRN 100234567800003", 1, 1)
 		try:
 			extraction = extractor.extract("/tmp/blank.pdf")
 		finally:
-			llm_vision.read_pages = original
+			llm_vision.read_pages_meta = original
 		self.assertIn("EMIRATES GOLD TRADING LLC", extraction.text)
 
 	def test_a_text_invoice_is_not_sent_to_the_model(self):
-		from idp.extractors.extractor import PDFExtractor
 		from idp.extractors import llm_vision
+		from idp.extractors.extractor import PDFExtractor
 
 		extractor = PDFExtractor()
 		extractor._extract_text_pypdf = lambda path: "TAX INVOICE " * 40
 		extractor._get_page_count = lambda path: 1
 		calls = []
-		original = llm_vision.read_pages
-		llm_vision.read_pages = lambda path: calls.append(path)
+		original = llm_vision.read_pages_meta
+		llm_vision.read_pages_meta = lambda path: calls.append(path)
 		try:
 			extraction = extractor.extract("/tmp/digital.pdf")
 		finally:
-			llm_vision.read_pages = original
+			llm_vision.read_pages_meta = original
 		self.assertEqual(calls, [])
 		self.assertIn("TAX INVOICE", extraction.text)
 

@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils.file_manager import save_file
 
 from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.billing.entitlement import require_company_entitlement
 
 # Desk lists every attachment; keep a ceiling so one document cannot flood the page.
 _LIMIT = 100
@@ -30,8 +31,15 @@ def _bound(doctype: str, name: str, ptype: str) -> None:
 	if not isinstance(doctype, str) or not isinstance(name, str) or not doctype or not name:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	assert_allowed_doctype(doctype)
+	if doctype.startswith("UAE "):
+		require_company_entitlement()
+	if doctype == "UAE E-Invoice Log" and ptype != "read":
+		frappe.throw(_("Provider evidence is read-only."), frappe.PermissionError)
 	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, ptype, doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	from taxmate.api.resource import _refuse_outside_active_company
+
+	_refuse_outside_active_company(doctype, name)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -49,12 +57,30 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 	files = frappe.get_all(
 		"File",
 		filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
-		fields=["name", "file_name", "file_url", "is_private", "file_size", "creation", "owner"],
+		fields=[
+			"name",
+			"file_name",
+			"file_url",
+			"is_private",
+			"file_size",
+			"creation",
+			"owner",
+			"attached_to_field",
+		],
 		order_by="creation desc",
 		limit=_LIMIT,
 	)
+	if doctype in ("UAE CT Filing Log", "UAE VAT 201 Filing Log"):
+		from taxmate.uae.filing import is_accountant_pack
+
+		for file in files:
+			file.accountant_pack = is_accountant_pack(file)
+	for file in files:
+		file.pop("attached_to_field", None)
 	# A flag for the add/remove buttons. upload and remove check write again.
-	can_write = bool(frappe.has_permission(doctype, "write", doc=name))  # nosemgrep
+	can_write = False
+	if doctype != "UAE E-Invoice Log" and frappe.has_permission(doctype, "write", doc=name):
+		can_write = True
 	total = frappe.db.count(
 		"File", {"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}
 	)
@@ -89,7 +115,12 @@ def upload(doctype: str, name: str) -> dict[str, Any]:
 	if not content:
 		frappe.throw(_("No file uploaded"), frappe.ValidationError)
 	filename = frappe.utils.cstr(uploaded.filename or "attachment")
-	saved = save_file(filename, content, doctype, name, is_private=1)
+	if doctype.startswith("UAE "):
+		from taxmate.uae.evidence import save_file as save_evidence
+
+		saved = save_evidence(filename, content, doctype, name, is_private=1)
+	else:
+		saved = save_file(filename, content, doctype, name, is_private=1)
 	return {"name": saved.name, "file_name": saved.file_name, "file_url": saved.file_url}
 
 

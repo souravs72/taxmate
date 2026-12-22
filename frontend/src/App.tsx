@@ -6,13 +6,14 @@
  */
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useFrappeAuth } from "frappe-react-sdk";
+import { useFrappeAuth, useFrappeEventListener } from "frappe-react-sdk";
 
 import AppShell from "./components/AppShell";
 import BillingGate from "./components/BillingGate";
 import { ErrorBox, Loading } from "./components/ui";
 import { DT, hasCsrfToken } from "./lib/frappe";
 import { LangProvider } from "./lib/i18n";
+import AssignmentGate from "./screens/team/AssignmentGate";
 import { SessionProvider } from "./lib/session";
 import { isAuthLost, isNative, signalMobile } from "./mobile/platform";
 import SalesOrderList from "./screens/sales-order/SalesOrderList";
@@ -85,6 +86,7 @@ import TaxTemplateList from "./screens/tax-template/TaxTemplateList";
 import TaxTemplateDetail from "./screens/tax-template/TaxTemplateDetail";
 import EInvoiceLog from "./screens/compliance/EInvoiceLog";
 import TaxSettings from "./screens/compliance/TaxSettings";
+import SetupReadiness from "./screens/compliance/SetupReadiness";
 import Vat201List from "./screens/vat-201/Vat201List";
 import Vat201Detail from "./screens/vat-201/Vat201Detail";
 import Vat201Form from "./screens/vat-201/Vat201Form";
@@ -95,6 +97,7 @@ import EsrFilingDetail from "./screens/esr/EsrFilingDetail";
 import UboRegisterList from "./screens/ubo/UboRegisterList";
 import UboRegisterDetail from "./screens/ubo/UboRegisterDetail";
 import LateFilingList from "./screens/late-filing/LateFilingList";
+import LateFilingForm from "./screens/late-filing/LateFilingForm";
 import LateFilingDetail from "./screens/late-filing/LateFilingDetail";
 import TeamList from "./screens/team/TeamList";
 import TeamInvite from "./screens/team/TeamInvite";
@@ -234,10 +237,12 @@ import WPSSalaryFileDetail from "./screens/wps-salary-file/WPSSalaryFileDetail";
 import WPSAgentList from "./screens/wps-agent/WPSAgentList";
 import WPSRefundRequestList from "./screens/wps-refund-request/WPSRefundRequestList";
 import WPSRefundRequestForm from "./screens/wps-refund-request/WPSRefundRequestForm";
+import DocList from "./components/DocList";
 import MasterDetail from "./screens/masters/MasterDetail";
 
 export default function App() {
   const { currentUser, isLoading, error } = useFrappeAuth();
+  useFrappeEventListener("taxmate_access_changed", () => window.location.reload());
   const needsLogin = !isLoading && (!!error || !currentUser || currentUser === "Guest");
 
   useEffect(() => {
@@ -252,6 +257,7 @@ export default function App() {
 
   const tree = (
     <SessionProvider>
+      <AssignmentGate>
       <BillingGate>
       <AppShell>
         {!isNative() && !hasCsrfToken() && (
@@ -329,6 +335,16 @@ export default function App() {
           <Route path="/catalogue/uoms" element={<UomList />} />
           <Route path="/catalogue/uoms/new" element={<UomForm />} />
           <Route path="/catalogue/uoms/:name" element={<UomForm />} />
+          {[
+            ["/ct-settings", "UAE CT Settings"],
+            ["/ct-exemptions", "UAE CT Exemption Review"],
+            ["/vat-registration", "UAE VAT Registration Review"],
+            ["/excise-filings", "UAE Excise Filing Log"],
+          ].flatMap(([base, doctype]) => [
+            <Route key={base} path={base} element={<DocList doctype={doctype} routeBase={base} title={doctype} />} />,
+            <Route key={base + "/new"} path={base + "/new"} element={<MasterDetail key={base + "/new"} doctype={doctype} routeBase={base} title={doctype} />} />,
+            <Route key={base + "/:name"} path={base + "/:name"} element={<MasterDetail key={base} doctype={doctype} routeBase={base} title={doctype} />} />,
+          ])}
           <Route path="/vat-201" element={<Vat201List />} />
           <Route path="/vat-201/new" element={<Vat201Form />} />
           <Route path="/vat-201/:name" element={<Vat201Detail />} />
@@ -342,12 +358,13 @@ export default function App() {
           <Route path="/ubo/new" element={<MasterDetail key="/ubo/new" doctype={DT.uboRegister} routeBase="/ubo" title="UAE UBO Register" />} />
           <Route path="/ubo/:name" element={<UboRegisterDetail />} />
           <Route path="/late-filings" element={<LateFilingList />} />
-          <Route path="/late-filings/new" element={<MasterDetail key="/late-filings/new" doctype={DT.lateFiling} routeBase="/late-filings" title="UAE Late Filing Notice" />} />
+          <Route path="/late-filings/new" element={<LateFilingForm />} />
           <Route path="/late-filings/:name" element={<LateFilingDetail />} />
           <Route path="/e-invoice-log" element={<EInvoiceLog />} />
-          <Route path="/e-invoice-log/new" element={<MasterDetail key="/e-invoice-log/new" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
+          <Route path="/e-invoice-log/new" element={<Navigate to="/e-invoice-log" replace />} />
           <Route path="/e-invoice-log/:name" element={<MasterDetail key="/e-invoice-log/:name" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
           <Route path="/tax-settings" element={<TaxSettings />} />
+          <Route path="/uae-readiness" element={<SetupReadiness />} />
           <Route path="/team" element={<TeamList />} />
           <Route path="/team/new" element={<TeamInvite />} />
           <Route path="/team/onboard-owner" element={<OnboardOwner />} />
@@ -629,6 +646,7 @@ export default function App() {
         </Routes>
       </AppShell>
       </BillingGate>
+      </AssignmentGate>
     </SessionProvider>
   );
   return isNative() ? tree : <LangProvider>{tree}</LangProvider>;

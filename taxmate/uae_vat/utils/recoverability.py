@@ -105,23 +105,17 @@ def recovery_map_for_templates(template_names: list[str]) -> dict[str, float]:
 	return {row.name: recovery_percent_for_template(row) for row in rows}
 
 
-def standard_rated_vat(stored: float, account_vat: float, manual: bool = False) -> float:
-	"""VAT that belongs in box 9 for one purchase invoice.
-
-	A manual figure is kept. A stored recoverable amount is kept when it is
-	positive and not larger than the tax posted to UAE VAT accounts (that is
-	the figure ``apply_box_9_recoverable`` stores, including a recovery
-	percent below 100). A larger stored figure is excise or another non-VAT
-	tax and is replaced by the UAE VAT account total. Nothing is written back
-	to the invoice.
-	"""
-	stored = flt(stored)
-	account_vat = flt(account_vat)
-	if manual:
-		return stored
-	if stored > 0 and stored <= account_vat + 0.009:
-		return stored
-	return account_vat
+def standard_rated_vat(stored: float | None, account_vat: float, manual: bool = False) -> float:
+	"""Preserve blocked zeroes and signed partial credits. Cap legacy non-VAT values."""
+	vat = flt(account_vat)
+	if stored is None:
+		return 0.0
+	claimed = flt(stored)
+	if manual and (claimed * vat < 0 or abs(claimed) > abs(vat) + 0.009):
+		raise ValueError("Review manual Box 9 VAT against the posted UAE VAT accounts.")
+	if claimed * vat < 0:
+		return 0.0
+	return claimed if abs(claimed) <= abs(vat) else vat
 
 
 def apply_box_9_recoverable(doc) -> None:

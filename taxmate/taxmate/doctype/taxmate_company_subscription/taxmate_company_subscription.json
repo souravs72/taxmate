@@ -17,7 +17,8 @@
   "billing_section",
   "billing_customer",
   "last_sales_invoice",
-  "last_payment_request"
+  "last_payment_request",
+  "pending_checkout"
  ],
  "fields": [
   {
@@ -106,6 +107,14 @@
    "label": "Last Payment Request",
    "options": "Payment Request",
    "read_only": 1
+  },
+  {
+   "fieldname": "pending_checkout",
+   "fieldtype": "Long Text",
+   "label": "Pending Checkout",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
   }
  ],
  "index_web_pages_for_search": 0,

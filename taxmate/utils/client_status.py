@@ -104,10 +104,12 @@ def current_vat_period(
 	if frequency == MONTHLY:
 		end = date(on.year, on.month, 1) - timedelta(days=1)
 		start = date(end.year, end.month, 1)
+		if first_period_start and first_period_start > start:
+			return None
 		return VatPeriod(start, end, vat_due_date(end))
 
 	if frequency == QUARTERLY:
-		if not first_period_start:
+		if not first_period_start or first_period_start.day != 1:
 			return None
 		anchor = date(first_period_start.year, first_period_start.month, 1)
 		if anchor > on:

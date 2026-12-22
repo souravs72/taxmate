@@ -63,17 +63,14 @@ def _sync_vat_201(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE VAT 201 Filing Log",
-		filters={"docstatus": ["!=", 2]},
 		fields=["name", "company", "filing_due_date", "docstatus", "deadline_status"],
 	):
-		cleared = int(log.docstatus) == 1
+		cleared = int(log.docstatus) in (1, 2)
 		if not log.filing_due_date:
 			continue
 		status = notice_status(log.filing_due_date, today, cleared=cleared)
-		if status == "Upcoming" and not cleared:
-			continue
 		if status in ("Due", "Overdue") or (
-			cleared and _existing(log.company, "UAE VAT 201 Filing Log", log.name, OBLIGATION_VAT_201)
+			_existing(log.company, "UAE VAT 201 Filing Log", log.name, OBLIGATION_VAT_201)
 		):
 			_upsert(
 				company=log.company,
@@ -96,17 +93,14 @@ def _sync_ct(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE CT Filing Log",
-		filters={"docstatus": ["!=", 2]},
 		fields=["name", "company", "filing_due_date", "docstatus"],
 	):
-		cleared = int(log.docstatus) == 1
+		cleared = int(log.docstatus) in (1, 2)
 		if not log.filing_due_date:
 			continue
 		status = notice_status(log.filing_due_date, today, cleared=cleared)
-		if status == "Upcoming" and not cleared:
-			continue
 		if status in ("Due", "Overdue") or (
-			cleared and _existing(log.company, "UAE CT Filing Log", log.name, OBLIGATION_CT)
+			_existing(log.company, "UAE CT Filing Log", log.name, OBLIGATION_CT)
 		):
 			_upsert(
 				company=log.company,
@@ -129,10 +123,11 @@ def _sync_esr(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE ESR Filing",
-		filters={"docstatus": ["!=", 2]},
+		filters={"financial_year_end": ["<=", "2022-12-31"]},
 		fields=[
 			"name",
 			"company",
+			"docstatus",
 			"notification_due_date",
 			"notification_filed_on",
 			"report_due_date",
@@ -149,13 +144,9 @@ def _sync_esr(today: str) -> int:
 def _sync_esr_row(log, today, obligation, due_date, filed_on) -> int:
 	if not due_date:
 		return 0
-	cleared = bool(filed_on)
+	cleared = log.get("docstatus") == 2 or bool(filed_on)
 	status = notice_status(due_date, today, cleared=cleared)
-	if status == "Upcoming" and not cleared:
-		return 0
-	if status in ("Due", "Overdue") or (
-		cleared and _existing(log.company, "UAE ESR Filing", log.name, obligation)
-	):
+	if status in ("Due", "Overdue") or _existing(log.company, "UAE ESR Filing", log.name, obligation):
 		_upsert(
 			company=log.company,
 			source_doctype="UAE ESR Filing",
@@ -169,7 +160,7 @@ def _sync_esr_row(log, today, obligation, due_date, filed_on) -> int:
 	return 0
 
 
-def _existing(company, source_doctype, source_name, obligation) -> str | None:
+def _existing(company, source_doctype, source_name, obligation, *, for_update=False) -> str | None:
 	import frappe
 
 	return frappe.db.get_value(
@@ -181,6 +172,7 @@ def _existing(company, source_doctype, source_name, obligation) -> str | None:
 			"obligation": obligation,
 		},
 		"name",
+		for_update=for_update,
 	)
 
 
@@ -213,3 +205,31 @@ def _upsert(company, source_doctype, source_name, obligation, due_date, as_of, c
 	)
 	doc.flags.ignore_permissions = True
 	doc.insert()
+
+
+# The source record owns the deadline and completion state.
+NOTICE_SOURCES = {
+	OBLIGATION_VAT_201: ("UAE VAT 201 Filing Log", "filing_due_date", "docstatus"),
+	OBLIGATION_CT: ("UAE CT Filing Log", "filing_due_date", "docstatus"),
+	OBLIGATION_ESR_NOTIFICATION: ("UAE ESR Filing", "notification_due_date", "notification_filed_on"),
+	OBLIGATION_ESR_REPORT: ("UAE ESR Filing", "report_due_date", "report_filed_on"),
+}
+
+
+def refresh_source_notices(doc, method=None):
+	"""Reconcile existing reminders in the filing transaction, including postponements."""
+	from frappe.utils import nowdate
+
+	for obligation, (doctype, deadline, completion) in NOTICE_SOURCES.items():
+		if doc.doctype != doctype or not _existing(doc.company, doctype, doc.name, obligation):
+			continue
+		if doc.get(deadline):
+			_upsert(
+				doc.company,
+				doctype,
+				doc.name,
+				obligation,
+				doc.get(deadline),
+				nowdate(),
+				doc.docstatus == 2 or bool(doc.get(completion)),
+			)

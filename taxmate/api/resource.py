@@ -22,7 +22,6 @@ from taxmate.utils.company import (
 	company_scoped,
 	get_default_company,
 	owning_company_field,
-	set_active_company,
 	soft_company_scoped,
 	strict_company_scoped,
 )
@@ -43,6 +42,15 @@ def is_allowed_doctype(doctype: str) -> bool:
 
 
 def assert_allowed_doctype(doctype: str) -> None:
+	from taxmate.setup.access import client_role, company_grants
+	from taxmate.setup.access_rules import permits
+	from taxmate.setup.company_owner import is_app_provider
+
+	user = frappe.session.user
+	if not is_app_provider(user) and (
+		not permits(client_role(user), doctype, "read") or not company_grants(user)
+	):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if not is_allowed_doctype(doctype):
 		frappe.throw(
 			_("DocType {0} is not part of the TaxMate accounts API").format(doctype),
@@ -50,11 +58,18 @@ def assert_allowed_doctype(doctype: str) -> None:
 		)
 
 
-def assert_company_read(company: str | None) -> None:
+def assert_company_read(company: str | None, *, portfolio: bool = False) -> None:
+	from taxmate.setup.access import client_role
+
 	if not company:
 		return
 	if not can_use_company(company):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	role = client_role(frappe.session.user)
+	if role:
+		if company != get_default_company() and not (portfolio and role == "accountant"):
+			frappe.throw(_("Select the company first."), frappe.PermissionError)
+		require_company_entitlement(company)
 
 
 def _refuse_outside_active_company(doctype: str, name: str | None = None, doc: dict | None = None) -> None:
@@ -64,7 +79,11 @@ def _refuse_outside_active_company(doctype: str, name: str | None = None, doc: d
 	for a System Manager, who would otherwise pass Frappe's own permission check.
 	A blank company on a strict master is not this company's document.
 	"""
-	if not doctype or doctype == "Company" or not frappe.db.exists("DocType", doctype):
+	if doctype == "Company":
+		if name and (name != get_default_company() or not can_use_company(name)):
+			frappe.throw(_("Select the company before opening its settings."), frappe.PermissionError)
+		return
+	if not doctype or not frappe.db.exists("DocType", doctype):
 		return
 	field = owning_company_field(doctype)
 	if not field:
@@ -85,6 +104,11 @@ def _refuse_outside_active_company(doctype: str, name: str | None = None, doc: d
 	stored = frappe.db.get_value(doctype, name, fieldname)
 	if stored and str(stored) != active:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not stored and doc is not None:
+		from taxmate.setup.company_owner import is_app_provider
+
+		if not is_app_provider():
+			frappe.throw(_("Only the platform can change a shared record."), frappe.PermissionError)
 	if strict and not stored:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -172,10 +196,10 @@ def scope_to_active_company(doctype: str, filters=None, or_filters=None):
 	pinned = _pinned_companies(_parse(filters)) + _pinned_companies(_parse(or_filters))
 	if company and pinned and any(name != company for name in pinned):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if not company:
+		frappe.throw(_("Select an authorized company first."), frappe.PermissionError)
 	parsed_or = _parse(or_filters)
 	if _pinned_companies(parsed_or):
-		return filters, or_filters
-	if not company:
 		return filters, or_filters
 	owning = owning_company_field(doctype)
 	if not owning:
@@ -309,47 +333,21 @@ def group_by_count(doctype: str, current_filters: Filters = None, field: str = "
 	return desk_group_by_count(doctype, current_filters, field)
 
 
-def _adopt_active_company_for_doc(doctype: str, name: str | None) -> str | None:
-	"""Switch the header company when a deep-linked document belongs elsewhere.
-
-	Lists stay scoped to the active company. Opening one document the user may
-	read (User Permission) moves the switcher to that document's company so
-	controller ``has_permission`` and the SPA header agree.
-	"""
-	if not name:
-		return None
-	field = owning_company_field(doctype)
-	if not field:
-		return None
-	company = frappe.db.get_value(doctype, name, field[0])
-	if not company:
-		return None
-	active = get_default_company()
-	if str(company) == str(active or ""):
-		return None
-	if not can_use_company(company):
-		return None
-	set_active_company(company)
-	# resource.get is a GET: Frappe rolls back GET requests unless asked to commit
-	# (frappe/app.py after_request), which would undo the switch and make the SPA
-	# reload forever. Persist it explicitly.
-	frappe.local.flags.commit = True
-	return company
-
-
 @frappe.whitelist(methods=["GET", "POST"])
 def get(doctype: str, name: str | int | None = None, filters: Filters = None, parent: str | None = None):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
-	_adopt_active_company_for_doc(doctype, name)
 	if isinstance(name, str) and name:
 		_refuse_outside_active_company(doctype, name)
 	if doctype == "Mode of Payment" and name:
 		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
 
 		return mode_of_payment_for_active_company(name)
-	return client_get(doctype, name=name, filters=filters, parent=parent)
+	result = client_get(doctype, name=name, filters=filters, parent=parent)
+	if result and (not isinstance(name, str) or not name):
+		_refuse_outside_active_company(doctype, result.get("name"))
+	return result
 
 
 def _apply_tax_template_rows(doc: dict) -> dict:
@@ -424,8 +422,7 @@ def _stamp_company_if_missing(doc: dict) -> dict:
 	doctype = doc.get("doctype")
 	if not doctype or not frappe.db.exists("DocType", doctype):
 		return doc
-	if doctype == "Customer":
-		_refuse_outside_active_company(doctype, doc.get("name"), doc)
+	_refuse_outside_active_company(doctype, doc.get("name"), doc)
 	meta = frappe.get_meta(doctype)
 	active = get_default_company()
 	if not active:
@@ -626,8 +623,7 @@ def _delete_one(doctype: str, name: str) -> None:
 	assert_allowed_doctype(doctype)
 	if not name:
 		frappe.throw(_("name is required"))
-	if doctype == "Customer":
-		_refuse_outside_active_company(doctype, name)
+	_refuse_outside_active_company(doctype, name, {})
 	_assert_deletable(doctype, name)
 	client_delete(doctype, name)
 

@@ -26,10 +26,8 @@ ACTIVE_COMPANY_KEY = "taxmate_active_company"
 
 def _permitted(user: str) -> list[str]:
 	"""Company names from the user's User Permissions. Empty means none."""
-	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
-
-	perms = get_user_permissions(user).get("Company") or []
-	return [p.get("doc") for p in perms if p.get("doc")]
+	from taxmate.setup.access import company_grants
+	return company_grants(user)
 
 
 def _unrestricted(user: str | None = None) -> bool:
@@ -43,7 +41,8 @@ def _unrestricted(user: str | None = None) -> bool:
 		return False
 	if user == "Administrator":
 		return True
-	return "System Manager" in frappe.get_roles(user)
+	from taxmate.setup.company_owner import is_app_provider
+	return is_app_provider(user)
 
 
 def can_use_company(company: str | None, user: str | None = None) -> bool:
@@ -87,18 +86,10 @@ def get_default_company(user: str | None = None) -> str | None:
 		return active
 
 	company = frappe.defaults.get_user_default("Company", user=user)
-	if company:
+	if company and can_use_company(company,user):
 		return company
-
-	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
-
-	perms = get_user_permissions(user).get("Company") or []
-	for perm in perms:
-		if perm.get("is_default"):
-			return perm.get("doc")
-	if len(perms) == 1:
-		return perms[0].get("doc")
-	return None
+	permitted = _permitted(user)
+	return permitted[0] if len(permitted)==1 and can_use_company(permitted[0],user) else None
 
 
 def set_active_company(company: str, user: str | None = None) -> str:

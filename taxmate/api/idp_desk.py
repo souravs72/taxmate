@@ -608,7 +608,14 @@ def find_duplicate_invoice(
 		return None
 	from taxmate.utils.company import get_default_company
 
-	company = company or header.get("company") or get_default_company()
+	active = get_default_company()
+	if (
+		not active
+		or (company and company != active)
+		or (header.get("company") and header["company"] != active)
+	):
+		return None
+	company = active
 	if doctype == "Purchase Invoice":
 		bill_no = str(header.get("bill_no") or "").strip()
 		supplier = str(header.get("supplier") or "").strip()
@@ -621,7 +628,8 @@ def find_duplicate_invoice(
 		}
 		if company:
 			filters["company"] = company
-		match = frappe.db.get_value("Purchase Invoice", filters, "name")
+		match = frappe.get_list("Purchase Invoice", filters=filters, pluck="name", limit=1)
+		match = match[0] if match else None
 		return str(match) if match else None
 
 	if doctype == "Sales Invoice":
@@ -635,7 +643,8 @@ def find_duplicate_invoice(
 			}
 			if company:
 				filters["company"] = company
-			match = frappe.db.get_value("Sales Invoice", filters, "name")
+			match = frappe.get_list("Sales Invoice", filters=filters, pluck="name", limit=1)
+			match = match[0] if match else None
 			return str(match) if match else None
 
 	return None
@@ -672,6 +681,8 @@ def _run_create(planned: dict, file_url: str) -> dict:
 
 	if not file_url:
 		return {"ok": False, "error_key": "idp.file"}
+	if _file_gate(file_url) or not get_default_company():
+		return {"ok": False, "error_key": "idp.denied"}
 	digest = scan_mod.file_sha256(file_url)
 	if digest:
 		saved = scan_mod.find_saved_scan(
@@ -719,6 +730,8 @@ def _run_create(planned: dict, file_url: str) -> dict:
 			target_doctype=planned["doctype"],
 			user=frappe.session.user,
 		)
+	except frappe.PermissionError:
+		raise
 	except Exception:
 		frappe.log_error(title="TaxMate IDP enqueue failed", message=frappe.get_traceback())
 		# Inline OCR-once so the clerk is not stuck without a worker.
@@ -786,6 +799,12 @@ def _save_create(
 	except frappe.DoesNotExistError:
 		return {"ok": False, "error_key": "idp.missing"}
 	except frappe.PermissionError:
+		return {"ok": False, "error_key": "idp.denied"}
+	if (
+		(file_url and scan_doc.file_url != file_url)
+		or scan_doc.target_doctype != planned["doctype"]
+		or scan_doc.user != frappe.session.user
+	):
 		return {"ok": False, "error_key": "idp.denied"}
 	if scan_doc.status == scan_mod.CANCELLED or scan_doc.cancel_requested:
 		return {"ok": False, "error_key": "cancelled"}
@@ -922,7 +941,14 @@ def _save_create(
 	instructions["submit"] = False
 
 	# Prevent duplicate draft/submitted invoices for the same bill number and supplier
-	company = header.get("company") or scan_doc.company or get_default_company()
+	company = scan_doc.company
+	if (
+		not company
+		or company != get_default_company()
+		or (header.get("company") and header["company"] != company)
+	):
+		return {"ok": False, "error_key": "idp.denied"}
+	header["company"] = company
 	duplicate = find_duplicate_invoice(doctype, header, company=company)
 	if duplicate:
 		route = planned.get("route")

@@ -1,22 +1,18 @@
-"""Four TaxMate SPA roles. Each one requires a standard Frappe role.
-
-spa_role is owner, accountant, clerk, or viewer. Marker Roles have desk_access=0.
-The frontend role is only active when the user also holds the standard role
-that already carries those permissions: Accounts Manager for owner and
-accountant, Accounts User for clerk. Viewer has no standard write role.
-Display names: Owner, Accountant, Accounts User (clerk), Auditor (viewer).
-"""
+"""TaxMate markers. Manager approves operations, clerk is the legacy Member key."""
 
 from __future__ import annotations
 
 import frappe
 from frappe.utils import cint
 
-SPA_ROLES: tuple[str, ...] = ("owner", "accountant", "clerk", "viewer")
+ASSIGNMENT_ROLE = "TaxMate Assignment Operator"
+
+SPA_ROLES: tuple[str, ...] = ("owner", "accountant", "manager", "clerk", "viewer")
 
 MARKER: dict[str, str] = {
 	"owner": "TaxMate Owner",
 	"accountant": "TaxMate Accountant",
+	"manager": "TaxMate Manager",
 	"clerk": "TaxMate Accounts User",
 	"viewer": "TaxMate Auditor",
 }
@@ -63,6 +59,7 @@ LEGACY_DESK_ROLES: frozenset[str] = frozenset(
 STANDARD_ROLE_FOR_SPA: dict[str, str | None] = {
 	"owner": "Accounts Manager",
 	"accountant": "Accounts Manager",
+	"manager": "Accounts User",
 	"clerk": "Accounts User",
 	"viewer": None,
 }
@@ -127,12 +124,14 @@ _SPA_BOOKS: tuple[str, ...] = (
 MANAGED_ROLES: frozenset[str] = frozenset(
 	(*MARKER.values(), *_LEGACY_MARKER_RENAMES.keys(), *LEGACY_DESK_ROLES)
 )
-READ_ONLY_DOCTYPES: frozenset[str] = frozenset({
-	"GL Entry",
-	"Fiscal Year",
-	"IDP Extraction Template",
-	"IDP Extraction Correction",
-})
+READ_ONLY_DOCTYPES: frozenset[str] = frozenset(
+	{
+		"GL Entry",
+		"Fiscal Year",
+		"IDP Extraction Template",
+		"IDP Extraction Correction",
+	}
+)
 SETTINGS_DOCTYPES: frozenset[str] = frozenset(
 	{
 		"Company",
@@ -254,7 +253,7 @@ def _role_grants_desk(role: str) -> bool:
 def ensure_marker_roles() -> None:
 	"""Create TaxMate roles with desk_access=0. Zero desk on known SPA add-ons too."""
 	_rename_legacy_markers()
-	for name in MARKER.values():
+	for name in (*MARKER.values(), ASSIGNMENT_ROLE):
 		if frappe.db.exists("Role", name):
 			if cint(frappe.db.get_value("Role", name, "desk_access")):
 				frappe.db.set_value("Role", name, "desk_access", 0)
@@ -367,19 +366,12 @@ def spa_role_of(user: str | None = None) -> str | None:
 
 
 def require_spa_role(*allowed: str) -> None:
-	"""Reject the call unless the user holds one of these SPA roles.
+	"""Require a single explicit client marker or a platform operator."""
+	from taxmate.setup.access import client_role
+	from taxmate.setup.company_owner import is_app_provider
 
-	Any matching marker counts — not only the highest. An accountant who also
-	holds Owner must still open the books and all-clients views.
-
-	Administrator and System Manager pass. They are the product operators and
-	stay on Frappe's own bypass, not a second TaxMate rule.
-	"""
 	user = frappe.session.user
-	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
-		return
-	held = spa_roles_of(user)
-	if any(role in allowed for role in held):
+	if is_app_provider(user) or client_role(user) in allowed:
 		return
 	frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 
@@ -394,7 +386,7 @@ def apply_spa_roles(
 	spa_roles: list[str] | tuple[str, ...] | None,
 	extra_roles: list[str] | tuple[str, ...] | None = None,
 ) -> None:
-	"""Assign one or more TaxMate markers plus optional add-ons. Frappe unions DocPerms."""
+	"""Assign a single TaxMate marker and optional add-ons."""
 	if not spa_roles:
 		frappe.throw(frappe._("At least one role is required"))
 	normalized: list[str] = []
@@ -403,6 +395,8 @@ def apply_spa_roles(
 			frappe.throw(frappe._("Unknown role"))
 		if spa_role not in normalized:
 			normalized.append(spa_role)
+	if len(normalized) != 1:
+		frappe.throw(frappe._("Assign exactly one TaxMate role."), frappe.PermissionError)
 	if user in ("Administrator", "Guest"):
 		frappe.throw(frappe._("That user cannot be changed from TaxMate"))
 	if "System Manager" in frappe.get_roles(user):
@@ -410,12 +404,7 @@ def apply_spa_roles(
 
 	doc = frappe.get_doc("User", user, for_update=True)
 	addon_set = frozenset(ADDON_ROLES)
-	required_standard = {
-		name
-		for spa in normalized
-		for name in (STANDARD_ROLE_FOR_SPA.get(spa),)
-		if name
-	}
+	required_standard = {name for spa in normalized for name in (STANDARD_ROLE_FOR_SPA.get(spa),) if name}
 	keep = []
 	for row in doc.roles:
 		role = row.role
@@ -444,9 +433,7 @@ def apply_spa_roles(
 	markers = [MARKER[spa] for spa in normalized]
 	# The frontend role is incomplete without its standard Frappe role.
 	standard = [
-		role
-		for role in (STANDARD_ROLE_FOR_SPA.get(spa) for spa in normalized)
-		if role and role not in keep
+		role for role in (STANDARD_ROLE_FOR_SPA.get(spa) for spa in normalized) if role and role not in keep
 	]
 	wanted = tuple(dict.fromkeys([*keep, *markers, *standard, *extras]))
 	current = tuple(row.role for row in doc.roles)
@@ -501,10 +488,12 @@ def _perm_values(spa: str, doctype: str) -> dict[str, int]:
 		"amend": 0,
 		"delete": 0,
 	}
-	if spa == "viewer":
-		return read
+	if spa in ("viewer", "manager", "clerk"):
+		from taxmate.setup.access_rules import permits
+
+		return {key: int(permits(spa, doctype, key)) for key in read}
 	settings = doctype in SETTINGS_DOCTYPES or doctype.endswith(" Settings")
-	if doctype in READ_ONLY_DOCTYPES or (settings and spa == "clerk"):
+	if doctype in READ_ONLY_DOCTYPES:
 		return read
 	if settings and spa in ("owner", "accountant"):
 		return {**read, "write": 1}
@@ -513,11 +502,6 @@ def _perm_values(spa: str, doctype: str) -> dict[str, int]:
 		submittable = bool(frappe.get_meta(doctype).is_submittable)
 	except Exception:
 		submittable = False
-	if spa == "clerk":
-		flags = {**read, "write": 1, "create": 1}
-		if submittable:
-			flags["submit"] = 1
-		return flags
 	# Marker roles stay inside the rights TaxMate defined for them. Draft delete
 	# already exists on the standard Accounts Manager role; give that role to the
 	# user instead of adding a permission this role did not have.
@@ -527,37 +511,6 @@ def _perm_values(spa: str, doctype: str) -> dict[str, int]:
 		flags["cancel"] = 1
 		flags["amend"] = 1
 	return flags
-
-
-def _books_perms_ready() -> bool:
-	clerk = MARKER["clerk"]
-	viewer = MARKER["viewer"]
-	return (
-		cint(
-			frappe.db.get_value(
-				"Custom DocPerm",
-				{"parent": "Sales Invoice", "role": clerk, "permlevel": 0},
-				"create",
-			)
-		)
-		== 1
-		and cint(
-			frappe.db.get_value(
-				"Custom DocPerm",
-				{"parent": "Journal Entry", "role": clerk, "permlevel": 0},
-				"submit",
-			)
-		)
-		== 1
-		and cint(
-			frappe.db.get_value(
-				"Custom DocPerm",
-				{"parent": "Sales Invoice", "role": viewer, "permlevel": 0},
-				"write",
-			)
-		)
-		== 0
-	)
 
 
 def _role_can_read(doctype: str, role: str) -> bool:
@@ -581,18 +534,10 @@ def _role_can_read(doctype: str, role: str) -> bool:
 	return any(row.role == role and cint(row.read) and not cint(row.if_owner) for row in rows)
 
 
-def _ensure_books_perms() -> None:
-	"""Sync Custom DocPerms for catalog DocTypes and the desk roles the SPA maps.
-
-	``_books_perms_ready`` only samples Sales Invoice / Journal Entry. New
-	catalog DocTypes must still get rows even when that sample already looks
-	correct. Accounts Manager is an accountant in the SPA but ERPNext does
-	not grant Quotation, so that role gets the accountant flags where it
-	cannot already read.
-	"""
+def _ensure_books_perms(*, staff_only=False) -> None:
+	"""Sync the complete SPA catalog, including new marker roles."""
 	from frappe.permissions import setup_custom_perms
 
-	refresh_flags = not _books_perms_ready()
 	names = list(dict.fromkeys([*_catalog_names(), *VIEWER_READ_DOCTYPES, *_SPA_BOOKS]))
 	changed = False
 	for doctype in names:
@@ -609,6 +554,8 @@ def _ensure_books_perms() -> None:
 			frappe.log_error(title=f"TaxMate perms copy failed: {doctype}")
 			continue
 		for spa, role in MARKER.items():
+			if staff_only and spa not in ("clerk", "manager", "viewer"):
+				continue
 			if not frappe.db.exists("Role", role):
 				continue
 			flags = _perm_values(spa, doctype)
@@ -618,15 +565,11 @@ def _ensure_books_perms() -> None:
 			)
 			try:
 				if existing:
-					# Refresh when the sample SI/JE check fails, or when a row
-					# exists but has no read (broken / partial seed), or when the
-					# DocType is marked read-only for SPA markers (IDP templates).
+					# Reconcile staff ceilings even when legacy grants already have read access.
 					needs_update = (
-						refresh_flags
+						spa in ("manager", "clerk", "viewer")
 						or doctype in READ_ONLY_DOCTYPES
-						or not cint(
-							frappe.db.get_value("Custom DocPerm", existing, "read")
-						)
+						or not cint(frappe.db.get_value("Custom DocPerm", existing, "read"))
 					)
 					if needs_update:
 						frappe.db.set_value("Custom DocPerm", existing, flags, update_modified=False)
@@ -647,6 +590,8 @@ def _ensure_books_perms() -> None:
 					changed = True
 			except Exception:
 				frappe.log_error(title=f"TaxMate perm failed: {role} / {doctype}")
+		if staff_only:
+			continue
 		for role, spa in _DESK_SPA.items():
 			if not frappe.db.exists("Role", role):
 				continue
@@ -657,9 +602,14 @@ def _ensure_books_perms() -> None:
 			)
 			if _role_can_read(doctype, role):
 				# For core masters, desk accounting roles still need create/write permissions so scanning and book actions work.
-				if doctype in ("Supplier", "Customer", "Item", "UOM") and (flags.get("create") or flags.get("write")):
+				if doctype in ("Supplier", "Customer", "Item", "UOM") and (
+					flags.get("create") or flags.get("write")
+				):
 					if existing:
-						cur = frappe.db.get_value("Custom DocPerm", existing, ["create", "write"], as_dict=True) or {}
+						cur = (
+							frappe.db.get_value("Custom DocPerm", existing, ["create", "write"], as_dict=True)
+							or {}
+						)
 						if not cur.get("create") or not cur.get("write"):
 							frappe.db.set_value(
 								"Custom DocPerm",
@@ -702,7 +652,7 @@ def _ensure_books_perms() -> None:
 				changed = True
 			except Exception:
 				frappe.log_error(title=f"TaxMate desk perm failed: {role} / {doctype}")
-	if changed or refresh_flags:
+	if changed:
 		frappe.clear_cache()
 
 

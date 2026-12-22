@@ -65,7 +65,7 @@ def _readable_companies() -> list[str]:
 		if not company:
 			continue
 		try:
-			assert_company_read(company)
+			assert_company_read(company, portfolio=True)
 		except frappe.PermissionError:
 			continue
 		names.append(company)

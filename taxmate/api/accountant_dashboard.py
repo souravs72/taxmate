@@ -206,7 +206,9 @@ class _Ctx:
 		cache = self.__dict__.setdefault("_perm", {})
 		for d in doctypes:
 			if d not in cache:
-				cache[d] = bool(frappe.db.exists("DocType", d) and frappe.has_permission(d, "read"))
+				if not frappe.db.exists("DocType", d):
+					return False
+				cache[d] = frappe.has_permission(d, "read")
 			if not cache[d]:
 				return False
 		return True
@@ -1389,12 +1391,15 @@ class _Ctx:
 					"filing_due_date",
 					"deadline_status",
 					*status_field,
+					"prepared_by",
 					amount_field,
 				],
 				order_by="filing_due_date asc",
 				limit=3,
 			):
 				row = _filing_row(r, self.on, amount_field)
+				if kind=="ct" and not r.get("prepared_by"):
+					row["amount"]=None
 				row["kind"] = kind
 				row["draft_status"] = r.status
 				out.append(row)

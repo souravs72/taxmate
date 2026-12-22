@@ -2,6 +2,7 @@
 
 import unittest
 
+from taxmate.uae.setup import vat_category_for_item_tax_title
 from taxmate.uae_vat.utils.place_of_supply import (
 	designated_zone_fz_guidance,
 	designated_zone_guidance,
@@ -15,7 +16,6 @@ from taxmate.uae_vat.utils.recoverability import (
 	recovery_percent_for_template,
 	standard_rated_vat,
 )
-from taxmate.uae.setup import vat_category_for_item_tax_title
 from taxmate.uae_vat.utils.vat_201 import include_in_box_9
 
 
@@ -49,8 +49,12 @@ class TestRecoverability(unittest.TestCase):
 		self.assertEqual(standard_rated_vat(78, 156), 78)
 		# No VAT account tax, so an excise-only invoice stays out of box 9.
 		self.assertEqual(standard_rated_vat(3120, 0), 0)
-		# A manual figure is the operator's number.
-		self.assertEqual(standard_rated_vat(3120, 156, manual=True), 3120)
+		with self.assertRaises(ValueError):
+			standard_rated_vat(3120, 156, manual=True)
+		self.assertEqual(standard_rated_vat(0, 156), 0)
+		self.assertEqual(standard_rated_vat(None, 156), 0)
+		self.assertEqual(standard_rated_vat(-60, -156), -60)
+		self.assertEqual(standard_rated_vat(60, -156), 0)
 
 	def test_default_full_recovery(self):
 		self.assertEqual(recovery_percent_for_template(None), 100.0)
@@ -109,14 +113,17 @@ class TestDesignatedZone(unittest.TestCase):
 
 
 class TestSimplifiedInvoice(unittest.TestCase):
-	def test_b2b_is_never_simplified(self):
-		self.assertFalse(is_simplified_tax_invoice(True, 100))
+	def test_registered_threshold_and_exclusions(self):
+		self.assertTrue(is_simplified_tax_invoice(True, 10000))
+		self.assertFalse(is_simplified_tax_invoice(True, 10000.01))
+		self.assertFalse(is_simplified_tax_invoice(True, 100, reverse_charge=True))
+		self.assertFalse(is_simplified_tax_invoice(False, 100, electronic=True))
 
 	def test_b2c_under_threshold(self):
 		self.assertTrue(is_simplified_tax_invoice(False, 10000))
 
 	def test_b2c_over_threshold(self):
-		self.assertFalse(is_simplified_tax_invoice(False, 10000.01))
+		self.assertTrue(is_simplified_tax_invoice(False, 10000.01))
 
 
 class TestItemTaxTitleCategory(unittest.TestCase):
@@ -138,7 +145,7 @@ class TestItemTaxTitleCategory(unittest.TestCase):
 
 
 class TestBox9Filter(unittest.TestCase):
-	def test_desk_includes_only_positive_recoverable(self):
-		self.assertFalse(include_in_box_9(-12.5))
+	def test_net_purchase_returns(self):
+		self.assertTrue(include_in_box_9(-12.5))
 		self.assertTrue(include_in_box_9(8))
 		self.assertFalse(include_in_box_9(0))

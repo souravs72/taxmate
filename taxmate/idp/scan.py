@@ -27,18 +27,18 @@ REVIEW_READY = frozenset({REVIEW, "Ready", "Extracted"})
 
 
 def file_sha256(file_url: str) -> str | None:
-	"""Hash file bytes for idempotent re-read. Returns None if unreadable."""
-	try:
-		from idp.core.security import assert_safe_file_url
+	"""Hash file bytes for idempotent re-read. Require current download permission."""
+	from frappe.core.doctype.file.utils import find_file_by_url
+	from idp.core.security import assert_safe_file_url
 
-		path = assert_safe_file_url(file_url)
-	except Exception:
-		return None
-	h = hashlib.sha256()
-	with open(path, "rb") as fh:
-		for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-			h.update(chunk)
-	return h.hexdigest()
+	assert_safe_file_url(file_url)
+	file = find_file_by_url(file_url)
+	if not file:
+		raise frappe.PermissionError
+	content = file.get_content(encodings=())
+	if isinstance(content, str):
+		content = content.encode()
+	return hashlib.sha256(content).hexdigest()
 
 
 def find_ready_scan(
@@ -60,8 +60,9 @@ def find_ready_scan(
 			"user": frappe.session.user,
 		}
 		company = get_default_company()
-		if company:
-			filters["company"] = company
+		if not company:
+			return None
+		filters["company"] = company
 		name = frappe.db.get_value(SCAN_DOCTYPE, filters, "name")
 	except Exception:
 		# Schema may lag (missing Scan columns on an older IDP install).
@@ -83,8 +84,9 @@ def find_saved_scan(
 			"status": ["in", ["Created", "Saved"]],
 		}
 		company = get_default_company()
-		if company:
-			filters["company"] = company
+		if not company:
+			return None
+		filters["company"] = company
 		rows = frappe.get_all(
 			SCAN_DOCTYPE,
 			filters=filters,
@@ -95,7 +97,12 @@ def find_saved_scan(
 		for row in rows:
 			created_doc = str(row.get("created_document") or "").strip()
 			created_dt = str(row.get("created_doctype") or target_doctype).strip()
-			if created_doc and frappe.db.exists(created_dt, created_doc):
+			if (
+				created_doc
+				and created_dt == target_doctype
+				and frappe.db.get_value(created_dt, created_doc, "company") == company
+				and frappe.has_permission(created_dt, "read", doc=created_doc)
+			):
 				return row
 	except Exception:
 		frappe.clear_last_message()
@@ -112,7 +119,7 @@ def assert_scan_access(scan_id: str) -> Any:
 		# Same answer as a missing scan: another user's scan ids are not confirmed.
 		frappe.throw(frappe._("Scan not found."), frappe.DoesNotExistError)
 	company = get_default_company()
-	if doc.company and company and doc.company != company:
+	if not company or doc.company != company:
 		frappe.throw(frappe._("Scan belongs to another company."), frappe.PermissionError)
 	return doc
 
@@ -170,13 +177,12 @@ def caller_may_store_scan(target_doctype: str | None) -> bool:
 
 def _scan_company() -> str | None:
 	"""Company the signed-in user can actually use, never a stale default."""
-	from taxmate.utils.company import can_use_company, user_companies
+	from taxmate.utils.company import can_use_company
 
 	company = get_default_company()
 	if company and can_use_company(company):
 		return company
-	names = user_companies()
-	return names[0] if names else None
+	frappe.throw(frappe._("Select a company before scanning."),frappe.PermissionError)
 
 
 def persist_scan(
@@ -195,7 +201,7 @@ def persist_scan(
 ) -> str:
 	"""Insert a Scan row with frozen extraction. Returns scan name."""
 	if not caller_may_store_scan(target_doctype):
-		frappe.throw("Not allowed to create a Scan.", frappe.PermissionError)
+		frappe.throw(frappe._("Not allowed to create a Scan."), frappe.PermissionError)
 	company = _scan_company()
 	file_name = None
 	try:

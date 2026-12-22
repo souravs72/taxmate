@@ -11,7 +11,7 @@ import { FormLayout } from "../../components/form";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { t } from "../../i18n/strings";
 import { METHOD } from "../../lib/frappe";
-import { canManageUsers, SPA_ROLES, type SpaRole } from "../../lib/roles";
+import { canManageUsers, STAFF_ROLES, type SpaRole } from "../../lib/roles";
 import { useSession } from "../../lib/session";
 
 export default function TeamInvite() {
@@ -40,10 +40,7 @@ export default function TeamInvite() {
   const ready = owner && !!company && firstName.trim() && email.trim() && roles.length > 0;
 
   function toggleSpa(role: SpaRole) {
-    setRoles((prev) => {
-      const next = prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role];
-      return next.length ? next : prev;
-    });
+    setRoles([role]);
   }
 
   function toggleExtra(role: string) {
@@ -129,9 +126,9 @@ export default function TeamInvite() {
             </div>
             <Field label={t("team.col.role")} required>
               <div className="stack" style={{ gap: 8 }}>
-                {SPA_ROLES.map((r) => (
+                {STAFF_ROLES.map((r) => (
                   <label key={r} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <input type="checkbox" checked={roles.includes(r)} onChange={() => toggleSpa(r)} />
+                    <input type="radio" name="staff-role" checked={roles.includes(r)} onChange={() => toggleSpa(r)} />
                     {t(`role.${r}`)}
                   </label>
                 ))}

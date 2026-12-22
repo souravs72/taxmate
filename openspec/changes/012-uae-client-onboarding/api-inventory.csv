@@ -1,0 +1,213 @@
+Entry,Target,Owner,Test status
+list_my_companies,taxmate.api.company.list_my_companies,taxmate.api.company,HTTP portfolio and unassigned users
+switch_company,taxmate.api.company.switch_company,taxmate.api.company,service scope and stale defaults
+list_plans,taxmate.api.billing.list_plans,taxmate.api.billing,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_billing_status,taxmate.api.billing.get_billing_status,taxmate.api.billing,Guest 403. See phase-one-actions.csv for signed-in coverage.
+start_checkout,taxmate.api.billing.start_checkout,taxmate.api.billing,Guest 403. See phase-one-actions.csv for signed-in coverage.
+list_company_addresses,taxmate.api.company.list_company_addresses,taxmate.api.company,Guest 403. See phase-one-actions.csv for signed-in coverage.
+upload_company_logo,taxmate.api.company.upload_company_logo,taxmate.api.company,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_uae_tax_settings,taxmate.api.tax_settings.get_uae_tax_settings,taxmate.api.tax_settings,HTTP operator and client denial
+save_uae_tax_settings,taxmate.api.tax_settings.save_uae_tax_settings,taxmate.api.tax_settings,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_list,taxmate.api.resource.get_list,taxmate.api.resource,HTTP sales orders and restricted filings
+get,taxmate.api.resource.get,taxmate.api.resource,HTTP company and account boundaries
+insert,taxmate.api.resource.insert,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+save,taxmate.api.resource.save,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+delete,taxmate.api.resource.delete,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+bulk_delete,taxmate.api.resource.bulk_delete,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_count,taxmate.api.resource.get_count,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+group_by_count,taxmate.api.resource.group_by_count,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_meta,taxmate.api.resource.get_meta,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+list_view_spec,taxmate.api.list_view.list_view_spec,taxmate.api.list_view,Guest 403. See phase-one-actions.csv for signed-in coverage.
+search_link,taxmate.api.resource.search_link,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_versions,taxmate.api.resource.get_versions,taxmate.api.resource,Guest 403. See phase-one-actions.csv for signed-in coverage.
+submit,taxmate.api.workflow.submit,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+cancel,taxmate.api.workflow.cancel,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+amend,taxmate.api.workflow.amend,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_party_details,taxmate.api.accounts.get_party_details,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_item_details,taxmate.api.accounts.get_item_details,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+apply_price_list,taxmate.api.accounts.apply_price_list,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+apply_pricing_rule,taxmate.api.accounts.apply_pricing_rule,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_taxes_and_charges,taxmate.api.accounts.get_taxes_and_charges,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_conversion_factor,taxmate.api.accounts.get_conversion_factor,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_exchange_rate,taxmate.api.accounts.get_exchange_rate,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_payment_terms,taxmate.api.accounts.get_payment_terms,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_credit_balance,taxmate.api.accounts.get_credit_balance,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+preview_taxes_and_totals,taxmate.api.accounts.preview_taxes_and_totals,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_account_tree,taxmate.api.accounts.get_account_tree,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_defaults,taxmate.api.accounts.get_defaults,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_outstanding_invoices,taxmate.api.accounts.get_outstanding_invoices,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_payment_entry,taxmate.api.accounts.get_payment_entry,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+resolve_payment_accounts,taxmate.api.accounts.resolve_payment_accounts,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+resolve_internal_transfer_accounts,taxmate.api.accounts.resolve_internal_transfer_accounts,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_je_account_details,taxmate.api.accounts.get_je_account_details,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_je_party_account,taxmate.api.accounts.get_je_party_account,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_accounting_dimensions,taxmate.api.accounts.get_accounting_dimensions,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_sales_return,taxmate.api.accounts.make_sales_return,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_purchase_return,taxmate.api.accounts.make_purchase_return,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+run_report,taxmate.api.reports.run_report,taxmate.api.reports,Guest 403. See phase-one-actions.csv for signed-in coverage.
+list_reports,taxmate.api.reports.list_reports,taxmate.api.reports,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_report_badges,taxmate.api.report_badges.get_report_badges,taxmate.api.report_badges,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_home,taxmate.api.dashboard.get_home,taxmate.api.dashboard,Guest 403. See phase-one-actions.csv for signed-in coverage.
+fulfilment_summary,taxmate.api.sales_order.fulfilment_summary,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+linked_documents,taxmate.api.sales_order.linked_documents,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_delivery_note,taxmate.api.sales_order.make_delivery_note,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_sales_invoice,taxmate.api.sales_order.make_sales_invoice,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_sales_order_pick_list,taxmate.api.sales_order.make_pick_list,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_sales_order_material_request,taxmate.api.sales_order.make_material_request,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_sales_order_work_orders,taxmate.api.sales_order.make_work_orders,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+sales_order_work_order_items,taxmate.api.sales_order.get_work_order_items,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_sales_order_status,taxmate.api.sales_order.set_status,taxmate.api.sales_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_purchase_receipt,taxmate.api.purchase_order.make_purchase_receipt,taxmate.api.purchase_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_purchase_invoice,taxmate.api.purchase_order.make_purchase_invoice,taxmate.api.purchase_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_purchase_order_status,taxmate.api.purchase_order.set_status,taxmate.api.purchase_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+update_dropship_received_qty,taxmate.api.purchase_order.update_dropship_received_qty,taxmate.api.purchase_order,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_purchase_receipt_status,taxmate.api.purchase_receipt.set_status,taxmate.api.purchase_receipt,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_dn_sales_invoice,taxmate.api.delivery_note.make_sales_invoice,taxmate.api.delivery_note,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_si_delivery_note,taxmate.api.delivery_note.make_from_sales_invoice,taxmate.api.delivery_note,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_dn_return,taxmate.api.delivery_note.make_return,taxmate.api.delivery_note,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_delivery_note_status,taxmate.api.delivery_note.set_status,taxmate.api.delivery_note,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_pr_purchase_invoice,taxmate.api.purchase_receipt.make_purchase_invoice,taxmate.api.purchase_receipt,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_pr_return,taxmate.api.purchase_receipt.make_return,taxmate.api.purchase_receipt,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_pr_stock_entry,taxmate.api.purchase_receipt.make_stock_entry,taxmate.api.purchase_receipt,Guest 403. See phase-one-actions.csv for signed-in coverage.
+item_qty,taxmate.api.stock.item_qty,taxmate.api.stock,Guest 403. See phase-one-actions.csv for signed-in coverage.
+warehouse_stock,taxmate.api.stock.get_warehouse_stock,taxmate.api.stock,Guest 403. See phase-one-actions.csv for signed-in coverage.
+stock_entry_item_details,taxmate.api.stock.stock_entry_item_details,taxmate.api.stock,Guest 403. See phase-one-actions.csv for signed-in coverage.
+reconciliation_balance,taxmate.api.stock.reconciliation_balance,taxmate.api.stock,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_quotation_so,taxmate.api.quotation.make_sales_order,taxmate.api.quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+declare_quotation_lost,taxmate.api.quotation.declare_lost,taxmate.api.quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+quotation_sales_order_allowed,taxmate.api.quotation.sales_order_allowed,taxmate.api.quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_customer_quotation,taxmate.api.quotation.make_from_customer,taxmate.api.quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_lead_quotation,taxmate.api.lead.make_quotation,taxmate.api.lead,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_supplier_quotation_quotation,taxmate.api.supplier_quotation.make_quotation,taxmate.api.supplier_quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_supplier_quotation,taxmate.api.material_request.make_supplier_quotation,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_pick_list,taxmate.api.material_request.make_pick_list,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_work_orders,taxmate.api.material_request.raise_work_orders,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_material_request_status,taxmate.api.material_request.set_status,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+update_items,taxmate.api.accounts.update_items,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+can_update_items,taxmate.api.accounts.can_update_items,taxmate.api.accounts,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_opportunity_from_customer,taxmate.api.linked_docs.make_opportunity_from_customer,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_opportunity_from_lead,taxmate.api.linked_docs.make_opportunity_from_lead,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_quotation_from_opportunity,taxmate.api.linked_docs.make_quotation_from_opportunity,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_supplier_quotation_from_opportunity,taxmate.api.linked_docs.make_supplier_quotation_from_opportunity,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_rfq_from_opportunity,taxmate.api.linked_docs.make_rfq_from_opportunity,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_rfq_from_material_request,taxmate.api.linked_docs.make_rfq_from_material_request,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_supplier_rfq,taxmate.api.linked_docs.make_supplier_rfq,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_supplier_quotation_from_rfq,taxmate.api.linked_docs.make_supplier_quotation_from_rfq,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_shipment_from_delivery_note,taxmate.api.linked_docs.make_shipment_from_delivery_note,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_installation_note_from_delivery_note,taxmate.api.linked_docs.make_installation_note_from_delivery_note,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_delivery_trip_from_delivery_note,taxmate.api.linked_docs.make_delivery_trip_from_delivery_note,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_payment_request,taxmate.api.linked_docs.make_payment_request,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_payment_entry_from_request,taxmate.api.linked_docs.make_payment_entry_from_request,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_subcontracting_order,taxmate.api.linked_docs.make_subcontracting_order_from_purchase_order,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_subcontracting_inward_order,taxmate.api.linked_docs.make_subcontracting_inward_from_sales_order,taxmate.api.linked_docs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_purchase_order,taxmate.api.material_request.make_purchase_order,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+mr_item_default_suppliers,taxmate.api.material_request.get_item_default_suppliers,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_purchase_orders_by_supplier,taxmate.api.material_request.make_purchase_orders_by_supplier,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_mr_stock_entry,taxmate.api.material_request.make_stock_entry,taxmate.api.material_request,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_uncleared_transactions,taxmate.api.bank_reconciliation.get_uncleared_transactions,taxmate.api.bank_reconciliation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+mark_cleared,taxmate.api.bank_reconciliation.mark_cleared,taxmate.api.bank_reconciliation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_supplier_quotation_po,taxmate.api.supplier_quotation.make_purchase_order,taxmate.api.supplier_quotation,Guest 403. See phase-one-actions.csv for signed-in coverage.
+convert_lead_to_customer,taxmate.api.lead.convert_to_customer,taxmate.api.lead,Guest 403. See phase-one-actions.csv for signed-in coverage.
+make_pick_list_from_dn,taxmate.api.pick_list.make_pick_list_from_dn,taxmate.api.pick_list,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_pick_list_item_locations,taxmate.api.pick_list.set_item_locations,taxmate.api.pick_list,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_feature_flags,taxmate.api.settings.get_feature_flags,taxmate.api.settings,Guest 403. See phase-one-actions.csv for signed-in coverage.
+awesome_search,taxmate.api.search.awesome,taxmate.api.search,Guest 403. See phase-one-actions.csv for signed-in coverage.
+list_users,taxmate.api.users.list_users,taxmate.api.users,HTTP team roles
+get_user,taxmate.api.users.get_user,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+invite_user,taxmate.api.users.invite_user,taxmate.api.users,rollback prohibited roles
+get_assignment,taxmate.api.assignments.get_assignment,taxmate.api.assignments,HTTP platform only
+assign_accountant,taxmate.api.assignments.assign_accountant,taxmate.api.assignments,committed transfer and stale writes
+onboard_company_owner,taxmate.api.users.onboard_company_owner,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+update_user,taxmate.api.users.update_user,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+set_user_role,taxmate.api.users.set_user_role,taxmate.api.users,rollback staff changes and escalation denial
+set_user_enabled,taxmate.api.users.set_user_enabled,taxmate.api.users,rollback CA protection
+reset_user_password,taxmate.api.users.reset_user_password,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_profile,taxmate.api.users.get_profile,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+update_profile,taxmate.api.users.update_profile,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+change_password,taxmate.api.users.change_password,taxmate.api.users,Guest 403. See phase-one-actions.csv for signed-in coverage.
+update_ui_preferences,taxmate.api.ui_prefs.update_ui_preferences,taxmate.api.ui_prefs,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_session,taxmate.api.get_session,taxmate.api,Guest 403. See phase-one-actions.csv for signed-in coverage.
+list_inbox,taxmate.api.notifications.list_inbox,taxmate.api.notifications,Guest 403. See phase-one-actions.csv for signed-in coverage.
+mark_read,taxmate.api.notifications.mark_read,taxmate.api.notifications,Guest 403. See phase-one-actions.csv for signed-in coverage.
+mark_all_read,taxmate.api.notifications.mark_all_read,taxmate.api.notifications,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_catalog,taxmate.api.get_catalog,taxmate.api,Guest 403. See phase-one-actions.csv for signed-in coverage.
+owner_dashboard,taxmate.api.owner_dashboard.get_owner_dashboard,taxmate.api.owner_dashboard,Guest 403. See phase-one-actions.csv for signed-in coverage.
+accountant_dashboard,taxmate.api.accountant_dashboard.get_accountant_dashboard,taxmate.api.accountant_dashboard,Guest 403. See phase-one-actions.csv for signed-in coverage.
+clients_dashboard,taxmate.api.clients_dashboard.get_clients_dashboard,taxmate.api.clients_dashboard,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_surface,taxmate.api.idp_desk.get_surface,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_upload,taxmate.api.idp_desk.upload,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_run,taxmate.api.idp_desk.run,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_save,taxmate.api.idp_desk.save,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_get_scan,taxmate.api.idp_desk.get_scan,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_cancel_scan,taxmate.api.idp_desk.cancel_scan,taxmate.api.idp_desk,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_scan_create,taxmate.api.idp_scan.create_scan,taxmate.api.idp_scan,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_scan_get,taxmate.api.idp_scan.get_scan,taxmate.api.idp_scan,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_scan_save_edits,taxmate.api.idp_scan.save_edits,taxmate.api.idp_scan,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_scan_make_draft,taxmate.api.idp_scan.make_draft,taxmate.api.idp_scan,Guest 403. See phase-one-actions.csv for signed-in coverage.
+idp_scan_cancel,taxmate.api.idp_scan.cancel_scan,taxmate.api.idp_scan,Guest 403. See phase-one-actions.csv for signed-in coverage.
+print_formats,taxmate.api.printing.print_formats,taxmate.api.printing,Guest 403. See phase-one-actions.csv for signed-in coverage.
+print_render,taxmate.api.printing.render,taxmate.api.printing,Guest 403. See phase-one-actions.csv for signed-in coverage.
+form_layout,taxmate.api.form_layout.get,taxmate.api.form_layout,Guest 403. See phase-one-actions.csv for signed-in coverage.
+attachments,taxmate.api.attachments.get,taxmate.api.attachments,HTTP foreign parent denied
+attachments_upload,taxmate.api.attachments.upload,taxmate.api.attachments,Guest 403. See phase-one-actions.csv for signed-in coverage.
+attachments_remove,taxmate.api.attachments.remove,taxmate.api.attachments,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_overview,taxmate.api.customer.overview,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_receivables,taxmate.api.customer.receivables,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_transactions,taxmate.api.customer.transactions,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_items,taxmate.api.customer.items,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_change_item,taxmate.api.customer.change_item,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_link_supplier,taxmate.api.customer.link_supplier,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_defaults,taxmate.api.customer.defaults,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_commission,taxmate.api.customer.commission,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_lookup,taxmate.api.customer.lookup,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_print_selected,taxmate.api.customer.print_selected,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_change_link,taxmate.api.customer.change_link,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_attach_pdf,taxmate.api.customer.attach_pdf,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_batch,taxmate.api.customer.batch,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_activity,taxmate.api.customer.activity,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_annotate,taxmate.api.customer.annotate,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_collaborate,taxmate.api.customer.collaborate,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_rename,taxmate.api.customer.rename,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+customer_duplicate,taxmate.api.customer.duplicate,taxmate.api.customer,Guest 403. See phase-one-actions.csv for signed-in coverage.
+party_address_contact,taxmate.api.party_links.get,taxmate.api.party_links,Guest 403. See phase-one-actions.csv for signed-in coverage.
+connections_open_count,taxmate.api.connections.open_count,taxmate.api.connections,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_workflows,taxmate.api.workflow.get_workflows,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_workflow,taxmate.api.workflow.get_workflow,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+toggle_workflow_active,taxmate.api.workflow.toggle_active,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+create_workflow_template,taxmate.api.workflow.create_template_workflow,taxmate.api.workflow,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_uae_readiness_checklist,taxmate.uae.readiness.get_uae_readiness_checklist,taxmate.uae.readiness,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate.get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate,Guest 403. See phase-one-actions.csv for signed-in coverage.
+generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice.generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice,Guest 403. See phase-one-actions.csv for signed-in coverage.
+sync_e_invoice_status,taxmate.uae_e_invoicing.utils.e_invoice.sync_status_from_asp,taxmate.uae_e_invoicing.utils.e_invoice,Guest 403. See phase-one-actions.csv for signed-in coverage.
+fetch_e_invoice_documents,taxmate.uae_e_invoicing.utils.e_invoice.fetch_asp_documents,taxmate.uae_e_invoicing.utils.e_invoice,Guest 403. See phase-one-actions.csv for signed-in coverage.
+bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice.bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice,Guest 403. See phase-one-actions.csv for signed-in coverage.
+draft_purchase_invoice_from_incoming,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice.create_purchase_invoice,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_or_create_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.get_or_create,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,Guest 403. See phase-one-actions.csv for signed-in coverage.
+generate_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.generate_filing,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,Guest 403. See phase-one-actions.csv for signed-in coverage.
+get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax.get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax,Guest 403. See phase-one-actions.csv for signed-in coverage.
+report,Balance Sheet,taxmate.api.reports,HTTP five-role matrix
+report,Profit and Loss Statement,taxmate.api.reports,HTTP five-role matrix
+report,Cash Flow,taxmate.api.reports,HTTP five-role matrix
+report,Trial Balance,taxmate.api.reports,HTTP five-role matrix
+report,General Ledger,taxmate.api.reports,HTTP five-role matrix
+report,Accounts Receivable,taxmate.api.reports,HTTP five-role matrix
+report,Accounts Payable,taxmate.api.reports,HTTP five-role matrix
+report,Customer Ledger Summary,taxmate.api.reports,HTTP five-role matrix
+report,Supplier Ledger Summary,taxmate.api.reports,HTTP five-role matrix
+report,UAE VAT 201,taxmate.api.reports,HTTP five-role matrix
+report,Stock Balance,taxmate.api.reports,HTTP five-role matrix
+report,Stock Ledger,taxmate.api.reports,HTTP five-role matrix
+report,UAE Late Filing Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE Group VAT Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE Import VAT Explanation,taxmate.api.reports,HTTP five-role matrix
+report,UAE E-Invoice Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE E-Invoice VAT 201 Reconciliation,taxmate.api.reports,HTTP five-role matrix
+report,EmaraTax Export,taxmate.api.reports,HTTP five-role matrix
+report,UAE Corporate Tax Worksheet,taxmate.api.reports,HTTP five-role matrix
+report,UAE Compliance Status,taxmate.api.reports,HTTP five-role matrix
+get_limits,taxmate.api.delegation.get_limits,taxmate.api.delegation,scoped channel tests
+set_limits,taxmate.api.delegation.set_limits,taxmate.api.delegation,scoped channel tests
+authorize,taxmate.api.exports.authorize,taxmate.api.exports,scoped channel tests
+start,taxmate.api.client_support.start,taxmate.api.client_support,scoped channel tests
+open_panel,taxmate.api.client_support.open_panel,taxmate.api.client_support,scoped channel tests
+page_result,taxmate.api.client_support.page_result,taxmate.api.client_support,scoped channel tests

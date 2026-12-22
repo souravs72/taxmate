@@ -27,6 +27,15 @@ def capital_adjustment_years(asset_class: str | None) -> int:
 	return CAPITAL_YEARS_OTHER
 
 
+def valid_taxable_use(value) -> bool:
+	if isinstance(value, bool):
+		return False
+	try:
+		return 0 <= float(value) <= 100
+	except TypeError, ValueError, OverflowError:
+		return False
+
+
 def capital_goods_annual_adjustment(
 	vat_amount,
 	adjustment_years,
@@ -67,15 +76,25 @@ def capital_goods_period_in_window(acquisition_date, adjustment_years, period_en
 	return acquired <= posted <= end
 
 
-def bad_debt_eligible(due_date, write_off_date, min_months: int = BAD_DEBT_RELIEF_MONTHS) -> bool:
-	"""True when write-off is on or after due date + min_months."""
-	if not due_date or not write_off_date:
+def bad_debt_eligible(supply_date, claim_date, min_months: int = BAD_DEBT_RELIEF_MONTHS) -> bool:
+	"""VAT Article 64 uses more than six months from supply, not from payment terms."""
+	if not supply_date or not claim_date:
 		return False
-	due = getdate(due_date)
-	written = getdate(write_off_date)
-	if not isinstance(due, date) or not isinstance(written, date):
-		return False
-	return written >= getdate(add_months(due, int(min_months)))
+	return getdate(claim_date) > getdate(add_months(getdate(supply_date), min_months))
+
+
+def beverage_rate(sugar: float, classification: str, certified: bool) -> float:
+	if sugar < 0 or classification not in (
+		"Sugar added",
+		"Artificial sweeteners only",
+		"Outside scope or exempt",
+	):
+		raise ValueError("Check sugar content and beverage classification.")
+	if not certified:
+		return 1.09
+	if classification != "Sugar added" or sugar < 5:
+		return 0
+	return 0.79 if sugar < 8 else 1.09
 
 
 def margin_amount(selling_net, purchase_price) -> float:

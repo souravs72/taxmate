@@ -378,7 +378,6 @@
     border-radius: 11px;
     background: var(--sunk);
   }
-  [dir="rtl"] .app.has-mnav .tsearch input { padding-inline-start: 12px; }
   /* A finger, not a mouse — 44px floor (web-design-guidelines / ui-ux-pro-max). */
   .app.has-mnav .topbar .iconbtn,
   .app.has-mnav .topbar .umavbtn {

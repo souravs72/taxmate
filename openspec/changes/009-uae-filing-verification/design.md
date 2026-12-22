@@ -1,0 +1,2 @@
+Frappe child rows hold distinct source identifiers, AED net income after linked costs, tax paid, evidence and claims. Apply CTGFSI1 section 8.3 to standard resident CT in a pure helper. Reject unsupported regimes. Recompute from the ledger before approval. Test group elections in rollback transactions.
+Support sales by non-VAT-registered UAE companies with explicit TIN and commercial supplies. Reject incompatible identifiers, charged VAT and missing buyer registration. Keep self-billing separate.

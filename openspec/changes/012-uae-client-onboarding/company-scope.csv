@@ -1,0 +1,143 @@
+DocType,SPA path,Company link,Manager ceiling,Member ceiling,Viewer ceiling
+Account,/accounts,company required,read,read,read
+Accounting Dimension,,blocked,deny,deny,deny
+Accounts Settings,,platform,deny,deny,deny
+Additional Salary,,company required,deny,deny,deny
+Address,/addresses,custom_company required,read create write,read create write,read
+Asset,/assets,company required,read,read,read
+Asset Category,/asset-categories,custom_company or shared read,read,read,read
+Attendance,/attendances,company required,read,read,read
+BOM,/boms,company required,read,read,read
+Bank,/banks,custom_company or shared read,read,read,read
+Bank Account,/bank-accounts,company required,deny,deny,deny
+Batch,/batches,custom_company or shared read,read,read,read
+Branch,/branches,blocked,deny,deny,deny
+Brand,/catalogue/brands,custom_company or shared read,read,read,read
+Buying Settings,,platform,deny,deny,deny
+Company,,membership,read,read,read
+Contact,/contacts,custom_company required,read create write,read create write,read
+Cost Center,/cost-centers,company required,read,read,read
+Country,,reference only,read,read,read
+Currency,,reference only,read,read,read
+Currency Exchange,/currency-exchanges,reference only,read,read,read
+Customer,/customers,custom_company required,read create write,read create write,read
+Customer Group,/customer-groups,custom_company or shared read,read,read,read
+Delivery Note,/delivery-notes,company required,read create write submit,read create write,read
+Delivery Trip,/delivery-trips,company required,read,read,read
+Department,/departments,company required,read,read,read
+Designation,/designations,reference only,read,read,read
+Driver,,custom_company or shared read,read,read,read
+Employee,/employees,company required,deny,deny,deny
+Employee Advance,,company required,deny,deny,deny
+Employee Grade,,reference only,read,read,read
+Employment Type,,reference only,read,read,read
+Fiscal Year,/fiscal-years,reference only,read,read,read
+Holiday List,,blocked,deny,deny,deny
+IDP Batch Job,,company required,read,read,read
+IDP Conversation,,company required,read,read,read
+IDP Document Log,,company required,read,read,read
+IDP Extraction Correction,,blocked,deny,deny,deny
+IDP Extraction Template,,platform,deny,deny,deny
+IDP Message,,blocked,deny,deny,deny
+IDP Plugin Configuration,,platform,deny,deny,deny
+IDP Prompt Library,,platform,deny,deny,deny
+IDP Prompt Template,,platform,deny,deny,deny
+IDP Settings,,platform,deny,deny,deny
+IDP Skill,,platform,deny,deny,deny
+IDP Tool Call Log,,blocked,deny,deny,deny
+IDP Tool Configuration,,platform,deny,deny,deny
+Installation Note,/installation-notes,company required,read,read,read
+Item,/catalogue/items,custom_company or shared read,read create write,read create write,read
+Item Attribute,,reference only,read,read,read
+Item Group,/catalogue/item-groups,custom_company or shared read,read,read,read
+Item Price,,blocked,deny,deny,deny
+Item Tax Template,/item-tax-templates,company required,read,read,read
+Journal Entry,/journals,company required,read,read,read
+Landed Cost Voucher,/landed-cost-vouchers,company required,read,read,read
+Lead,/leads,company required,read create write,read create write,read
+Leave Allocation,,company required,read,read,read
+Leave Application,/leave-applications,company required,read,read,read
+Leave Type,,reference only,read,read,read
+Letter Head,,blocked,deny,deny,deny
+Location,,blocked,deny,deny,deny
+Loyalty Point Entry,/loyalty-point-entries,company required,read,read,read
+Loyalty Program,/loyalty-programs,company required,read,read,read
+Material Request,/material-requests,company required,read create write submit,read create write,read
+Mode of Payment,/modes-of-payment,custom_company or shared read,read,read,read
+Opportunity,/opportunities,company required,read create write,read create write,read
+POS Invoice,/pos-invoices,company required,read,read,read
+POS Profile,/pos-profiles,company required,read,read,read
+Payment Entry,/payments,company required,read,read,read
+Payment Request,/payment-requests,company required,read,read,read
+Payment Terms Template,/payment-terms-templates,custom_company or shared read,read,read,read
+Payroll Entry,/payroll-entries,company required,deny,deny,deny
+Period Closing Voucher,/period-closing,company required,read,read,read
+Pick List,/pick-lists,company required,read create write submit,read create write,read
+Price List,/price-lists,custom_company or shared read,read,read,read
+Pricing Rule,/pricing-rules,company required,read,read,read
+Purchase Invoice,/purchase-invoices,company required,read create write,read create write,read
+Purchase Order,/purchase-orders,company required,read create write submit,read create write,read
+Purchase Receipt,/purchase-receipts,company required,read create write submit,read create write,read
+Purchase Taxes and Charges Template,/tax-templates/purchase,company required,read,read,read
+Quotation,/quotations,company required,read create write submit,read create write,read
+Request for Quotation,/request-for-quotations,company required,read create write submit,read create write,read
+Salary Component,/salary-components,blocked,deny,deny,deny
+Salary Slip,/salary-slips,company required,deny,deny,deny
+Salary Structure,/salary-structures,company required,deny,deny,deny
+Salary Structure Assignment,,company required,deny,deny,deny
+Sales Invoice,/invoices,company required,read create write,read create write,read
+Sales Order,/orders,company required,read create write submit,read create write,read
+Sales Taxes and Charges Template,/tax-templates/sales,company required,read,read,read
+Selling Settings,,platform,deny,deny,deny
+Serial No,/serial-nos,company required,read,read,read
+Shipment,/shipments,pickup_company required,read,read,read
+Stock Entry,/stock-entries,company required,read create write submit,read create write,read
+Stock Ledger Entry,,company required,read,read,read
+Stock Reconciliation,/stock-reconciliations,company required,read,read,read
+Subcontracting Inward Order,/subcontracting-inward-orders,company required,read,read,read
+Subcontracting Order,/subcontracting-orders,company required,read,read,read
+Supplier,/suppliers,custom_company required,read create write,read create write,read
+Supplier Group,/supplier-groups,custom_company or shared read,read,read,read
+Supplier Quotation,/supplier-quotations,company required,read create write submit,read create write,read
+Tax Category,/tax-categories,custom_company or shared read,read,read,read
+TaxMate Settings,,platform,deny,deny,deny
+Terms and Conditions,/terms-and-conditions,custom_company or shared read,read,read,read
+Territory,/territories,custom_company or shared read,read,read,read
+ToDo,,blocked,deny,deny,deny
+UAE Bad Debt Relief,/uae-bad-debt-relief,company required,read,read,read
+UAE CT Exemption Review,,company required,deny,deny,deny
+UAE CT Filing Log,/ct-filings,company required,deny,deny,deny
+UAE CT Settings,,company required,deny,deny,deny
+UAE CT Withholding Entry,,company required,deny,deny,deny
+UAE Capital Goods Adjustment,/uae-capital-goods-adjustments,company required,read,read,read
+UAE Capital Goods Record,,company required,read,read,read
+UAE Compliance Settings,,platform,deny,deny,deny
+UAE Customs Declaration,/uae-customs-declarations,company required,read,read,read
+UAE E-Invoice Log,/e-invoice-log,company required,read,read,read
+UAE ESR Filing,/esr,company required,read,read,read
+UAE Establishment,,company required,read,read,read
+UAE Excise Filing Log,,company required,deny,deny,deny
+UAE Excise Settings,,platform,deny,deny,deny
+UAE FTA Audit Pack,,company required,deny,deny,deny
+UAE Incoming Invoice,/incoming-invoices,company required,read,read,read
+UAE Late Filing Notice,/late-filings,company required,read,read,read
+UAE Related Party,/uae-related-parties,company required,deny,deny,deny
+UAE Shareholder Register,,company required,deny,deny,deny
+UAE Tax Settings,,platform,deny,deny,deny
+UAE UBO Register,/ubo,company required,deny,deny,deny
+UAE VAT 201 Filing Log,/vat-201,company required,deny,deny,deny
+UAE VAT Audit Event,,company required,deny,deny,deny
+UAE VAT Group,/uae-vat-groups,representative_company required,deny,deny,deny
+UAE VAT Registration Review,,company required,deny,deny,deny
+UAE VAT Settings,,company required,deny,deny,deny
+UOM,/catalogue/uoms,reference only,read,read,read
+Vehicle,,company required,read,read,read
+WPS Agent,/wps-agents,reference only,deny,deny,deny
+WPS Bank Response,,company required,deny,deny,deny
+WPS Employee Exclusion,,company required,deny,deny,deny
+WPS File Format,,reference only,deny,deny,deny
+WPS Refund Request,/wps-refund-requests,company required,deny,deny,deny
+WPS Salary File,/wps-salary-files,company required,deny,deny,deny
+Warehouse,/warehouses,company required,read,read,read
+Work Order,/work-orders,company required,read,read,read
+Workflow,,company required,read,read,read

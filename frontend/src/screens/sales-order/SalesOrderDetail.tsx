@@ -64,7 +64,7 @@ export default function SalesOrderDetail() {
   const loadWo = useFrappePostCall<{ message: { items?: WoRow[] } }>(METHOD.salesOrderWorkOrderItems);
   const create = useInsert();
   const session = useSession();
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
   const [busy, setBusy] = useState<"" | "dn" | "si">("");
   const [mapError, setMapError] = useState<unknown>(null);

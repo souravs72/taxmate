@@ -14,8 +14,7 @@ from taxmate.billing.constants import (
 	STATUS_UNPAID,
 	SUBSCRIPTION_DOCTYPE,
 )
-from taxmate.setup.company_owner import OWNER_FIELD, is_app_provider
-from taxmate.setup.spa_roles import MARKER
+from taxmate.setup.company_owner import is_app_provider
 
 
 def billing_enabled() -> bool:
@@ -28,6 +27,10 @@ def billing_company() -> str | None:
 	if not frappe.db.exists("DocType", "TaxMate Settings"):
 		return None
 	return frappe.db.get_single_value("TaxMate Settings", "billing_company") or None
+
+
+def platform_company():
+	return frappe.db.get_single_value("TaxMate Settings", "platform_company") or billing_company()
 
 
 def _subscription_row(company: str) -> dict[str, Any] | None:
@@ -52,22 +55,10 @@ def _subscription_row(company: str) -> dict[str, Any] | None:
 
 
 def _is_owner_of(company: str, user: str | None = None) -> bool:
+	from taxmate.setup.access import client_role, company_grants
+
 	user = user or frappe.session.user
-	if not user or user in ("Guest", "Administrator"):
-		return False
-	if MARKER["owner"] not in frappe.get_roles(user):
-		return False
-	if frappe.get_meta("Company").has_field(OWNER_FIELD):
-		mapped = frappe.db.get_value("Company", company, OWNER_FIELD)
-		if mapped:
-			return mapped == user
-	# Fallback: TaxMate Owner with User Permission on this company.
-	return bool(
-		frappe.db.exists(
-			"User Permission",
-			{"user": user, "allow": "Company", "for_value": company},
-		)
-	)
+	return client_role(user) == "owner" and company_grants(user) == [company]
 
 
 def company_may_access(company: str | None, user: str | None = None) -> bool:
@@ -81,7 +72,7 @@ def company_may_access(company: str | None, user: str | None = None) -> bool:
 		# No active company: allow shell chrome (switcher / billing) only.
 		return True
 	op = billing_company()
-	if op and company == op:
+	if company in (op, platform_company()):
 		return True
 
 	row = _subscription_row(company)
@@ -106,7 +97,6 @@ def session_billing(company: str | None = None, user: str | None = None) -> dict
 	enabled = billing_enabled()
 	row = _subscription_row(company) if company else None
 	provider = is_app_provider(user)
-	op = billing_company()
 	can_access = company_may_access(company, user)
 	can_manage = provider or (bool(company) and _is_owner_of(company, user))
 
@@ -139,7 +129,7 @@ def session_billing(company: str | None = None, user: str | None = None) -> dict
 		"days_left": days_left,
 		"can_access": can_access,
 		"can_manage_billing": bool(can_manage),
-		"is_operator_company": bool(op and company == op),
+		"is_operator_company": bool(company and company == platform_company()),
 	}
 
 

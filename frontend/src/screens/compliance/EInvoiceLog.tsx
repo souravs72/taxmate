@@ -1,192 +1,155 @@
-/**
- * E-Invoice Log — bulk queue + failure triage UI (Phase 23).
- * Importers: App.tsx route /e-invoice-log.
- * API: taxmate.api.resource.get_list on UAE E-Invoice Log;
- *   taxmate.uae_e_invoicing.utils.e_invoice.generate_e_invoice (retry);
- *   taxmate.uae_e_invoicing.utils.e_invoice.sync_status_from_asp (sync);
- *   taxmate.uae_e_invoicing.utils.e_invoice.bulk_generate_e_invoices.
- * Schema: name, status (Select), reference_name, reference_doctype, company, modified, asp_document_id.
- * User: "Implement the plan… complete all the to-dos."
- */
-import { useMemo, useState } from "react";
-import { useListViewSpec } from "../../lib/listMeta";
-import { canWrite } from "../../lib/roles";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
-
 import { DT, METHOD } from "../../lib/frappe";
 import { useDocCount, useDocList } from "../../lib/resource";
 import { useSession } from "../../lib/session";
+import { isAppProvider, spaRoleOf } from "../../lib/roles";
 import { useListParams, type FilterTuple } from "../../lib/list";
 import { datetime } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
-import { Card, ErrorBox, PageHead, Pill } from "../../components/ui";
+import { Card, PageHead, Pill } from "../../components/ui";
 import { DataTable, ListFooter, type Column } from "../../components/DataTable";
 import { FilterBar, SearchFilter, SelectFilter } from "../../components/filters";
+import { invoicePath, logAction, logStatuses, type LogRow } from "./logActions";
 
 const PAGE = 20;
 
-const STATUS_OPTIONS = [
-  /* value = the server's own status word, never translated.
-     labelKey is resolved at render time — see the SelectFilter below. */
-  { value: "Failed", labelKey: "einv.st.failed" },
-  { value: "Rejected", labelKey: "einv.st.rejected" },
-  { value: "Pending", labelKey: "einv.st.pending" },
-  { value: "Generated", labelKey: "einv.st.generated" },
-  { value: "Accepted", labelKey: "einv.st.accepted" },
-];
-
-type Row = {
-  name: string;
-  status?: string;
-  reference_name?: string;
-  reference_doctype?: string;
-  company?: string;
-  modified?: string;
-  asp_document_id?: string;
-};
-
-function elogPill(status?: string): string {
-  if (status === "Accepted" || status === "Generated") return "p-done";
-  if (status === "Failed" || status === "Rejected") return "p-cxl";
-  if (status === "Pending") return "p-open";
-  return "p-draft";
-}
-
 export default function EInvoiceLog() {
-  const nav = useNavigate();
   const session = useSession();
+  const company = session.company || "";
   const { get, set, page, setPage, start } = useListParams(PAGE);
   const q = get("q");
-  const statusFilter = get("status");
-  const company = session.company;
-  const paused = !session.user || !company;
-
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<unknown>(null);
-
-  const generateCall = useFrappePostCall(METHOD.generateEInvoice);
-  const syncCall = useFrappePostCall(METHOD.syncEInvoiceStatus);
-
+  const status = get("status");
   const filters = useMemo<FilterTuple[]>(() => {
-    const f: FilterTuple[] = company ? [["company", "=", company]] : [];
+    const f: FilterTuple[] = [["company", "=", company]];
     if (q.trim()) f.push(["reference_name", "like", `%${q.trim()}%`]);
-    if (statusFilter) f.push(["status", "=", statusFilter]);
+    if (status) f.push(["status", "=", status]);
     return f;
-  }, [company, q, statusFilter]);
-
-  const list = useDocList<Row>(DT.eInvoiceLog, {
-    fields: ["name", "status", "reference_name", "reference_doctype", "company", "modified", "asp_document_id"],
-    filters,
-    orderBy: { field: "modified", order: "desc" },
-    limit: PAGE,
-    limit_start: start,
+  }, [company, q, status]);
+  const paused = !session.user || !company;
+  const list = useDocList<LogRow>(DT.eInvoiceLog, {
+    fields: ["name", "status", "reference_name", "reference_doctype", "company", "modified",
+      "asp_document_id", "uuid", "absence_reference"],
+    filters, orderBy: { field: "modified", order: "desc" }, limit: PAGE, limit_start: start,
   }, paused ? null : undefined);
-
   const count = useDocCount(DT.eInvoiceLog, filters, undefined, paused ? null : undefined);
-  const rows = list.data ?? [];
   const total = count.data ?? 0;
-
-  function toggleSelect(name: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name); else next.add(name);
-      return next;
-    });
-  }
-
-  function toggleAll() {
-    if (selected.size === rows.length) setSelected(new Set());
-    else setSelected(new Set(rows.map((r) => r.name)));
-  }
-
-  async function retrySelected() {
-    if (!selected.size) return;
-    setBusy(true); setActionError(null);
-    try {
-      for (const logName of selected) {
-        const row = rows.find((r) => r.name === logName);
-        if (row?.reference_name) {
-          await generateCall.call({ invoice_name: row.reference_name });
-        }
-      }
-      setSelected(new Set());
-      list.mutate();
-    } catch (e) { setActionError(e); } finally { setBusy(false); }
-  }
-
-  async function syncSelected() {
-    if (!selected.size) return;
-    setBusy(true); setActionError(null);
-    try {
-      for (const logName of selected) {
-        const row = rows.find((r) => r.name === logName);
-        if (row?.asp_document_id) {
-          await syncCall.call({ document_id: row.asp_document_id });
-        }
-      }
-      setSelected(new Set());
-      list.mutate();
-    } catch (e) { setActionError(e); } finally { setBusy(false); }
-  }
-
-  const { spec } = useListViewSpec(DT.eInvoiceLog);
-  const writable = canWrite(session);
-  const columns: Column<Row>[] = [
-    { key: "name", header: t("nav.eInvoiceLog"), cell: r => (
-      <Link onClick={e => e.stopPropagation()} to={"/e-invoice-log/" + encodeURIComponent(r.name)}>{r.name}</Link>
-    ) },
-    {
-      key: "select",
-      header: <input type="checkbox" checked={selected.size === rows.length && rows.length > 0} onChange={toggleAll} aria-label={t("list.selectAll")} />,
-      cell: (r) => <input type="checkbox" checked={selected.has(r.name)} onChange={() => toggleSelect(r.name)} aria-label={r.name} />,
-    },
-    { key: "reference_name", header: t("elog.col.invoice"), cell: (r) => r.reference_name ?? "—" },
-    {
-      key: "status",
-      header: t("elog.col.status"),
-      cell: (r) => <Pill cls={elogPill(r.status)}>{tStatus(r.status)}</Pill>,
-    },
-    { key: "modified", header: t("elog.col.updated"), cell: (r) => datetime(r.modified) },
-    { key: "asp_document_id", header: t("einv.col.aspId"), cell: (r) => r.asp_document_id ? r.asp_document_id.slice(0, 12) + "…" : "—" },
-  ];
-
+  const refresh = () => Promise.all([list.mutate(), count.mutate()]);
+  const canAct = isAppProvider(session) || ["owner", "accountant"].includes(spaRoleOf(session) ?? "");
   return (
     <>
-      <PageHead title={t("nav.eInvoiceLog")} actions={writable && spec?.permissions?.create
-        ? <Link className="btn" to="/e-invoice-log/new">{t("list.new")}</Link> : undefined} />
-      {actionError && <ErrorBox error={actionError} />}
-      <Card bodyClass={null as unknown as string}>
+      <PageHead title={t("nav.eInvoiceLog")}>
+        <p className="sub">{t("elog.sub")}</p>
+      </PageHead>
+      <Card bodyClass="">
         <FilterBar>
           <SearchFilter value={q} onChange={(v) => set("q", v)} placeholder={t("elog.search")} />
-          <SelectFilter value={statusFilter} onChange={(v) => set("status", v)} allLabel={t("elog.col.status")} options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))} />
+          <SelectFilter value={status} onChange={(v) => set("status", v)} allLabel={t("elog.col.status")}
+            options={logStatuses.map(value => ({ value, label: tStatus(value) }))} />
         </FilterBar>
-        {writable && selected.size > 0 && (
-          <div className="flex gap-2 p-2 bg-surface-muted border-b">
-            <span className="text-sm text-muted self-center">{selected.size} {t("inv.bulk.selected")}</span>
-            <button className="btn btn-secondary btn-sm" onClick={retrySelected} disabled={busy}>
-              {busy ? t("common.saving") : t("elog.retry")}
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={syncSelected} disabled={busy}>
-              {t("elog.sync")}
-            </button>
-          </div>
-        )}
-        <DataTable
-          rows={rows}
-          columns={columns}
-          rowKey={(r) => r.name}
-          state={{ isLoading: paused || list.isLoading, error: list.error, onRetry: () => list.mutate() }}
-          emptyLabel={t("elog.empty")}
-          onOpen={(r) => {
-            if (r.reference_doctype === DT.salesInvoice && r.reference_name) {
-              nav(`/invoices/${encodeURIComponent(r.reference_name)}`);
-            }
-          }}
-        />
-        <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />
+        <LogTable key={JSON.stringify([company, q, status, page, session.user])}
+          rows={list.data ?? []} company={company} canAct={canAct} refresh={refresh}
+          filtered={!!(q || status)} loading={paused || list.isLoading} error={list.error || count.error} />
+        {(page > 0 || total > PAGE) &&
+          <ListFooter shown={list.data?.length ?? 0} total={total} page={page} pageSize={PAGE} onPage={setPage} />}
       </Card>
+    </>
+  );
+}
+
+function LogTable({ rows, company, canAct, refresh, filtered, loading, error }: {
+  rows: LogRow[]; company: string; canAct: boolean; refresh: () => Promise<unknown>;
+  filtered: boolean; loading: boolean; error: unknown;
+}) {
+  const nav = useNavigate();
+  const [picked, setPicked] = useState(new Set<string>());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const running = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const retry = useFrappePostCall<{ message: { submitted: string[] } }>(METHOD.bulkGenerateEInvoices);
+  const sync = useFrappePostCall<{ message: string | null }>(METHOD.syncEInvoiceStatus);
+  const eligible = rows.filter(row => logAction(row, company));
+  const selected = eligible.filter(row => picked.has(row.name));
+
+  async function run(kind: "retry" | "sync") {
+    if (running.current || !canAct) return;
+    running.current = true;
+    setBusy(true);
+    setNotice("");
+    const failed: string[] = [];
+    const completed = new Set<string>();
+    try {
+      for (const row of selected) {
+        if (!mounted.current) break;
+        const action = logAction(row, company);
+        if (!action || action.kind !== kind) continue;
+        try {
+          const ok = action.kind === "sync"
+            ? (await sync.call(action.args)).message
+            : (await retry.call(action.args)).message.submitted.includes(row.reference_name!);
+          if (ok) completed.add(row.name);
+          else failed.push(row.reference_name!);
+        } catch {
+          failed.push(row.reference_name!);
+        }
+      }
+      setPicked(prev => new Set([...prev].filter(name => !completed.has(name))));
+      const summary = t("elog.processed") + " " + completed.size;
+      setNotice(failed.length ? summary + ". " + t("elog.unconfirmed") + " " + failed.join(", ") : summary);
+      await refresh();
+    } catch {
+      setNotice(t("elog.refreshFailed"));
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  const columns: Column<LogRow>[] = [
+    { key: "reference_name", role: "title", header: t("elog.col.invoice"), cell: row => {
+      const path = invoicePath(row);
+      return path ? <Link onClick={e => e.stopPropagation()} to={path}>{row.reference_name}</Link> : "—";
+    }},
+    { key: "status", role: "status", header: t("elog.col.status"), cell: row =>
+      <Pill cls={row.status === "Accepted" ? "p-done" : ["Failed", "Rejected"].includes(row.status ?? "")
+        ? "p-overdue" : row.status === "Cancelled" ? "p-flat" : "p-open"}>{tStatus(row.status)}</Pill> },
+    { key: "name", role: "meta", header: t("elog.col.log"), cell: row =>
+      <Link onClick={e => e.stopPropagation()} to={"/e-invoice-log/" + encodeURIComponent(row.name)}>{row.name}</Link> },
+    { key: "asp_document_id", role: "meta", header: t("einv.col.aspId"), cell: row => row.asp_document_id || "—" },
+    { key: "modified", role: "meta", header: t("elog.col.updated"), cell: row => datetime(row.modified) },
+  ];
+  return (
+    <>
+      {canAct && rows.some(r => r.status === "Failed" && !logAction(r, company)) &&
+        <p className="compliance-note">{t("elog.evidence")}</p>}
+      {canAct && selected.length > 0 && <div className="compliance-tools">
+        <span>{selected.length} {t("inv.bulk.selected")}</span>
+        {(["retry", "sync"] as const).map(kind => {
+          const n = selected.filter(row => logAction(row, company)?.kind === kind).length;
+          return n ? <button key={kind} type="button" className="btn ghost" disabled={busy}
+            onClick={() => void run(kind)}>{t("elog." + kind)} ({n})</button> : null;
+        })}
+      </div>}
+      {(busy || notice) && <p className="compliance-note" role="status">{busy ? t("elog.processing") : notice}</p>}
+      <DataTable rows={rows} columns={columns} rowKey={row => row.name}
+        selection={canAct && eligible.length ? {
+          picked, selectable: row => !busy && !!logAction(row, company),
+          onToggle: id => setPicked(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+          }),
+          onToggleAll: checked => setPicked(new Set(checked ? eligible.map(row => row.name) : [])),
+        } : undefined}
+        state={{ isLoading: loading, error, onRetry: () => void refresh() }}
+        emptyLabel={filtered ? t("list.emptyGeneric") : t("elog.empty")}
+        onOpen={row => nav("/e-invoice-log/" + encodeURIComponent(row.name))} />
     </>
   );
 }

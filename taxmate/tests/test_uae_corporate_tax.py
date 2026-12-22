@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import inspect
 import unittest
+from datetime import date
+
+import frappe
 
 from taxmate.uae_corporate_tax.utils.corporate_tax import (
 	compute_ct,
@@ -16,6 +19,22 @@ from taxmate.uae_corporate_tax.utils.corporate_tax import (
 	standard_tax,
 	taxable_profit,
 )
+from taxmate.uae_corporate_tax.utils.eligibility import (
+	income_after_losses,
+	net_due,
+	relief_period,
+	valid_ct_number,
+)
+
+REVIEW = {
+	"history_verified": 1,
+	"eligibility_reference": "reviewed",
+	"qfzp_review": 1,
+	"qfzp_total": 1000000,
+	"qfzp_nonqualifying": 40000,
+	"qfzp_taxable": 12000,
+}
+SPLIT = {"qualifying_revenue": 0, "non_qualifying_revenue": 0, "unclassified_revenue": 0}
 
 
 class TestBridge(unittest.TestCase):
@@ -47,24 +66,30 @@ class TestSmallBusinessRelief(unittest.TestCase):
 	def test_ineligible_if_prior_exceeded(self):
 		self.assertFalse(sbr_available(1_000_000, 3_000_001, "2026-12-31"))
 
-	def test_ineligible_after_2026(self):
-		self.assertFalse(sbr_available(1_000_000, 0, "2027-12-31"))
+	def test_period_boundaries(self):
+		self.assertTrue(sbr_available(3_000_000, 0, "2029-12-31"))
+		self.assertFalse(sbr_available(3_000_000, 0, "2030-01-01"))
+		self.assertFalse(sbr_available(3_000_000, None, "2027-12-31"))
+		self.assertFalse(relief_period(date(2023, 5, 31), date(2023, 12, 31)))
 
-	def test_ineligible_falls_back_to_standard(self):
-		result = compute_ct(
-			"Test Co",
-			"2026-01-01",
-			"2026-12-31",
-			elect_sbr=1,
-			elect_qfzp=0,
-			settings={},
-			gl={"revenue": 4_000_000, "expenses": 3_400_000, "accounting_profit": 600_000},
-			split={"qualifying_revenue": 0, "non_qualifying_revenue": 0, "unclassified_revenue": 0},
-			prior=0,
-		)
-		self.assertEqual(result["regime"], "Standard")
-		self.assertEqual(result["taxable_profit"], 600_000.0)
-		self.assertEqual(result["tax_payable"], 20_250.0)
+	def test_exclusions_and_evidence(self):
+		for settings, review in [
+			({"ct_scope": "Resident"}, {}),
+			({"ct_scope": "Non-resident"}, REVIEW),
+			({"ct_scope": "Resident", "large_mne": 1}, REVIEW),
+		]:
+			with self.assertRaises(frappe.ValidationError):
+				compute_ct(
+					"Test",
+					"2027-01-01",
+					"2027-12-31",
+					elect_sbr=1,
+					settings=settings,
+					gl={"revenue": 500000, "expenses": 0, "accounting_profit": 500000},
+					split=SPLIT,
+					prior=0,
+					review=review,
+				)
 
 	def test_compute_zeros_taxable(self):
 		result = compute_ct(
@@ -73,7 +98,8 @@ class TestSmallBusinessRelief(unittest.TestCase):
 			"2026-12-31",
 			elect_sbr=1,
 			elect_qfzp=0,
-			settings={},
+			settings={"ct_scope": "Resident"},
+			review=REVIEW,
 			gl={"revenue": 1_000_000, "expenses": 400_000, "accounting_profit": 600_000},
 			split={"qualifying_revenue": 0, "non_qualifying_revenue": 0, "unclassified_revenue": 0},
 			prior=0,
@@ -88,17 +114,14 @@ class TestQfzp(unittest.TestCase):
 		self.assertTrue(de_minimis_ok(40_000, 1_000_000))
 		self.assertFalse(de_minimis_ok(60_000, 1_000_000))
 
-	def test_tax_on_non_qualifying_share_only(self):
-		# 4% NQ is within de minimis (5%). 200k taxable x 4% x 9% = 720.
-		# Standard regime would be 0 (200k is inside the AED 375k band).
-		tax, ok = qfzp_tax(200_000, 960_000, 40_000, 1_000_000)
-		self.assertTrue(ok)
-		self.assertEqual(tax, 720.0)
-
-	def test_de_minimis_fail_taxes_all_at_nine(self):
-		tax, ok = qfzp_tax(200_000, 800_000, 200_000, 1_000_000)
-		self.assertFalse(ok)
-		self.assertEqual(tax, 18000.0)
+	def test_attribution_required(self):
+		with self.assertRaises(ValueError):
+			qfzp_tax(200000, 960000, 40000, 1000000)
+		self.assertEqual(qfzp_tax(200000, 960000, 40000, 1000000, attributed_income=0), (0, True))
+		self.assertEqual(qfzp_tax(500000, 900000, 100000, 1000000), (11250, False))
+		with self.assertRaises(ValueError):
+			qfzp_tax(1000, 0, 200, 100)
+		self.assertFalse(de_minimis_ok(5.01, 100.11))
 
 	def test_gl_income_not_on_invoices_counts_as_non_qualifying(self):
 		result = compute_ct(
@@ -107,7 +130,8 @@ class TestQfzp(unittest.TestCase):
 			"2026-12-31",
 			elect_sbr=0,
 			elect_qfzp=1,
-			settings={},
+			settings={"ct_scope": "Resident"},
+			review=REVIEW,
 			gl={"revenue": 1_000_000, "expenses": 800_000, "accounting_profit": 200_000},
 			split={
 				"qualifying_revenue": 960_000,
@@ -118,7 +142,7 @@ class TestQfzp(unittest.TestCase):
 		)
 		self.assertEqual(result["unclassified_revenue"], 40_000.0)
 		self.assertEqual(result["non_qualifying_revenue"], 40_000.0)
-		self.assertEqual(result["tax_payable"], 720.0)
+		self.assertEqual(result["tax_payable"], 1080.0)
 
 	def test_no_375k_band_for_qfzp(self):
 		result = compute_ct(
@@ -127,7 +151,8 @@ class TestQfzp(unittest.TestCase):
 			"2026-12-31",
 			elect_sbr=0,
 			elect_qfzp=1,
-			settings={},
+			settings={"ct_scope": "Resident"},
+			review=REVIEW,
 			gl={"revenue": 1_000_000, "expenses": 800_000, "accounting_profit": 200_000},
 			split={
 				"qualifying_revenue": 960_000,
@@ -137,12 +162,27 @@ class TestQfzp(unittest.TestCase):
 			prior=0,
 		)
 		self.assertEqual(result["regime"], "QFZP")
-		self.assertEqual(result["tax_payable"], 720.0)
+		self.assertEqual(result["tax_payable"], 1080.0)
 
 
 class TestDueDate(unittest.TestCase):
 	def test_nine_months_after_period_end(self):
 		self.assertEqual(str(filing_due_date("2025-12-31")), "2026-09-30")
+		self.assertEqual(str(filing_due_date("2026-06-30", "Company")), "2027-03-31")
+		self.assertEqual(str(filing_due_date("2026-06-13")), "2027-03-13")
+
+	def test_ct_registration(self):
+		self.assertFalse(valid_ct_number("100000000000003", None))
+		self.assertFalse(valid_ct_number("100000000000004", "100000000000004"))
+		self.assertFalse(valid_ct_number("wrong", None))
+		self.assertTrue(valid_ct_number("100000000000004", None))
+
+	def test_loss_and_credit(self):
+		self.assertEqual(income_after_losses(100, 75), 25)
+		self.assertEqual(net_due(20, 5), 15)
+		for fn, args in [(net_due, (20, 21)), (income_after_losses, (100, 76))]:
+			with self.assertRaises(ValueError):
+				fn(*args)
 
 	def test_deadline_status(self):
 		self.assertEqual(filing_deadline_status("2026-09-30", 1, today="2026-10-01"), "Filed")
@@ -165,7 +205,8 @@ class TestAdjustmentsInCompute(unittest.TestCase):
 			],
 			elect_sbr=0,
 			elect_qfzp=0,
-			settings={},
+			settings={"ct_scope": "Resident"},
+			review=REVIEW,
 			gl={"revenue": 500_000, "expenses": 100_000, "accounting_profit": 400_000},
 			split={"qualifying_revenue": 0, "non_qualifying_revenue": 0, "unclassified_revenue": 0},
 			prior=0,
@@ -183,10 +224,8 @@ class TestGLBridge(unittest.TestCase):
 
 class TestQfzpShareCap(unittest.TestCase):
 	def test_nq_share_cannot_exceed_taxable(self):
-		# Wide de minimis so the weight cap is what we test, not the fail-all path.
-		tax, ok = qfzp_tax(100_000, 0, 2_000_000, 1_000_000, percent=300, cap=10_000_000)
-		self.assertTrue(ok)
-		self.assertEqual(tax, 9_000.0)
+		with self.assertRaises(ValueError):
+			qfzp_tax(100_000, 0, 2_000_000, 1_000_000, percent=300, cap=10_000_000)
 
 
 class TestMutualExclusion(unittest.TestCase):
@@ -198,7 +237,8 @@ class TestMutualExclusion(unittest.TestCase):
 				"2026-12-31",
 				elect_sbr=1,
 				elect_qfzp=1,
-				settings={},
+				settings={"ct_scope": "Resident"},
+				review=REVIEW,
 				gl={"revenue": 1, "expenses": 0, "accounting_profit": 1},
 				split={"qualifying_revenue": 0, "non_qualifying_revenue": 0, "unclassified_revenue": 0},
 				prior=0,

@@ -21,7 +21,7 @@ from frappe.utils.user import get_users_with_role
 # UAE UBO Register is not submittable and always has docstatus 0.
 _REFRESH_TARGETS = (
 	("UAE UBO Register", {}),
-	("UAE ESR Filing", {"docstatus": 0}),
+	("UAE ESR Filing", {"docstatus": 0, "financial_year_end": ["<=", "2022-12-31"]}),
 )
 
 
@@ -39,7 +39,6 @@ def refresh_all_statuses() -> None:
 					title=f"TaxMate UAE Compliance status refresh failed for {doctype} {name}",
 					message=frappe.get_traceback(),
 				)
-	frappe.db.commit()
 
 
 def send_deadline_reminders() -> None:
@@ -67,7 +66,10 @@ def _remind_ubo_changes() -> None:
 def _remind_esr_filings() -> None:
 	filings = frappe.get_all(
 		"UAE ESR Filing",
-		filters={"status": ["in", ["Notification Due", "Report Due", "Overdue"]]},
+		filters={
+			"financial_year_end": ["<=", "2022-12-31"],
+			"status": ["in", ["Notification Due", "Report Due", "Overdue"]],
+		},
 		fields=["name", "company", "status", "financial_year_end"],
 	)
 	for filing in filings:
@@ -80,8 +82,7 @@ def _remind_esr_filings() -> None:
 
 def ubo_reminder_text(status, company) -> str:
 	return _(
-		"UBO change reporting is {0} for {1}. Review the Change Log and report to your "
-		"licensing authority."
+		"UBO change reporting is {0} for {1}. Review the Change Log and report to your licensing authority."
 	).format(_(status), company)
 
 

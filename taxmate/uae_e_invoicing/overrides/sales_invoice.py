@@ -40,10 +40,12 @@ def on_submit(doc, method=None):
 
 def before_cancel(doc, method=None):
 	"""A reported e-invoice legally exists — corrections require a Credit Note."""
-	if not is_e_invoice_applicable(doc):
-		return
+	if doc.get("uae_e_invoice_status") == "Failed" and doc.get("uae_e_invoice_log"):
+		log = frappe.get_doc("UAE E-Invoice Log", doc.uae_e_invoice_log)
+		from taxmate.uae_e_invoicing.utils.e_invoice import retry_authorized
 
-	# Queued/Generated: ASP job may still run; Submitted/Accepted: legal e-invoice exists
+		if not retry_authorized(log):
+			frappe.throw(_("Reconcile the failed transmission before cancelling the invoice."))
 	if doc.get("uae_e_invoice_status") in ("Queued", "Generated", "Submitted", "Accepted"):
 		frappe.throw(
 			_(
@@ -55,7 +57,7 @@ def before_cancel(doc, method=None):
 
 
 def on_cancel(doc, method=None):
-	if not is_e_invoice_applicable(doc):
+	if not doc.get("uae_e_invoice_log") and not is_e_invoice_applicable(doc):
 		return
 
 	if doc.get("uae_e_invoice_log"):

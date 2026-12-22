@@ -1,6 +1,6 @@
 """UAE Corporate Tax (Federal Decree-Law No. 47 of 2022) constants.
 
-Thresholds as published by the FTA for tax periods through 2026-12-31.
+Thresholds as published by the FTA for tax periods through 2029-12-31.
 """
 
 from __future__ import annotations
@@ -9,9 +9,9 @@ from __future__ import annotations
 ZERO_RATE_BAND_AED = 375_000.0
 STANDARD_RATE_PERCENT = 9.0
 
-# Ministerial Decision 73/2023 — Small Business Relief
+# Ministerial Decisions 73/2023 and 131/2026 — Small Business Relief
 SBR_REVENUE_THRESHOLD_AED = 3_000_000.0
-SBR_LAST_PERIOD_END = "2026-12-31"
+SBR_LAST_PERIOD_END = "2029-12-31"
 
 # QFZP de minimis — lower of 5% of total revenue or AED 5,000,000
 DE_MINIMIS_PERCENT = 5.0

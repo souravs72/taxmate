@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, cint, getdate, now_datetime
 
+from taxmate.uae import filing
 from taxmate.uae.validation import normalize_trn, validate_trn
 from taxmate.uae_vat.constants.tenancy import AUDIT_VAT201_FIELDS
 from taxmate.uae_vat.utils.vat_201 import (
@@ -18,31 +19,33 @@ from taxmate.uae_vat.utils.vat_201 import (
 	sum_customs_declarations,
 )
 from taxmate.uae_vat.utils.vat_audit import log_field_changes
-from taxmate.uae_vat.utils.vat_group import active_group_for_company, members_in_period, merge_vat_201_boxes
+from taxmate.uae_vat.utils.vat_group import active_group_for_company, member_windows, merge_vat_201_boxes
 
 
 class UAEVAT201FilingLog(Document):
+	def before_update_after_submit(self):
+		filing.protect(self)
+
 	def validate(self):
 		if getdate(self.period_end) < getdate(self.period_start):
 			frappe.throw(_("Period End cannot be before Period Start."))
-		self.filing_due_date = add_days(getdate(self.period_end), 28)
+		self.filing_due_date = filing.vat_deadline(self.period_end, self.company)
 		self._assert_unique_period()
 		self._assert_group_filing_rules()
 		self._set_company_trn()
+		filing.protect(self)
 		if hasattr(self, "deadline_status"):
 			self.deadline_status = filing_deadline_status(
 				self.filing_due_date, self.docstatus, lead_days=reminder_lead_days()
 			)
 		log_field_changes(self, AUDIT_VAT201_FIELDS)
 
+	def before_cancel(self):
+		filing.check_correction(self)
+
 	def before_submit(self):
-		"""Submitting IS "marking as filed" -- Frappe's own docstatus lock is what
-		actually makes this immutable afterwards (System Manager / Accounts
-		Manager can still Cancel + Amend for a correction, which is the
-		auditable way to revise a filed return; a plain edit is not)."""
-		self._set_company_trn(required=True)
+		filing.confirm(self)
 		self._assert_no_overlapping_filed_period()
-		self._refresh_boxes_from_ledger()
 		self.filed_on = now_datetime()
 		self.filed_by = frappe.session.user
 		self.deadline_status = "Filed"
@@ -54,7 +57,7 @@ class UAEVAT201FilingLog(Document):
 	# filed_on / filed_by are deliberately left as-is, as history of what was
 	# originally filed; only the amended copy (docstatus 0) gets edited further.
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate(self):
 		"""(Re-)compute VAT 201 boxes from the ledger plus customs (or override) Box 6/7.
 
@@ -63,10 +66,12 @@ class UAEVAT201FilingLog(Document):
 		Amend, not by trying to regenerate a filed return in place.
 		"""
 		self.check_permission("write")
+		filing.check_filing_access(self)
 		if self.docstatus != 0:
 			frappe.throw(_("This filing is already submitted. Amend it instead of regenerating it in place."))
 
 		result = self._refresh_boxes_from_ledger()
+		filing.prepare(self)
 		self.save()
 		return result
 
@@ -94,13 +99,20 @@ class UAEVAT201FilingLog(Document):
 				box_7_amount=self.box_7_amount or 0,
 				box_7_vat_amount=self.box_7_vat_amount or 0,
 			)
+		self._apply_annual_adjustment(result)
 		self._apply_compute_result(result)
 		return result
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def export_accountant_pack(self):
 		from taxmate.uae_vat.utils.vat_201_export import export_accountant_pack
 
+		self.check_permission("write")
+		filing.check_filing_access(self)
+		if self.docstatus == 0:
+			filing.verify(self)
+		else:
+			frappe.throw(_("Use the original archived pack for this historical filing."))
 		return export_accountant_pack(self)
 
 	def _assert_unique_period(self) -> None:
@@ -127,7 +139,7 @@ class UAEVAT201FilingLog(Document):
 			select name from `tabUAE VAT 201 Filing Log`
 			where company = %s and docstatus = 1 and name != %s
 				and period_start <= %s and period_end >= %s
-			limit 1
+			limit 1 for update
 			""",
 			(self.company, self.name or "", self.period_end, self.period_start),
 		)
@@ -142,13 +154,12 @@ class UAEVAT201FilingLog(Document):
 
 	def _set_company_trn(self, required: bool = False) -> None:
 		if cint(self.get("include_group_members")) and self.vat_group:
+			frappe.has_permission("UAE VAT Group", "read", self.vat_group, throw=True)
 			group_trn = frappe.db.get_value("UAE VAT Group", self.vat_group, "group_trn") or ""
 			self.company_trn = group_trn
 			if required and not group_trn:
 				frappe.throw(
-					_(
-						"Set Tax ID (TRN) on the representative company so the VAT Group TIN can be snapshotted."
-					),
+					_("Enter the group registration number on the submitted VAT Group."),
 					title=_("VAT Group TIN Required"),
 				)
 			return
@@ -169,6 +180,30 @@ class UAEVAT201FilingLog(Document):
 		if not self.meta.has_field("vat_group"):
 			return
 		group = active_group_for_company(self.company, self.period_end)
+		if frappe.db.exists("DocType", "UAE VAT Group Member"):
+			members = frappe.qb.DocType("UAE VAT Group Member")
+			groups = frappe.qb.DocType("UAE VAT Group")
+			overlap = (
+				frappe.qb.from_(members)
+				.join(groups)
+				.on(members.parent == groups.name)
+				.select(groups.name)
+				.where(
+					(groups.docstatus == 1)
+					& (members.company == self.company)
+					& (members.from_date <= self.period_end)
+					& (members.to_date.isnull() | (members.to_date >= self.period_start))
+				)
+				.run(pluck=True)
+			)
+			if overlap and (
+				not group
+				or set(overlap) != {group["name"]}
+				or (self.vat_group and self.vat_group != group["name"])
+			):
+				frappe.throw(_("Split the filing at the VAT group membership change."))
+		if self.vat_group and not group:
+			frappe.throw(_("The selected VAT group is not active for this company and period."))
 		if group and not self.vat_group:
 			self.vat_group = group["name"]
 		if group and group["is_representative"] and not cint(self.get("include_group_members")):
@@ -196,36 +231,56 @@ class UAEVAT201FilingLog(Document):
 
 	def _compute_group_return(self) -> dict:
 		from taxmate.uae_e_invoicing.constants import AED_CURRENCY
-		from taxmate.uae_vat.utils.tax_currency import company_to_aed_rate, to_aed
+		from taxmate.uae_vat.utils.vat_group import internal_vouchers
 
-		companies = members_in_period(self.vat_group, self.period_start, self.period_end)
-		if self.company not in companies:
+		frappe.has_permission("UAE VAT Group", "read", self.vat_group, throw=True)
+		if not (self.elimination_reference or "").strip():
 			frappe.throw(
-				_("Representative {0} is not a member of {1} in this period.").format(
+				_("Reconcile internal supplies and enter the group elimination workpaper reference.")
+			)
+		validate_trn(self.company_trn, _("VAT group TRN"))
+		companies = member_windows(self.vat_group, self.period_start, self.period_end)
+		if len(companies) < 2:
+			frappe.throw(_("At least two VAT group members must overlap this period."))
+		if (self.company, getdate(self.period_start), getdate(self.period_end)) not in companies:
+			frappe.throw(
+				_("Representative {0} must belong to {1} throughout the filing period.").format(
 					self.company, self.vat_group
 				)
 			)
 		results = []
 		box_6 = box_6_vat = box_7 = box_7_vat = 0.0
-		for company in companies:
-			customs = sum_customs_declarations(company, self.period_start, self.period_end)
-			rate = company_to_aed_rate(company, self.period_end)
-			box_6 += to_aed(customs["box_6_amount"], rate)
-			box_6_vat += to_aed(customs["box_6_vat_amount"], rate)
-			box_7 += to_aed(customs["box_7_amount"], rate)
-			box_7_vat += to_aed(customs["box_7_vat_amount"], rate)
+		for company, start, end in companies:
+			frappe.has_permission("Company", "read", company, throw=True)
+			if frappe.db.exists(
+				"UAE VAT 201 Filing Log",
+				{
+					"company": company,
+					"docstatus": 1,
+					"period_start": ["<=", end],
+					"period_end": [">=", start],
+				},
+			):
+				frappe.throw(_("A member already has a filed return in this period."))
+			internal = internal_vouchers(company, start, end, companies)
+			customs = sum_customs_declarations(company, start, end)
+			box_6 += customs["box_6_amount"]
+			box_6_vat += customs["box_6_vat_amount"]
+			box_7 += customs["box_7_amount"]
+			box_7_vat += customs["box_7_vat_amount"]
 			if self.get("boxes_6_7_manual"):
-				results.append(compute_vat_201(company, self.period_start, self.period_end, 0, 0, 0, 0))
+				results.append(compute_vat_201(company, start, end, 0, 0, 0, 0, internal=internal))
 			else:
 				results.append(
 					compute_vat_201(
 						company,
-						self.period_start,
-						self.period_end,
+						start,
+						end,
 						customs["box_6_amount"],
 						customs["box_6_vat_amount"],
 						customs["box_7_amount"],
 						customs["box_7_vat_amount"],
+						internal=internal,
 					)
 				)
 		if not self.get("boxes_6_7_manual"):
@@ -262,6 +317,46 @@ class UAEVAT201FilingLog(Document):
 			"tax_currency_rate": 1.0,
 		}
 
+	def _apply_annual_adjustment(self, result):
+		from frappe.utils import flt
+
+		from taxmate.uae_vat.utils.apportionment import annual_adjustment
+
+		self.annual_adjustment = 0
+		if not self.annual_method or self.annual_method == "Not due":
+			return
+		if (
+			not self.annual_end
+			or getdate(add_days(self.annual_end, 1)) != getdate(self.period_start)
+			or not (self.input_review or "").strip()
+		):
+			frappe.throw(_("Check the VAT year end, first subsequent return and reconciliation reference."))
+		if self.annual_method == "Specialist schedule":
+			self.annual_adjustment = flt(self.annual_special, 2)
+		else:
+			if not self.input_confirmed:
+				frappe.throw(_("Confirm the annual input VAT reconciliation, including actual use."))
+			try:
+				self.annual_adjustment = annual_adjustment(
+					self.annual_eligible,
+					self.annual_ineligible,
+					self.annual_residual,
+					self.annual_claimed,
+					self.annual_actual,
+				)
+			except ValueError:
+				frappe.throw(_("Review the annual residual VAT schedule."))
+		if not self.annual_adjustment:
+			return
+		detail = [row.copy() for row in result["boxes"] if row["box_no"] not in {"8", "11", "12", "13", "14"}]
+		for row in detail:
+			if row["box_no"] == "9":
+				row["vat_amount"] = flt(row["vat_amount"] + self.annual_adjustment, 2)
+		boxes, totals = append_vat_201_totals(detail)
+		by_no = {row["box_no"]: row for row in boxes}
+		result["boxes"] = [by_no[row["box_no"]] for row in result["boxes"]]
+		result.update(totals)
+
 	def _apply_compute_result(self, result: dict) -> None:
 		self.set("boxes", [])
 		for row in result["boxes"]:
@@ -291,8 +386,8 @@ def _close_filing_todos(name: str) -> None:
 		frappe.db.set_value("ToDo", todo, "status", "Closed")
 
 
-@frappe.whitelist()
-def get_or_create(company: str, period_start, period_end) -> str:
+@frappe.whitelist(methods=["POST"])
+def get_or_create(company: str, period_start: str, period_end: str) -> str:
 	"""Return the name of the filing log for this company/period, creating a Draft if needed."""
 	if not frappe.has_permission("UAE VAT 201 Filing Log", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -321,7 +416,7 @@ def get_or_create(company: str, period_start, period_end) -> str:
 	return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_filing(name: str):
 	"""Recompute boxes on a Draft VAT 201. Catalog action generate_vat_201."""
 	if not name:

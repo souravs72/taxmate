@@ -15,6 +15,9 @@
 </style>
 <div class="tm-ct"{% if is_ar %} dir="rtl"{% endif %}>
   <h1>{% if is_ar %}ورقة عمل ضريبة الشركات{% else %}UAE Corporate Tax Worksheet / ورقة عمل ضريبة الشركات{% endif %}</h1>
+  {% if not doc.docstatus and not doc.prepared_by %}
+  <p>{{ _("Unverified draft. Generate the worksheet before printing tax figures.") }}</p>
+  {% else %}
   <p>
     <strong>{% if is_ar %}الشركة{% else %}Company / الشركة{% endif %}:</strong> {{ tm_auto(doc.company) }}
     {% if doc.company_trn %} · <strong>{% if is_ar %}الرقم الضريبي{% else %}TRN / الرقم الضريبي{% endif %}:</strong> <span class="tm-ltr">{{ doc.company_trn }}</span>{% endif %}<br>
@@ -33,6 +36,9 @@
       <tr><td>{% if is_ar %}الإيرادات{% else %}Revenue / الإيرادات{% endif %}</td><td class="num"><span class="tm-ltr">{{ frappe.format(doc.revenue, {"fieldtype": "Currency", "currency": "AED"}) }}</span></td></tr>
       <tr><td>{% if is_ar %}المصروفات{% else %}Expenses / المصروفات{% endif %}</td><td class="num"><span class="tm-ltr">{{ frappe.format(doc.expenses, {"fieldtype": "Currency", "currency": "AED"}) }}</span></td></tr>
       <tr><td>{% if is_ar %}الربح المحاسبي{% else %}Accounting Profit / الربح المحاسبي{% endif %}</td><td class="num"><span class="tm-ltr">{{ frappe.format(doc.accounting_profit, {"fieldtype": "Currency", "currency": "AED"}) }}</span></td></tr>
+      {% for key, label in [("loss_relief", _("Loss relief utilised")), ("tax_credit", _("Foreign tax credit")), ("qfzp_taxable", _("Separately attributed taxable income"))] %}
+      {% if doc.get(key) %}<tr><td>{{ label }}</td><td class="num">{{ doc.get_formatted(key) }}</td></tr>{% endif %}
+      {% endfor %}
       <tr><td>{% if is_ar %}الربح الخاضع للضريبة{% else %}Taxable Profit / الربح الخاضع للضريبة{% endif %}</td><td class="num"><span class="tm-ltr">{{ frappe.format(doc.taxable_profit, {"fieldtype": "Currency", "currency": "AED"}) }}</span></td></tr>
       <tr><td><strong>{% if is_ar %}الضريبة المستحقة{% else %}Tax Payable / الضريبة المستحقة{% endif %}</strong></td><td class="num"><strong><span class="tm-ltr">{{ frappe.format(doc.tax_payable, {"fieldtype": "Currency", "currency": "AED"}) }}</span></strong></td></tr>
     </tbody>
@@ -74,9 +80,10 @@
   {% endif %}
   <p class="note">
     {% if is_ar %}
-    هذه الورقة لا تُقدّم إقرار ضريبة الشركات. لا توجد واجهة عامة للتقديم الإلكتروني حتى 2026-09. قدّم الإقرار في بوابة الهيئة واحتفظ بهذا السجل.
+    هذه الورقة لا تُقدّم إقرار ضريبة الشركات. قدّم الإقرار في بوابة الهيئة واحتفظ بهذا السجل.
     {% else %}
-    This worksheet does not file the Corporate Tax return. There is no public FTA CT e-file API as of 2026-09. File on the FTA portal and keep this log as the audit record.
+    This worksheet does not file the Corporate Tax return. File on the FTA portal and keep this log as the audit record.
     {% endif %}
   </p>
+  {% endif %}
 </div>

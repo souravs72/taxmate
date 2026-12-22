@@ -25,6 +25,7 @@ def apply_box_1_special_regimes(box_1_rows: list[dict], filters: dict) -> list[d
 		)
 		for emirate in VAT_201_EMIRATE_ORDER
 	]
+	filters = {"outside_sales": ("",), **filters}
 	merged = merge_emirate_rows(ordered, _margin_scheme_by_emirate(filters))
 	relief = _bad_debt_by_emirate(filters)
 	for row in relief:
@@ -52,6 +53,7 @@ def _margin_scheme_by_emirate(filters: dict) -> list[dict[str, Any]]:
 		inner join `tabSales Invoice` s on i.parent = s.name
 		where s.docstatus = 1 and s.company = %(company)s
 			and s.posting_date between %(from_date)s and %(to_date)s
+			and s.name not in %(outside_sales)s
 			and ifnull(i.uae_is_margin_scheme, 0) = 1
 		group by s.vat_emirate
 		""",
@@ -74,7 +76,7 @@ def _bad_debt_by_emirate(filters: dict) -> list[dict[str, Any]]:
 		from `tabUAE Bad Debt Relief` r
 		left join `tabSales Invoice` s on s.name = r.sales_invoice
 		where r.docstatus = 1 and r.company = %(company)s
-			and r.write_off_date between %(from_date)s and %(to_date)s
+			and coalesce(r.claim_date, r.write_off_date) between %(from_date)s and %(to_date)s
 		group by ifnull(s.vat_emirate, '')
 		""",
 		filters,

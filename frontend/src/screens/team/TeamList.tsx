@@ -1,9 +1,11 @@
+import ManagerLimits from "./ManagerLimits";
 /**
  * Team list — compact rows like a Frappe List View.
  * Role editing lives on TeamDetail tabs (Details / Roles / Access).
  * Catalog: list_users. User is not a resource doctype.
  * Roster is scoped to the session active company.
  */
+import Assignment from "./Assignment";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { useNavigate } from "react-router-dom";
 
@@ -99,6 +101,7 @@ export default function TeamList() {
           ) : null
         }
       />
+      {session.user === "Administrator" && company && !session.billing?.is_operator_company && <Assignment key={company} company={company} reload={list.mutate} />}
       {provider && (
         <p className="muted" style={{ margin: "0 0 12px" }}>
           {t("team.onboardOwnerHint")}
@@ -124,6 +127,7 @@ export default function TeamList() {
           />
         </Card>
       )}
+      {owner && company && <ManagerLimits key={company} company={company} currency={session.currency || "AED"} />}
     </>
   );
 }

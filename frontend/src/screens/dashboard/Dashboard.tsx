@@ -726,14 +726,14 @@ function ComplianceStrip({ d, cur }: { d: Payload; cur: string }) {
             {f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}
           </span>
           <span className="num">
-            {f.kind === "vat" && f.amount < 0
+            {f.amount == null ? "—" : f.kind === "vat" && f.amount < 0
               ? `${t("od.vatRefund")} ${cur} ${money(-f.amount)}`
               : `${cur} ${money(f.amount)}`}
           </span>
         </button>
       ))}
       {r && (
-        <button type="button" className="od-cmp-i" onClick={() => nav("/tax-settings")}>
+        <button type="button" className="od-cmp-i" onClick={() => nav("/uae-readiness")}>
           <Pill cls={r.done === r.total ? "p-done" : "p-warn"}>{r.done} / {r.total}</Pill>
           <b>{t("od.readiness")}</b>
           <span className="od-muted">

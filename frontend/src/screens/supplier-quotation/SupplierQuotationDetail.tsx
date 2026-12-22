@@ -51,7 +51,7 @@ export default function SupplierQuotationDetail() {
   const nav = useNavigate();
   const session = useSession();
   const writable = canWrite(session);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.supplierQuotation, name);
   const makePo = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSupplierQuotationPO);

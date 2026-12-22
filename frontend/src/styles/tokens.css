@@ -29,6 +29,7 @@
   --warn: #B45309;
   --warn-bg: #FEF3C7;
   --bad: #DC2626;
+  --critical-ink: #991B1B;
   --bad-bg: #FEE2E2;
   --info: #0284C7;
   --info-bg: #E0F2FE;
@@ -73,6 +74,7 @@
     --warn: #F59E0B;
     --warn-bg: #1C1A09;
     --bad: #F87171;
+  --critical-ink: #FCA5A5;
     --bad-bg: #2D1414;
     --info: #38BDF8;
     --info-bg: #082F49;
@@ -106,6 +108,7 @@
   --warn: #F59E0B;
   --warn-bg: #1C1A09;
   --bad: #F87171;
+  --critical-ink: #FCA5A5;
   --bad-bg: #2D1414;
   --info: #38BDF8;
   --info-bg: #082F49;

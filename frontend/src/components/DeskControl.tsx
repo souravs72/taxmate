@@ -2,6 +2,9 @@
  * One Desk control: label + input, same fieldtypes as frappe.ui.form.Control.
  * Callers: DeskTabPanel. Link search: taxmate.api.resource.search_link.
  */
+import { useFrappeGetCall } from "frappe-react-sdk";
+import { METHOD } from "../lib/frappe";
+import { t } from "../i18n/strings";
 import { useId } from "react";
 
 import { date, money } from "../lib/format";
@@ -56,6 +59,23 @@ function asStr(raw: unknown): string {
   return String(raw);
 }
 
+function DeclarationReceipt({ name, value, onSelect }: {
+  name: string; value: string; onSelect: (value: string) => void;
+}) {
+  const doctype = "UAE CT Exemption Review";
+  const files = useFrappeGetCall<{message: {files: {file_name: string; file_url: string; is_private: number}[]}}>(
+    METHOD.attachments, { doctype, name }, `attachments-${doctype}-${name}`,
+  );
+  return <label className="tm-control">
+    <span className="tm-control-label">{t("filing.receipt")}</span>
+    <select className="ctl" style={{ minHeight: 44 }} value={value} onChange={e => onSelect(e.target.value)}>
+      <option value="">—</option>
+      {files.data?.message.files.filter(f => f.is_private).map(f =>
+        <option key={f.file_url} value={f.file_url}>{f.file_name}</option>)}
+    </select>
+  </label>;
+}
+
 export default function DeskControl({ field, doc, onChange, disabled }: Props) {
   const id = useId();
   if (field.fieldtype === "Table" || field.fieldtype === "Table MultiSelect") return null;
@@ -98,6 +118,11 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
   }
 
   const set = (value: unknown) => onChange(field.fieldname, value);
+
+  if (field.fieldtype === "Attach" && field.fieldname === "authority_receipt" && doc.doctype === "UAE CT Exemption Review") {
+    if (!doc.name) return null;
+    return <DeclarationReceipt name={String(doc.name)} value={asStr(raw)} onSelect={set} />;
+  }
 
   if (isCheck) {
     const on = !!Number(raw);

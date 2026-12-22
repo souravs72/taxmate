@@ -11,7 +11,69 @@ from taxmate.uae_e_invoicing.constants import (
 _UAE_ONLY = f"eval:doc.country=='{UAE_COUNTRY}'"
 
 CUSTOM_FIELDS = {
+	"Sales Invoice": [
+		{
+			"fieldname": "uae_transaction_date",
+			"fieldtype": "Date",
+			"label": "UAE business transaction or supply date",
+			"insert_after": "due_date",
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "uae_buyer_capacity",
+			"fieldtype": "Select",
+			"label": "Buyer capacity for this supply",
+			"options": "\nBusiness or government\nPrivate consumer\nSame tax group",
+			"insert_after": "uae_transaction_date",
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "uae_scope_reference",
+			"fieldtype": "Data",
+			"label": "Exclusion evidence reference",
+			"insert_after": "uae_buyer_capacity",
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "uae_voluntary_exchange",
+			"fieldtype": "Check",
+			"label": "Voluntarily exchange excluded invoice",
+			"insert_after": "uae_scope_reference",
+			"no_copy": 1,
+		},
+	],
 	"Company": [
+		{
+			"fieldname": "uae_non_vat_tin",
+			"fieldtype": "Data",
+			"label": "Non-VAT seller TIN",
+			"insert_after": "uae_peppol_id",
+			"depends_on": _UAE_ONLY,
+			"description": "Only for sellers without VAT registration. Enter the 10-digit FTA TIN, never the Corporate Tax TRN.",
+			"no_copy": 1,
+			"translatable": 0,
+		},
+		{
+			"fieldname": "uae_asp_appointed_on",
+			"fieldtype": "Date",
+			"label": "Accredited provider appointment date",
+			"insert_after": "uae_e_invoice_cohort_override",
+			"depends_on": _UAE_ONLY,
+		},
+		{
+			"fieldname": "uae_asp_reference",
+			"fieldtype": "Data",
+			"label": "Provider appointment evidence",
+			"insert_after": "uae_asp_appointed_on",
+			"depends_on": _UAE_ONLY,
+		},
+		{
+			"fieldname": "uae_exchange_reference",
+			"fieldtype": "Data",
+			"label": "Successful exchange test evidence",
+			"insert_after": "uae_asp_reference",
+			"depends_on": _UAE_ONLY,
+		},
 		{
 			"fieldname": "uae_e_invoice_mandate_section",
 			"label": "UAE E-Invoicing Mandate",

@@ -230,6 +230,9 @@ def _party(party: dict[str, Any]) -> dict[str, Any]:
 		if group_tin:
 			result["PartyIdentification"] = [{"ID": {"schemeID": "AE:VAT-GROUP", "value": group_tin}}]
 
+	elif party.get("tin"):
+		result["PartyTaxScheme"] = {"CompanyID": party["tin"], "TaxScheme": {"ID": "TAX"}}
+
 	postal = _postal_address(party.get("address"))
 	if postal:
 		result["PostalAddress"] = postal
@@ -312,7 +315,16 @@ def _invoice_line(line: dict[str, Any], currency: str) -> dict[str, Any]:
 		result["Item"]["ItemType"] = line["uae_item_type"]
 	# FTA reverse-charge category. Omitted on ordinary tax invoices.
 	if line.get("rcm_nature"):
-		result["Item"]["RCMType"] = line["rcm_nature"]
+		codes = {
+			"ELECTRONIC_DEVICES": "DL8.48.8.2",
+			"GOLD_AND_DIAMONDS": "DL8.48.8.1",
+			"METAL_SCRAP": "DL8.48.8.3",
+			"CRUDE_OR_REFINED_OIL": "DL8.48.3.1",
+			"UNPROCESSED_OR_PROCESSED_NATURAL_GAS": "DL8.48.3.2",
+			"PURE_HYDROCARBONS": "DL8.48.3.3",
+		}
+		classification = result["Item"].setdefault("CommodityClassification", [{}])
+		classification[0]["NatureCode"] = codes[line["rcm_nature"]]
 	if line.get("item_code"):
 		result["Item"]["SellersItemIdentification"] = {"ID": line["item_code"]}
 	# IBT-157. Scheme is an ISO 6523 ICD (0160 = GS1 GTIN). Never derived from the HS code.

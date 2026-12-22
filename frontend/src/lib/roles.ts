@@ -1,8 +1,10 @@
 /** Spec §2 — SPA roles mapped to Frappe markers. Multiple markers → DocPerm union. */
 
-export type SpaRole = "owner" | "accountant" | "clerk" | "viewer";
+export type SpaRole = "owner" | "accountant" | "manager" | "clerk" | "viewer";
 
-export const SPA_ROLES: SpaRole[] = ["owner", "accountant", "clerk", "viewer"];
+export const SPA_ROLES: SpaRole[] = ["owner", "accountant", "manager", "clerk", "viewer"];
+
+export const STAFF_ROLES: SpaRole[] = ["manager", "clerk", "viewer"];
 
 export const POS_ADDON_ROLES = ["POSNext Cashier", "Nexus POS Manager"] as const;
 export type PosAddonRole = (typeof POS_ADDON_ROLES)[number];
@@ -30,6 +32,7 @@ export function isAppProvider(session: {
     [
       "TaxMate Owner",
       "TaxMate Accountant",
+      "TaxMate Manager",
       "TaxMate Accounts User",
       "TaxMate Accounts Officer",
       "TaxMate Auditor",
@@ -45,6 +48,7 @@ export function isAppProvider(session: {
 const STANDARD_ROLE: Record<Exclude<SpaRole, "viewer">, string> = {
   owner: "Accounts Manager",
   accountant: "Accounts Manager",
+  manager: "Accounts User",
   clerk: "Accounts User",
 };
 
@@ -66,6 +70,7 @@ export function spaRolesOf(session: {
   if (roles.includes("System Manager") && !roles.some((role) => role.startsWith("TaxMate"))) return [];
 
   const found: SpaRole[] = [];
+  if (roles.includes("TaxMate Manager")) return ["manager"];
   if (roles.includes("TaxMate Owner") && holdsStandardRole(roles, "owner")) found.push("owner");
   if (roles.includes("TaxMate Accountant") && holdsStandardRole(roles, "accountant")) found.push("accountant");
   if (
@@ -194,7 +199,7 @@ export function canEditTaxSettings(session: {
   roles?: string[];
   user?: string;
 } | undefined): boolean {
-  return canEditCompanyAccounts(session);
+  return isAppProvider(session);
 }
 
 /**
@@ -250,7 +255,9 @@ const CANCEL_ROLES = ["Accounts Manager", "UAE Tax Manager", "System Manager"];
 const DELETE_ROLES = ["Accounts Manager", "Sales Manager", "Purchase Manager", "System Manager"];
 
 /** Submit is shown only when a standard role that can submit is on the user. */
-export function canSubmitSales(roles: string[] | undefined): boolean {
+export function canSubmitSales(roles: string[] | undefined, operational = false): boolean {
+  if (roles?.includes("TaxMate Manager")) return operational;
+  if (roles?.includes("TaxMate Accounts User") || roles?.includes("TaxMate Auditor")) return false;
   return (roles ?? []).some((r) => SUBMIT_ROLES.includes(r));
 }
 

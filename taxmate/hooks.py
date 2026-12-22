@@ -159,11 +159,22 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"*": {
+		"validate": "taxmate.setup.access.validate_commercial_links",
+		"before_submit": "taxmate.api.delegation.before_submit",
+	},
+	"Flow Session": {"after_insert": "taxmate.api.client_support.bind_support_session"},
+	"User Permission": {"validate": "taxmate.setup.access.check_grant"},
+	"File": {
+		"on_trash": "taxmate.uae.retention.protect_filing_evidence",
+		"validate": "taxmate.uae.retention.protect_filing_evidence",
+	},
+	"GL Entry": {"before_insert": "taxmate.uae.filing.check_ct_period"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},
 	"Company": {
-		"validate": "taxmate.uae.company.validate",
+		"validate": ["taxmate.uae.company.validate", "taxmate.setup.access.protect_company"],
 		"after_insert": [
 			"taxmate.uae.company.after_insert",
 			"taxmate.uae_compliance.company.after_insert",
@@ -217,7 +228,6 @@ doc_events = {
 	"Mode of Payment": {
 		"validate": "taxmate.uae.validation.assign_master_company",
 	},
-
 	"Item": {
 		"before_validate": "taxmate.uae_vat.overrides.item.before_validate",
 		"validate": "taxmate.uae_vat.overrides.item.validate",
@@ -251,7 +261,10 @@ doc_events = {
 			"taxmate.uae_e_invoicing.overrides.sales_invoice.validate",
 			"taxmate.uae_corporate_tax.overrides.sales_invoice.validate",
 		],
-		"before_submit": "taxmate.uae_e_invoicing.overrides.sales_invoice.before_submit",
+		"before_submit": [
+			"taxmate.uae_vat.overrides.domestic_rcm.before_submit",
+			"taxmate.uae_e_invoicing.overrides.sales_invoice.before_submit",
+		],
 		"on_submit": "taxmate.uae_e_invoicing.overrides.sales_invoice.on_submit",
 		"before_cancel": [
 			"taxmate.uae_vat.overrides.sales_invoice.before_cancel",
@@ -265,7 +278,10 @@ doc_events = {
 			"taxmate.uae_e_invoicing.overrides.purchase_invoice.validate",
 			"taxmate.uae_corporate_tax.overrides.purchase_invoice.validate",
 		],
-		"before_submit": "taxmate.uae_e_invoicing.overrides.purchase_invoice.before_submit",
+		"before_submit": [
+			"taxmate.uae_vat.overrides.domestic_rcm.before_submit",
+			"taxmate.uae_e_invoicing.overrides.purchase_invoice.before_submit",
+		],
 		"on_submit": "taxmate.uae_e_invoicing.overrides.purchase_invoice.on_submit",
 		"before_cancel": [
 			"taxmate.uae_vat.overrides.purchase_invoice.before_cancel",
@@ -288,6 +304,7 @@ doc_events = {
 for _retained in (
 	"UAE VAT 201 Filing Log",
 	"UAE CT Filing Log",
+	"UAE CT Exemption Review",
 	"UAE ESR Filing",
 	"UAE Excise Filing Log",
 	"UAE Customs Declaration",
@@ -298,6 +315,10 @@ for _retained in (
 ):
 	doc_events.setdefault(_retained, {})
 	doc_events[_retained]["on_trash"] = "taxmate.uae.retention.on_trash"
+
+for _filing in ("UAE VAT 201 Filing Log", "UAE CT Filing Log", "UAE ESR Filing"):
+	for _event in ("on_update", "on_cancel", "on_update_after_submit"):
+		doc_events[_filing][_event] = "taxmate.uae_vat.utils.late_filing.refresh_source_notices"
 
 # Scheduled Tasks
 # ---------------
@@ -332,6 +353,8 @@ scheduler_events = {
 # ERPNext's UAE regional ledger sees this invoice's company when it
 # chooses the VAT credit. Setting the flag earlier is cleared before then.
 extend_doctype_class = {
+	"File": "taxmate.setup.channels.ScopedFile",
+	"Flow Session": "taxmate.api.client_support.TaxMateFlowSession",
 	"Purchase Invoice": "taxmate.uae_vat.overrides.purchase_invoice.PurchaseInvoiceReverseCharge",
 	"Sales Invoice": "taxmate.uae_vat.overrides.sales_invoice.SalesInvoiceMappedTaxes",
 }
@@ -339,6 +362,8 @@ extend_doctype_class = {
 # Overriding Methods
 # ------------------------------
 override_whitelisted_methods = {
+	"frappe.flow.api.api.list_sessions": "taxmate.api.client_support.list_sessions",
+	"frappe.flow.api.list_sessions": "taxmate.api.client_support.list_sessions",
 	"idp.api.settings.get_settings": "taxmate.idp.clerk.get_settings",
 	"idp.api.conversation.confirm_card": "taxmate.idp.clerk.confirm_card",
 	# Same behaviour, then signs out the user's TaxMate mobile devices.
@@ -401,6 +426,7 @@ before_request = ["taxmate.setup.desk_gate.block_desk_for_non_admin"]
 # TaxMate mobile app: ``Authorization: TaxMate <device_token>`` (no-op for any other scheme).
 auth_hooks = [
 	"taxmate.api.mobile_auth.validate",
+	"taxmate.setup.channels.guard_request",
 ]
 
 extend_bootinfo = "taxmate.search.boot_session"
@@ -420,3 +446,7 @@ on_session_creation = ["taxmate.utils.company.restore_active_company"]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+flow_agents = ["taxmate.api.client_support.agents"]
+
+before_job = ["taxmate.setup.channels.before_job"]

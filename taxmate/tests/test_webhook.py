@@ -16,7 +16,10 @@ class TestWebhookSignature(unittest.TestCase):
 		from taxmate.uae_e_invoicing.utils.webhook import _verify_signature
 
 		settings = frappe._dict(webhook_secret=None, asp_provider="Complyance", sandbox_mode=1)
-		with patch("frappe.get_cached_doc", return_value=settings):
+		with (
+			patch("frappe.request", frappe._dict(headers={})),
+			patch("frappe.get_cached_doc", return_value=settings),
+		):
 			self.assertFalse(_verify_signature(b"{}"))
 
 	def test_signature_reads_password_store_when_field_is_blank(self):
@@ -38,6 +41,13 @@ class TestWebhookSignature(unittest.TestCase):
 			patch("frappe.request", request),
 		):
 			self.assertTrue(_verify_signature(raw))
+			self.assertFalse(_verify_signature(raw + b" "))
+			request.headers = {"X-Webhook-Signature": "sha256=" + digest}
+			self.assertTrue(_verify_signature(raw))
+			request.headers = {"X-Webhook-Secret": "sekrit"}
+			self.assertFalse(_verify_signature(raw))
+			request.headers = {"X-Webhook-Signature": "é" * 64}
+			self.assertFalse(_verify_signature(raw))
 		self.assertEqual(settings.fieldname, "webhook_secret")
 
 
