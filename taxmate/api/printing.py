@@ -19,7 +19,7 @@ import frappe
 from frappe import _
 from frappe.translate import print_language
 
-from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_doctype, require_login
 
 # SPA language codes -> Frappe Language names.
 _LANG = {"en": "en", "ar": "ar"}
@@ -33,14 +33,9 @@ _FALLBACK_MODULES = ("TaxMate", "UAE VAT", "UAE E-Invoicing", "UAE Corporate Tax
 
 def _assert_can_print(doctype: str, name: str) -> None:
 	assert_allowed_doctype(doctype)
-	if not frappe.db.exists(doctype, name):
-		frappe.throw(_("{0} {1} not found").format(_(doctype), name), frappe.DoesNotExistError)
-	# Desk's validate_print_permission allows read or print.
-	if not (
-		frappe.has_permission(doctype, "print", doc=name)
-		or frappe.has_permission(doctype, "read", doc=name)
-	):
+	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, "print", doc=name):
 		frappe.throw(_("Not permitted to print {0}").format(_(doctype)), frappe.PermissionError)
+	_refuse_outside_active_company(doctype, name)
 
 
 @contextmanager

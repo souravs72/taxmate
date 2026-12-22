@@ -29,15 +29,18 @@ def list_reports() -> list[dict[str, str]]:
 
 
 @frappe.whitelist()
-def run_report(report_name: str, filters=None, ignore_prepared_report: bool = True) -> dict[str, Any]:
+def run_report(
+	report_name: str, filters: str | dict | None = None, ignore_prepared_report: bool = True
+) -> dict[str, Any]:
 	require_login()
 	assert_allowed_report(report_name)
 	filters = _as_filter_dict(filters)
 	# Sidebar reports follow the company in the header. A caller-supplied
 	# company is replaced so one request cannot read another mapped company.
 	active = get_default_company()
-	if active:
-		filters["company"] = active
+	if not active:
+		frappe.throw(_("Select an authorized company first."), frappe.PermissionError)
+	filters["company"] = active
 	assert_company_read(filters.get("company"))
 
 	# Trial Balance clamps its dates to `fiscal_year`. The screen sends the

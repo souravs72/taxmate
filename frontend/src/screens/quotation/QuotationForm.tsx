@@ -50,7 +50,7 @@ export default function QuotationForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const company = session.company;
   const stock = useItemQtyCheck(company);
 

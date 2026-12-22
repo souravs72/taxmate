@@ -32,6 +32,9 @@ def _bound(doctype: str, name: str, ptype: str) -> None:
 	assert_allowed_doctype(doctype)
 	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, ptype, doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	from taxmate.api.resource import _refuse_outside_active_company
+
+	_refuse_outside_active_company(doctype, name)
 
 
 @frappe.whitelist(methods=["GET"])

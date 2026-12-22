@@ -71,10 +71,11 @@ def uae_e_invoice_webhook():
 	return {"ok": True, "processed": bool(log_name or incoming_name)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def register_webhook():
 	"""Register this site's callback URL with the configured ASP."""
-	frappe.only_for(("System Manager", "Accounts Manager"))
+	from taxmate.api.users import _require_provider
+	_require_provider()
 
 	from taxmate.uae_e_invoicing.utils.e_invoice import get_api
 
@@ -97,10 +98,11 @@ def register_webhook():
 	return {"ok": True, "subscription_id": subscription_id, "callback_url": callback_url}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_webhook_subscription():
 	"""Inspect the registered subscription and its recent deliveries at the ASP."""
-	frappe.only_for(("System Manager", "Accounts Manager"))
+	from taxmate.api.users import _require_provider
+	_require_provider()
 
 	from taxmate.uae_e_invoicing.utils.e_invoice import get_api
 

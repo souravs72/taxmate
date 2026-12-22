@@ -75,7 +75,26 @@ class TestSpaUsers(FrappeTestCase):
 		frappe.set_user(owner["name"])
 		return owner
 
+	def _assign_ca(self, company, email=None):
+		from taxmate.api.assignments import assign_accountant, get_assignment
+		from taxmate.setup.spa_roles import apply_spa_role
+
+		frappe.set_user("Administrator")
+		self._use_company(company)
+		if not email:
+			email = f"tm-ca-{uuid.uuid4().hex[:8]}@example.com"
+			frappe.get_doc(doctype="User", first_name="Test CA", email=email, send_welcome_email=0).insert()
+			apply_spa_role(email, "accountant")
+		state = get_assignment(company)
+		self.assertFalse(state["current"], "Use an unassigned test company")
+		assign_accountant(company, email, "", state["modified"], "Test fixture")
+		return {"name": email}
+
 	def _invite(self, spa_role: str = "clerk") -> dict:
+		if spa_role == "owner":
+			return self._act_as_company_owner()
+		if spa_role == "accountant":
+			return self._assign_ca(self._company())
 		if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
 			self._act_as_company_owner()
 		email = f"tm-{spa_role}-{uuid.uuid4().hex[:8]}@example.com"
@@ -89,10 +108,11 @@ class TestSpaUsers(FrappeTestCase):
 
 	def _delete(self, name: str) -> None:
 		if name and frappe.db.exists("User", name):
-			# Clear company owner link if this user is primary owner.
 			for company in frappe.get_all(
-				"Company", filters={OWNER_FIELD: name}, pluck="name"
+				"Company", filters={"taxmate_assigned_accountant": name}, pluck="name"
 			):
+				frappe.db.set_value("Company", company, "taxmate_assigned_accountant", None)
+			for company in frappe.get_all("Company", filters={OWNER_FIELD: name}, pluck="name"):
 				frappe.db.set_value("Company", company, OWNER_FIELD, None, update_modified=False)
 			frappe.db.delete("User Permission", {"user": name})
 			frappe.delete_doc("User", name, force=True, ignore_permissions=True)
@@ -102,7 +122,6 @@ class TestSpaUsers(FrappeTestCase):
 		self.assertTrue(session.get("is_app_provider"))
 		self.assertFalse(session.get("spa_roles"))
 		self.assertIn(session.get("spa_role"), (None, "", False))
-
 
 	def test_administrator_cannot_invite(self):
 		frappe.set_user("Administrator")
@@ -219,11 +238,14 @@ class TestSpaUsers(FrappeTestCase):
 			user = frappe.get_doc("User", created["name"])
 			self.assertTrue(user.has_desk_access())
 			self.assertEqual(user.redirect_url, "/taxmate")
-			updated = set_user_role(user=created["name"], spa_role="accountant")
-			self.assertEqual(updated["spa_role"], "accountant")
-			self.assertEqual(spa_role_of(created["name"]), "accountant")
-			self.assertIn("Accounts Manager", frappe.get_roles(created["name"]))
-			self.assertTrue(frappe.get_doc("User", created["name"]).has_desk_access())
+			for forbidden in ("accountant", "owner"):
+				self.assertRaises(
+					frappe.PermissionError, set_user_role, user=created["name"], spa_role=forbidden
+				)
+			updated = set_user_role(user=created["name"], spa_role="manager")
+			self.assertEqual(updated["spa_role"], "manager")
+			self.assertEqual(spa_role_of(created["name"]), "manager")
+			self.assertNotIn("Accounts Manager", frappe.get_roles(created["name"]))
 			disabled = set_user_enabled(user=created["name"], enabled=0)
 			self.assertEqual(disabled["enabled"], 0)
 			names = {row["name"] for row in list_users()}
@@ -248,38 +270,12 @@ class TestSpaUsers(FrappeTestCase):
 		finally:
 			self._delete(created["name"])
 
-	def test_multi_spa_roles_union(self):
-		"""Multiple TaxMate markers are stored; Frappe unions DocPerms (highest wins UI)."""
-		from taxmate.setup.spa_roles import MARKER, apply_spa_roles, spa_roles_of
-
+	def test_multi_spa_roles_rejected(self):
 		self._act_as_company_owner()
 		email = f"tm-multi-{uuid.uuid4().hex[:8]}@example.com"
-		created = invite_user(
-			email=email,
-			first_name="Multi",
-			spa_roles=["clerk", "viewer"],
-			send_welcome_email=0,
-		)
-		try:
-			self.assertEqual(set(created["spa_roles"]), {"clerk", "viewer"})
-			self.assertEqual(created["spa_role"], "clerk")
-			roles = set(frappe.get_roles(created["name"]))
-			self.assertIn(MARKER["clerk"], roles)
-			self.assertIn(MARKER["viewer"], roles)
-			updated = set_user_role(
-				user=created["name"],
-				spa_roles=["accountant", "clerk"],
-			)
-			self.assertEqual(set(updated["spa_roles"]), {"accountant", "clerk"})
-			self.assertEqual(updated["spa_role"], "accountant")
-			self.assertEqual(set(spa_roles_of(created["name"])), {"accountant", "clerk"})
-			# Union: accountant cancel + clerk create both present via DocPerms
-			frappe.set_user(created["name"])
-			self.assertTrue(frappe.has_permission("Sales Invoice", "create"))
-			self.assertTrue(frappe.has_permission("Sales Invoice", "cancel"))
-		finally:
-			frappe.set_user("Administrator")
-			self._delete(created["name"])
+		with self.assertRaises(frappe.PermissionError):
+			invite_user(email=email, first_name="Multi", spa_roles=["clerk", "viewer"], send_welcome_email=0)
+		self.assertFalse(frappe.db.exists("User", email))
 
 	def test_spa_roles_have_no_desk_administrator_does(self):
 		ensure_spa_roles()
@@ -326,7 +322,7 @@ class TestSpaUsers(FrappeTestCase):
 				set_user_role(user=user.name, spa_role="clerk")
 			with self.assertRaises(frappe.PermissionError):
 				set_user_enabled(user=user.name, enabled=0)
-			owner = self._act_as_company_owner()
+			self._act_as_company_owner()
 			with self.assertRaises(frappe.PermissionError):
 				set_user_role(user=user.name, spa_role="clerk")
 			names = {row["name"] for row in list_users()}
@@ -447,7 +443,10 @@ class TestSpaUsers(FrappeTestCase):
 			self.assertTrue(is_allowed_doctype("Sales Invoice"))
 			self.assertTrue(frappe.has_permission("Sales Invoice", "read"))
 			self.assertTrue(frappe.has_permission("Sales Invoice", "create"))
-			self.assertTrue(frappe.has_permission("Journal Entry", "submit"))
+			from taxmate.utils.company import get_default_company
+
+			journal = frappe.get_doc(doctype="Journal Entry", company=get_default_company(), name="draft")
+			self.assertFalse(frappe.has_permission("Journal Entry", "submit", doc=journal))
 			frappe.set_user(viewer["name"])
 			self.assertTrue(frappe.has_permission("Sales Invoice", "read"))
 			self.assertFalse(frappe.has_permission("Sales Invoice", "write"))
@@ -496,53 +495,23 @@ class TestSpaUsers(FrappeTestCase):
 			frappe.set_user("Administrator")
 			self._delete(created["name"])
 
-	def test_owner_plus_accountant_opens_books_and_clients(self):
-		"""Dual markers: require_spa_role uses any() so Owner+Accountant opens books."""
-		from taxmate.setup.spa_roles import apply_spa_roles, spa_roles_of
+	def test_owner_cannot_combine_roles(self):
+		from taxmate.setup.spa_roles import apply_spa_roles
 
 		created = self._invite("owner")
-		try:
-			frappe.set_user("Administrator")
-			apply_spa_roles(created["name"], ["owner", "accountant"])
-			self.assertEqual(set(spa_roles_of(created["name"])), {"owner", "accountant"})
-			frappe.set_user(created["name"])
-			from taxmate.api.accountant_dashboard import get_accountant_dashboard
-			from taxmate.api.clients_dashboard import get_clients_dashboard
-			from taxmate.api.owner_dashboard import get_owner_dashboard
-
-			owner = get_owner_dashboard()
-			self.assertTrue(owner.get("company"))
-			books = get_accountant_dashboard()
-			self.assertTrue(books.get("company"))
-			clients = get_clients_dashboard()
-			self.assertGreaterEqual(clients.get("companies") or 0, 1)
-		finally:
-			frappe.set_user("Administrator")
-			self._delete(created["name"])
+		frappe.set_user("Administrator")
+		self.assertRaises(frappe.PermissionError, apply_spa_roles, created["name"], ["owner", "accountant"])
+		self.assertEqual(spa_role_of(created["name"]), "owner")
 
 	def test_accountant_maps_to_each_company_and_may_open_owner_dashboard(self):
 		names = frappe.get_all("Company", pluck="name", limit=2, order_by="name asc")
 		if len(names) < 2:
 			self.skipTest("needs two companies")
 		first, second = names[0], names[1]
-		self._act_as_company_owner(first)
-		created = invite_user(
-			email=f"tm-accountant-{uuid.uuid4().hex[:8]}@example.com",
-			first_name="TaxMate",
-			last_name="Accountant",
-			spa_role="accountant",
-			send_welcome_email=0,
-		)
+		created = self._assign_ca(first)
 		try:
-			frappe.set_user("Administrator")
-			owner2 = self._act_as_company_owner(second)
-			again = invite_user(
-				email=created["name"],
-				first_name="TaxMate",
-				spa_role="accountant",
-				send_welcome_email=0,
-			)
-			self.assertEqual(again["name"], created["name"])
+			self._assign_ca(second, created["name"])
+			self._act_as_company_owner(second)
 			rows = set(
 				frappe.get_all(
 					"User Permission",
@@ -604,20 +573,15 @@ class TestSpaUsers(FrappeTestCase):
 			self._delete(other["name"])
 			self._delete(other_owner["name"])
 
-
 	def test_accountant_team_list_follows_active_company(self):
 		"""Multi-company accountant sees only the active company's roster."""
 		names = frappe.get_all("Company", pluck="name", limit=2, order_by="name asc")
 		if len(names) < 2:
 			self.skipTest("needs two companies")
 		first, second = names[0], names[1]
+		accountant = self._assign_ca(first)
+		self._assign_ca(second, accountant["name"])
 		self._act_as_company_owner(first)
-		accountant = invite_user(
-			email=f"tm-acc-{uuid.uuid4().hex[:8]}@example.com",
-			first_name="TaxMate",
-			spa_role="accountant",
-			send_welcome_email=0,
-		)
 		home = invite_user(
 			email=f"tm-home-{uuid.uuid4().hex[:8]}@example.com",
 			first_name="Home",
@@ -626,12 +590,6 @@ class TestSpaUsers(FrappeTestCase):
 		)
 		frappe.set_user("Administrator")
 		self._act_as_company_owner(second)
-		invite_user(
-			email=accountant["name"],
-			first_name="TaxMate",
-			spa_role="accountant",
-			send_welcome_email=0,
-		)
 		other = invite_user(
 			email=f"tm-other-{uuid.uuid4().hex[:8]}@example.com",
 			first_name="Other",
@@ -708,21 +666,8 @@ class TestSpaUsers(FrappeTestCase):
 		if len(names) < 2:
 			self.skipTest("needs two companies")
 		first, second = names[0], names[1]
-		self._act_as_company_owner(first)
-		created = invite_user(
-			email=f"tm-acc2-{uuid.uuid4().hex[:8]}@example.com",
-			first_name="TaxMate",
-			spa_role="accountant",
-			send_welcome_email=0,
-		)
-		frappe.set_user("Administrator")
-		self._act_as_company_owner(second)
-		invite_user(
-			email=created["name"],
-			first_name="TaxMate",
-			spa_role="accountant",
-			send_welcome_email=0,
-		)
+		created = self._assign_ca(first)
+		self._assign_ca(second, created["name"])
 		try:
 			frappe.set_user(created["name"])
 			from taxmate.uae.permissions import get_permission_query_conditions, has_permission
@@ -753,12 +698,8 @@ class TestSpaUsers(FrappeTestCase):
 				limit_page_length=50,
 			)
 			self.assertTrue(all(not row.custom_company or row.custom_company == second for row in items))
-			self.assertFalse(
-				has_permission(frappe._dict(doctype="Sales Invoice", company=first), "read")
-			)
-			self.assertTrue(
-				has_permission(frappe._dict(doctype="Sales Invoice", company=second), "read")
-			)
+			self.assertFalse(has_permission(frappe._dict(doctype="Sales Invoice", company=first), "read"))
+			self.assertTrue(has_permission(frappe._dict(doctype="Sales Invoice", company=second), "read"))
 			self.assertFalse(has_permission(frappe._dict(doctype="Customer", custom_company=None), "read"))
 		finally:
 			frappe.set_user("Administrator")

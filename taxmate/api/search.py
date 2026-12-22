@@ -5,8 +5,8 @@ Returns grouped hits with routes under /taxmate only, never Desk /app/.
 
 from __future__ import annotations
 
-from functools import lru_cache
 import re
+from functools import lru_cache
 from typing import Any
 
 import frappe
@@ -269,14 +269,34 @@ _NAV_PAGES: tuple[dict[str, str], ...] = (
 	{"label": "Work Orders", "route": "/work-orders", "keywords": "work order manufacture production job"},
 	# Phase 21
 	{"label": "Leads", "route": "/leads", "keywords": "lead prospect crm potential customer sales inquiry"},
-	{"label": "Opportunities", "route": "/opportunities", "keywords": "opportunity crm enquiry lead customer"},
-	{"label": "Requests for Quotation", "route": "/request-for-quotations", "keywords": "request for quotation rfq supplier"},
+	{
+		"label": "Opportunities",
+		"route": "/opportunities",
+		"keywords": "opportunity crm enquiry lead customer",
+	},
+	{
+		"label": "Requests for Quotation",
+		"route": "/request-for-quotations",
+		"keywords": "request for quotation rfq supplier",
+	},
 	{"label": "Shipments", "route": "/shipments", "keywords": "shipment delivery dispatch parcel"},
-	{"label": "Installation Notes", "route": "/installation-notes", "keywords": "installation note install delivery"},
+	{
+		"label": "Installation Notes",
+		"route": "/installation-notes",
+		"keywords": "installation note install delivery",
+	},
 	{"label": "Delivery Trips", "route": "/delivery-trips", "keywords": "delivery trip driver vehicle route"},
 	{"label": "Payment Requests", "route": "/payment-requests", "keywords": "payment request collect pay"},
-	{"label": "Subcontracting Orders", "route": "/subcontracting-orders", "keywords": "subcontracting order job worker purchase"},
-	{"label": "Subcontracting Inward Orders", "route": "/subcontracting-inward-orders", "keywords": "subcontracting inward order customer sales"},
+	{
+		"label": "Subcontracting Orders",
+		"route": "/subcontracting-orders",
+		"keywords": "subcontracting order job worker purchase",
+	},
+	{
+		"label": "Subcontracting Inward Orders",
+		"route": "/subcontracting-inward-orders",
+		"keywords": "subcontracting inward order customer sales",
+	},
 	# Phase 22 — UAE compliance write screens
 	{
 		"label": "UAE Related Parties",
@@ -320,15 +340,21 @@ def _in_active_company(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
 	"""Drop document hits that belong to a company other than the active one."""
 	company = get_default_company()
 	if not company:
-		return hits
+		return []
 	by_doctype: dict[str, list[str]] = {}
 	for hit in hits:
-		if hit.get("type") == "document" and owning_company_field(hit["doctype"]):
+		if hit.get("type") == "document":
 			by_doctype.setdefault(hit["doctype"], []).append(hit["name"])
 	keep: set[tuple[str, str]] = set()
 	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
 
 	for doctype, names in by_doctype.items():
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		if doctype == "Company":
+			if company in names:
+				keep.add((doctype, company))
+			continue
 		field = owning_company_field(doctype)
 		filters: dict[str, Any] = {"name": ["in", names]}
 		# Mandatory / strict masters: equality on the active company.
@@ -341,13 +367,7 @@ def _in_active_company(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
 			limit=len(names),
 		):
 			keep.add((doctype, name))
-	return [
-		hit
-		for hit in hits
-		if hit.get("type") != "document"
-		or hit.get("doctype") not in by_doctype
-		or (hit["doctype"], hit["name"]) in keep
-	]
+	return [hit for hit in hits if hit.get("type") != "document" or (hit["doctype"], hit["name"]) in keep]
 
 
 def _list_route(doctype: str) -> str | None:

@@ -31,7 +31,7 @@ const plus = (days: number) => {
 export default function SupplierQuotationForm() {
   const nav = useNavigate();
   const session = useSession();
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const location = useLocation();
   const { name: editName } = useParams<{ name?: string }>();
   const isEdit = !!editName;

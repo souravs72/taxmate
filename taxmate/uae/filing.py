@@ -59,10 +59,9 @@ def snapshot(doc):
 
 
 def check_filing_role():
-	from taxmate.setup.spa_roles import spa_role_of
+	from taxmate.setup.spa_roles import require_spa_role
 
-	if spa_role_of() == "viewer":
-		frappe.throw(_("A viewer cannot change statutory filings."), frappe.PermissionError)
+	require_spa_role("owner", "accountant")
 
 
 def check_action_company(doc):

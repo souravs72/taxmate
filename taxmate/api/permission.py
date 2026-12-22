@@ -13,21 +13,10 @@ def has_app_permission() -> bool:
 	"""
 	if frappe.session.user in (None, "Guest"):
 		return False
-	roles = set(frappe.get_roles())
-	if "System Manager" in roles or roles.intersection(
-		{
-			"TaxMate Owner",
-			"TaxMate Accountant",
-			"TaxMate Accounts User",
-			"TaxMate Accounts Officer",
-			"TaxMate Auditor",
-			"TaxMate Clerk",
-			"TaxMate Viewer",
-		}
-	):
+	from taxmate.setup.access import client_role, company_grants
+	from taxmate.setup.company_owner import is_app_provider
+
+	user = frappe.session.user
+	if is_app_provider(user):
 		return True
-	return bool(
-		frappe.has_permission("Sales Invoice", "read")
-		or frappe.has_permission("Sales Order", "read")
-		or frappe.has_permission("Purchase Invoice", "read")
-	)
+	return client_role(user) not in (None, "conflict") and bool(company_grants(user))

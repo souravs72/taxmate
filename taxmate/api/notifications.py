@@ -49,6 +49,10 @@ def _visible(doctype: str, names: list[str]) -> set[str]:
 	unique = list(dict.fromkeys(names))
 	filters: dict[str, Any] = {"name": ["in", unique]}
 	company = get_default_company()
+	if not company:
+		return set()
+	if doctype == "Company":
+		return {company} if company in unique else set()
 	field = owning_company_field(doctype)
 	if company and field and field[1]:
 		filters[field[0]] = company

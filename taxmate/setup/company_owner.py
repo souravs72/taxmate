@@ -9,7 +9,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from taxmate.setup.spa_roles import MARKER
+from taxmate.setup.spa_roles import ALL_MARKER_ROLE_NAMES, MARKER
 from taxmate.utils.custom_fields import get_custom_fields_creator
 
 OWNER_FIELD = "custom_taxmate_owner"
@@ -36,7 +36,7 @@ def ensure_company_owner_field() -> None:
 
 def has_taxmate_marker(user: str) -> bool:
 	roles = set(frappe.get_roles(user))
-	return bool(roles.intersection(MARKER.values()))
+	return bool(roles.intersection(ALL_MARKER_ROLE_NAMES))
 
 
 def is_app_provider(user: str | None = None) -> bool:

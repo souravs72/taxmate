@@ -13,7 +13,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import { DT, METHOD, readableError } from "../../lib/frappe";
 import { useSave } from "../../lib/resource";
 import { useSession } from "../../lib/session";
-import { canEditCompanyAccounts, canManageCompany, canViewTeam } from "../../lib/roles";
+import { canEditCompanyAccounts, canManageCompany } from "../../lib/roles";
 import { t } from "../../i18n/strings";
 import { getLang } from "../../lib/i18n";
 import { ErrorBox, Field, Loading, PageHead } from "../../components/ui";
@@ -131,7 +131,7 @@ export default function CompanySettings() {
   const session = useSession();
   const canFull = canManageCompany(session);
   const canAccounts = canEditCompanyAccounts(session);
-  const canTeam = canViewTeam(session);
+
   const company = session.company ?? "";
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -145,12 +145,6 @@ export default function CompanySettings() {
     METHOD.listCompanyAddresses,
     { company },
     company ? `company-addrs-${company}` : null,
-    { revalidateOnFocus: false },
-  );
-  const team = useFrappeGetCall<{ message: { name: string; full_name?: string; email?: string }[] }>(
-    METHOD.listUsers,
-    {},
-    canTeam ? `company-team-users-${company}` : null,
     { revalidateOnFocus: false },
   );
   const flags = useFrappeGetCall<{ message: { enable_wps?: boolean } }>(
@@ -231,7 +225,6 @@ export default function CompanySettings() {
       "monthly_sales_target",
       "taxmate_vat_filing_frequency",
       "taxmate_vat_first_period_start",
-      "taxmate_assigned_accountant",
       "accounts_frozen_till_date",
       "role_allowed_for_frozen_entries",
     ];
@@ -742,19 +735,7 @@ export default function CompanySettings() {
                     </Field>
                   )}
                   <Field label={t("cs.assignedAccountant")} hint={t("cs.assignedAccountantHelp")}>
-                    <select
-                      className="ctl"
-                      value={val("taxmate_assigned_accountant")}
-                      disabled={!canAccounts}
-                      onChange={setText("taxmate_assigned_accountant")}
-                    >
-                      <option value="">—</option>
-                      {(team.data?.message || []).map((u) => (
-                        <option key={u.name} value={u.name}>
-                          {u.full_name || u.email || u.name}
-                        </option>
-                      ))}
-                    </select>
+                    <input className="ctl" readOnly value={val("taxmate_assigned_accountant") || "—"} />
                   </Field>
                 </div>
               </div>

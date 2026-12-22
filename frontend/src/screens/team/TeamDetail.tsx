@@ -10,7 +10,7 @@ import { FormLayout } from "../../components/form";
 import { Card, ErrorBox, Field, Loading, PageHead, Pill } from "../../components/ui";
 import { t } from "../../i18n/strings";
 import { METHOD } from "../../lib/frappe";
-import { canManageUsers, canViewTeam, SPA_ROLES, type SpaRole } from "../../lib/roles";
+import { canManageUsers, canViewTeam, STAFF_ROLES, type SpaRole } from "../../lib/roles";
 import { useSession } from "../../lib/session";
 
 import type { TeamUser } from "./TeamList";
@@ -120,10 +120,7 @@ export default function TeamDetail() {
   if (!doc) return <ErrorBox error={{ message: t("team.empty") }} />;
 
   function toggleSpa(role: SpaRole) {
-    setSpaRoles((prev) => {
-      const next = prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role];
-      return next.length ? next : prev;
-    });
+    setSpaRoles([role]);
     setNote(null);
   }
 
@@ -310,10 +307,10 @@ export default function TeamDetail() {
           <div role="tabpanel" id="team-panel-roles" aria-labelledby="team-tab-roles">
           <Card title={t("team.tab.roles")}>
             <div className="stack" style={{ gap: 10 }}>
-              {SPA_ROLES.map((role) => (
+              {(canEdit ? STAFF_ROLES : spaRoles).map((role) => (
                 <label key={role} className="team-check">
                   <input
-                    type="checkbox"
+                    type="radio" name="staff-role"
                     checked={spaRoles.includes(role)}
                     disabled={!canEdit || busy}
                     onChange={() => toggleSpa(role)}

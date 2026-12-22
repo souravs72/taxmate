@@ -62,7 +62,7 @@ export default function QuotationDetail() {
     { name },
     name ? `quot-can-order-${name}` : null,
   );
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;

@@ -374,6 +374,8 @@ def get_catalog() -> dict[str, Any]:
 			{"name": "list_users", "method": "taxmate.api.users.list_users"},
 			{"name": "get_user", "method": "taxmate.api.users.get_user"},
 			{"name": "invite_user", "method": "taxmate.api.users.invite_user"},
+			{"name": "get_assignment", "method": "taxmate.api.assignments.get_assignment"},
+			{"name": "assign_accountant", "method": "taxmate.api.assignments.assign_accountant"},
 			{"name": "onboard_company_owner", "method": "taxmate.api.users.onboard_company_owner"},
 			{"name": "update_user", "method": "taxmate.api.users.update_user"},
 			{"name": "set_user_role", "method": "taxmate.api.users.set_user_role"},

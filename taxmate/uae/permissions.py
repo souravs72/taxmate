@@ -12,6 +12,10 @@ from contextvars import ContextVar
 import frappe
 from frappe.utils import cstr
 
+from taxmate.setup.access import client_role, company_grants
+from taxmate.setup.access_rules import PROVIDER_ONLY, REFERENCE, permits
+from taxmate.setup.company_owner import is_app_provider
+
 # Only the server-side CT consolidation may check a second company's settings.
 # Document and list access elsewhere stay scoped to the active company.
 _ct_member_setting = ContextVar("ct_member_setting", default=None)
@@ -29,8 +33,16 @@ def get_permission_query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
 	if not user or user == "Administrator":
 		return ""
-	if "System Manager" in frappe.get_roles(user):
+	if is_app_provider(user):
 		return ""
+	role = client_role(user)
+	if doctype in PROVIDER_ONLY or (role and not permits(role, doctype, "read")):
+		return "1=0"
+	if doctype == "Company" and role:
+		names = company_grants(user)
+		if not names:
+			return "1=0"
+		return "`tabCompany`.`name` in (" + ", ".join(frappe.db.escape(n) for n in names) + ")"
 	if not doctype or not frappe.db.exists("DocType", doctype):
 		return ""
 	from taxmate.utils.company import owning_company_field
@@ -40,15 +52,16 @@ def get_permission_query_conditions(user=None, doctype=None):
 		return ""
 	fieldname, required = field
 	companies = _user_companies(user)
-	if companies is None:
-		return ""
 	if not companies:
 		return "1=0"
-	quoted = ", ".join(frappe.db.escape(name) for name in _companies_for_query(user, companies))
+	selected = _companies_for_query(user, companies)
+	if not selected:
+		return "1=0"
+	quoted = ", ".join(frappe.db.escape(name) for name in selected)
 	column = f"`tab{doctype}`.`{fieldname}`"
-	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
+	from taxmate.setup.company_fields import SOFT_CUSTOM_COMPANY, STRICT_CUSTOM_COMPANY
 
-	if required or doctype in STRICT_CUSTOM_COMPANY:
+	if required or doctype in STRICT_CUSTOM_COMPANY or (role and doctype not in SOFT_CUSTOM_COMPANY):
 		return f"{column} in ({quoted})"
 	# Optional link: this company's rows, plus rows that were never tagged.
 	return f"({column} in ({quoted}) OR {column} IS NULL OR {column} = '')"
@@ -66,9 +79,43 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not doc:
 		return True
 	user = user or frappe.session.user
-	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):
+	if not user or is_app_provider(user):
 		return True
+	doctype = getattr(doc, "doctype", None)
+	role = client_role(user)
+	if doctype in PROVIDER_ONLY:
+		return False
+	if role == "conflict":
+		return False
+	if role and doctype == "Company":
+		return doc.name in company_grants(user) and (
+			ptype in ("read", "select", None)
+			or (
+				role in ("owner", "accountant")
+				and ptype == "write"
+				and doc.name in _companies_for_query(user, [doc.name])
+			)
+		)
 	company = _document_company(doc)
+	if role and (
+		company
+		or doctype in REFERENCE
+		or not permits(role, doctype, "read")
+		or doctype
+		in (
+			"Customer",
+			"Supplier",
+			"Item",
+			"Address",
+			"Contact",
+			"User Permission",
+			"Role",
+			"Workflow",
+			"Custom DocPerm",
+		)
+	):
+		if not permits(role, doctype, ptype, getattr(doc, "docstatus", 0) == 1 and ptype != "submit"):
+			return False
 	if not company and _is_new_party_record(doc):
 		# ERPNext's create_primary_address / create_primary_contact insert before
 		# validate stamps custom_company. Every link must resolve to one company:
@@ -85,13 +132,20 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 		if doctype in ("Customer", "Supplier"):
 			is_new = getattr(doc, "is_new", None)
 			if callable(is_new) and is_new():
-				return bool(_user_companies(user))
+				return bool(_companies_for_query(user, _user_companies(user)))
 		if doctype in STRICT_CUSTOM_COMPANY:
 			return False
+		if role and doctype:
+			from taxmate.utils.company import owning_company_field, soft_company_scoped
+
+			if owning_company_field(doctype):
+				if not _companies_for_query(user, _user_companies(user)):
+					return False
+				if callable(getattr(doc, "is_new", None)) and doc.is_new():
+					return permits(role, doctype, ptype)
+				return soft_company_scoped(doctype) and ptype in ("read", "select", None)
 		return True
 	companies = _user_companies(user)
-	if companies is None:
-		return True
 	if (
 		ptype == "read"
 		and getattr(doc, "doctype", None) == "UAE CT Settings"
@@ -102,52 +156,19 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if cstr(company) in _companies_for_query(user, companies):
 		return True
 
-	# If reading/selecting a Customer/Supplier that has transactions in the user's company:
-	doctype = getattr(doc, "doctype", None)
-	if doctype in ("Customer", "Supplier") and ptype in ("read", "select", None):
-		party_name = getattr(doc, "name", None)
-		if party_name:
-			voucher_dt = "Sales Invoice" if doctype == "Customer" else "Purchase Invoice"
-			party_fld = "customer" if doctype == "Customer" else "supplier"
-			if frappe.db.exists(voucher_dt, {party_fld: party_name, "company": ["in", companies]}):
-				return True
-			sec_dt = "Delivery Note" if doctype == "Customer" else "Purchase Receipt"
-			if frappe.db.exists(sec_dt, {party_fld: party_name, "company": ["in", companies]}):
-				return True
-			order_dt = "Sales Order" if doctype == "Customer" else "Purchase Order"
-			if frappe.db.exists(order_dt, {party_fld: party_name, "company": ["in", companies]}):
-				return True
-
 	return False
 
 
-def _user_companies(user: str) -> list[str] | None:
-	"""Companies from User Permission. ``None`` is only the Admin / System Manager bypass."""
-	if not frappe.db.exists("DocType", "User Permission"):
-		return None
-	values = frappe.get_all(
-		"User Permission",
-		filters={"user": user, "allow": "Company"},
-		pluck="for_value",
-	)
-	# No rows means no company. Administrator and System Manager never reach
-	# this; they return earlier. An empty list must not fall open to every company.
-	return [cstr(v) for v in values if v]
+def _user_companies(user: str) -> list[str]:
+	return company_grants(user)
 
 
 def _companies_for_query(user: str, companies: list[str]) -> list[str]:
-	"""The company the user is in, when that company is one they may open.
-
-	User Permission is the ceiling (an accountant may hold several). The header
-	switcher is the company they are working in, so lists, reports and document
-	reads follow that one company. With no usable choice, the ceiling stands.
-	"""
+	"""A stale or missing switcher selection never expands to a full portfolio."""
 	from taxmate.utils.company import get_default_company
 
 	active = get_default_company(user)
-	if active and active in companies:
-		return [active]
-	return companies
+	return [active] if active and active in companies else []
 
 
 def _document_company(doc) -> str | None:

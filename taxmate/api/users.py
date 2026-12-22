@@ -1,14 +1,5 @@
-"""SPA team admin. User is not a catalog resource.
-
-Invite, role, and enablement go through taxmate.api.users (see get_catalog).
-Only TaxMate Owners invite/manage; Team list and detail are scoped to the
-caller's active company via Company User Permission rows. SPA roles are owner,
-accountant, clerk, and viewer mapped onto marker Roles. Users may hold multiple
-markers; Frappe unions DocPerms. Optional POSNext add-ons are assignable when
-those Role docs exist on the site.
-
-Callers: frontend TeamList/TeamInvite, taxmate.api.get_catalog actions,
-test_spa_users. Schema: User Has Role child rows (Frappe union of DocPerms).
+"""Owners manage one staff role per employee in their active company.
+Platform operators provision owners and assign accountants separately.
 """
 
 from __future__ import annotations
@@ -20,6 +11,8 @@ from frappe import _
 from frappe.utils import cint, random_string, validate_email_address
 
 from taxmate.api.resource import require_login
+from taxmate.setup.access import client_role, principals
+from taxmate.setup.access_rules import STAFF
 from taxmate.setup.company_owner import (
 	OWNER_FIELD,
 	ensure_company_owner_field,
@@ -42,17 +35,12 @@ from taxmate.utils.company import ACTIVE_COMPANY_KEY, can_use_company, get_defau
 _SKIP_USERS = frozenset({"Guest", "Administrator"})
 
 
-def _holds_taxmate_owner(user: str | None = None) -> bool:
-	user = user or frappe.session.user
-	return MARKER["owner"] in frappe.get_roles(user)
-
-
 def _require_owner() -> None:
 	"""Only a real TaxMate Owner for the active company — never Administrator."""
 	user = frappe.session.user
 	if is_app_provider(user) or is_forbidden_owner_user(user):
 		frappe.throw(_("Admins manage the team"), frappe.PermissionError)
-	if not _holds_taxmate_owner(user):
+	if client_role(user) != "owner":
 		frappe.throw(_("Admins manage the team"), frappe.PermissionError)
 	company = _active_company()
 	if not _belongs_to_company(user, company):
@@ -62,10 +50,9 @@ def _require_owner() -> None:
 def _require_team_read() -> None:
 	"""Owner, accountant, or app provider of the active company."""
 	user = frappe.session.user
-	if is_app_provider(user) or _caller_unrestricted():
+	if is_app_provider(user):
 		return
-	role = spa_role_of(user)
-	if role not in ("owner", "accountant"):
+	if client_role(user) not in ("owner", "accountant"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	company = _active_company()
 	if not _belongs_to_company(user, company):
@@ -82,11 +69,6 @@ def _assert_taxmate_teammate(user: str) -> None:
 	held = set(frappe.get_roles(user))
 	if not held.intersection(ALL_MARKER_ROLE_NAMES):
 		frappe.throw(_("User not found"))
-
-
-def _caller_unrestricted() -> bool:
-	user = frappe.session.user
-	return user == "Administrator" or "System Manager" in frappe.get_roles(user)
 
 
 def _company_permissions(user: str) -> list[str]:
@@ -126,7 +108,7 @@ def _can_manage_target(user: str) -> bool:
 	company's owner cannot change a role that would affect the other business.
 	Providers never manage teammates through Team APIs.
 	"""
-	if is_app_provider():
+	if is_app_provider() or client_role(user) not in STAFF:
 		return False
 	mine = set(user_companies())
 	theirs = set(user_companies(user))
@@ -183,8 +165,9 @@ def _parse_spa_roles(
 	raw: Any = spa_roles
 	if raw is None or raw == "" or raw == []:
 		if spa_role:
-			return [spa_role]
-		frappe.throw(_("At least one role is required"))
+			raw = [spa_role]
+		else:
+			frappe.throw(_("At least one role is required"))
 	if isinstance(raw, str):
 		text = raw.strip()
 		if text.startswith("["):
@@ -204,6 +187,10 @@ def _parse_spa_roles(
 			out.append(name)
 	if not out:
 		frappe.throw(_("At least one role is required"))
+	if len(out) != 1 or out[0] not in STAFF:
+		frappe.throw(
+			_("Choose one staff role. The platform assigns owners and accountants."), frappe.PermissionError
+		)
 	return out
 
 
@@ -259,11 +246,10 @@ def _as_user_row(name: str, *, company: str | None = None) -> dict[str, Any]:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def list_users() -> list[dict[str, Any]]:
 	require_login()
 	_require_team_read()
-	ensure_marker_roles()
 	company = _active_company()
 
 	names = {
@@ -287,12 +273,11 @@ def list_users() -> list[dict[str, Any]]:
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_user(user: str) -> dict[str, Any]:
 	"""One teammate for the Team detail form (Frappe User fields + SPA roles)."""
 	require_login()
 	_require_team_read()
-	ensure_marker_roles()
 	company = _active_company()
 	user = (user or "").strip()
 	if not user or user in _SKIP_USERS or _is_system_manager(user):
@@ -301,13 +286,7 @@ def get_user(user: str) -> dict[str, Any]:
 		frappe.throw(_("User not found"))
 	_assert_taxmate_teammate(user)
 	if not _belongs_to_company(user, company):
-		theirs = _company_permissions(user)
-		caller_companies = set(user_companies())
-		common = [c for c in theirs if c in caller_companies]
-		if common:
-			company = common[0]
-		else:
-			frappe.throw(_("User does not belong to {0}").format(company))
+		frappe.throw(_("User not found"), frappe.PermissionError)
 	return _as_user_row(user, company=company)
 
 
@@ -388,12 +367,6 @@ def invite_user(
 	addons = _parse_extra_roles(extra_roles)
 	company = _invite_company()
 	if frappe.db.exists("User", email):
-		# An accountant can be mapped to another company the owner already has.
-		# Owner, clerk, and viewer stay on the one company they were given.
-		held = spa_roles_of(email)
-		if "accountant" in held and "owner" not in held:
-			_grant_company(email, company, multi=True)
-			return _as_user_row(email, company=company)
 		frappe.throw(_("That user already exists"))
 
 	welcome = cint(send_welcome_email)
@@ -416,7 +389,7 @@ def invite_user(
 	frappe.defaults.set_user_default("company", company, user.name)
 	# Every company user, including the owner, is limited by a Frappe User
 	# Permission. Only an accountant may later be granted further companies.
-	_grant_company(user.name, company, multi="accountant" in roles and "owner" not in roles)
+	_grant_company(user.name, company, multi=False)
 	return _as_user_row(user.name, company=company)
 
 
@@ -439,12 +412,6 @@ def set_user_role(
 
 	roles = _parse_spa_roles(spa_role=spa_role, spa_roles=spa_roles)
 	addons = _parse_extra_roles(extra_roles)
-	if "owner" in roles:
-		# An owner is one company. User Permission is the Frappe record of that,
-		# and a role change must not leave the extra companies in place.
-		held = _company_permissions(user)
-		if len(held) > 1:
-			frappe.throw(_("An owner belongs to one company"))
 	apply_spa_roles(user, roles, extra_roles=addons)
 	return _as_user_row(user, company=_active_company())
 
@@ -499,6 +466,14 @@ def onboard_company_owner(
 	if frappe.db.exists("User", email) and is_forbidden_owner_user(email):
 		frappe.throw(_("Administrator cannot be the TaxMate Owner of a company"))
 
+	if company != _active_company():
+		frappe.throw(_("Switch to the target company first."), frappe.PermissionError)
+	current = frappe.db.get_value("Company", company, OWNER_FIELD, for_update=True)
+	if (current and current != email) or principals(company, "owner", lock=True) - {email}:
+		frappe.throw(_("Resolve the existing primary owner before assigning another."))
+	if frappe.db.exists("User", email):
+		if client_role(email) != "owner" or set(_company_permissions(email)) - {company}:
+			frappe.throw(_("Use a dedicated owner account for this company."), frappe.PermissionError)
 	welcome = cint(send_welcome_email)
 	created = False
 	if frappe.db.exists("User", email):
@@ -524,14 +499,6 @@ def onboard_company_owner(
 		created = True
 
 	apply_spa_roles(user_name, ["owner"], extra_roles=[])
-	# Owner is one company — replace other Company UPs if any.
-	for other in _company_permissions(user_name):
-		if other == company:
-			continue
-		frappe.db.delete(
-			"User Permission",
-			{"user": user_name, "allow": "Company", "for_value": other},
-		)
 	_grant_company(user_name, company, multi=False)
 	frappe.defaults.set_user_default(ACTIVE_COMPANY_KEY, company, user_name)
 	frappe.defaults.set_user_default("company", company, user_name)
@@ -545,7 +512,6 @@ def onboard_company_owner(
 	row["created"] = 1 if created else 0
 	row[OWNER_FIELD] = user_name
 	return row
-
 
 
 def _as_profile(user: str) -> dict[str, Any]:

@@ -4,6 +4,7 @@
  * Catalog: list_users. User is not a resource doctype.
  * Roster is scoped to the session active company.
  */
+import Assignment from "./Assignment";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { useNavigate } from "react-router-dom";
 
@@ -99,6 +100,7 @@ export default function TeamList() {
           ) : null
         }
       />
+      {provider && company && <Assignment key={company} company={company} reload={list.mutate} />}
       {provider && (
         <p className="muted" style={{ margin: "0 0 12px" }}>
           {t("team.onboardOwnerHint")}

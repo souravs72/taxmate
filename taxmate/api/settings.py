@@ -29,6 +29,19 @@ def _sidebar_access() -> dict[str, bool]:
 		if not paths[path] and frappe.db.exists("DocType", dt, cache=True):
 			allowed = frappe.has_permission(dt, "read")
 			paths[path] = bool(allowed)
+	from taxmate.setup.access import client_role
+	from taxmate.setup.access_rules import permits
+	from taxmate.setup.company_owner import is_app_provider
+
+	role = client_role(frappe.session.user)
+	if not is_app_provider():
+		paths["/tax-settings"] = False
+		paths["/workflows"] = False
+	if role:
+		for dt in SPA_DOC_ROUTES:
+			path = spa_list_path(dt)
+			if path and not permits(role, dt, "read"):
+				paths[path] = False
 	return paths
 
 

@@ -6,7 +6,7 @@
  */
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useFrappeAuth } from "frappe-react-sdk";
+import { useFrappeAuth, useFrappeEventListener } from "frappe-react-sdk";
 
 import AppShell from "./components/AppShell";
 import BillingGate from "./components/BillingGate";
@@ -239,6 +239,7 @@ import MasterDetail from "./screens/masters/MasterDetail";
 
 export default function App() {
   const { currentUser, isLoading, error } = useFrappeAuth();
+  useFrappeEventListener("taxmate_access_changed", () => window.location.reload());
   const needsLogin = !isLoading && (!!error || !currentUser || currentUser === "Guest");
 
   useEffect(() => {

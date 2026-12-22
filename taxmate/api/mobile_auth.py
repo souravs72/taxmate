@@ -8,8 +8,8 @@ When the header has two parts and the user is still Guest afterwards, Frappe
 raises ``AuthenticationError`` itself, so rejecting a token here means simply
 returning without calling ``frappe.set_user``.
 
-Only ``sha256(token)`` is stored, on ``TaxMate Mobile Device``. Positive
-lookups are cached in Redis for ``LOOKUP_TTL_SEC`` and dropped on revoke.
+Only ``sha256(token)`` is stored, on ``TaxMate Mobile Device``. Check the
+current device row on every request so a revoked token cannot outlive a transfer.
 
 Callers: hooks.py ``auth_hooks``, User ``doc_events``, ``scheduler_events``
 daily (cleanup_devices) and ``override_whitelisted_methods`` (update_password);
@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 from typing import Any
 
 import frappe
@@ -31,7 +30,6 @@ from taxmate.setup.spa_roles import ALL_MARKER_ROLE_NAMES
 SCHEME = "taxmate"
 DEVICE_DOCTYPE = "TaxMate Mobile Device"
 TOKEN_TTL_DAYS = 90
-LOOKUP_TTL_SEC = 60
 TOUCH_EVERY_SEC = 60 * 60
 CLEANUP_AFTER_DAYS = 30
 
@@ -54,7 +52,12 @@ def has_mobile_access(user: str | None) -> bool:
 	"""Enabled-ness is checked separately. Administrator never gets a device token."""
 	if not user or user in _NO_MOBILE_USERS:
 		return False
-	return bool(MOBILE_ROLES.intersection(frappe.get_roles(user)))
+	from taxmate.setup.access import client_role, company_grants
+	from taxmate.setup.company_owner import is_app_provider
+
+	if not MOBILE_ROLES.intersection(frappe.get_roles(user)):
+		return False
+	return is_app_provider(user) or (client_role(user) != "conflict" and bool(company_grants(user)))
 
 
 def read_token_from_header() -> str | None:
@@ -82,7 +85,7 @@ def _lookup_key(token_hash: str) -> bytes:
 
 
 def forget_token_hash(token_hash: str | None) -> None:
-	"""Drop the cached positive lookup now and again after commit.
+	"""Invalidate legacy positive lookups during rolling upgrades.
 
 	The second drop closes the window where a parallel request re-reads the
 	not-yet-committed (still active) row and caches it for another minute.
@@ -147,19 +150,7 @@ def revoke_user_devices(user: str, keep: str | None = None, device_id: str | Non
 
 
 def _load_device(token_hash: str) -> dict[str, Any] | None:
-	"""Active device for this hash, from cache or DB. None when unusable."""
-	key = _lookup_key(token_hash)
-	cached = None
-	try:
-		cached = frappe.cache.get(key)
-	except Exception:
-		cached = None
-	if cached:
-		try:
-			return json.loads(cached)
-		except (TypeError, ValueError):
-			pass
-
+	"""Check current revocation and reset status before accepting a device."""
 	row = frappe.db.get_value(
 		DEVICE_DOCTYPE,
 		{"token_hash": token_hash, "revoked": 0},
@@ -182,10 +173,6 @@ def _load_device(token_hash: str) -> dict[str, Any] | None:
 		"user": row.user,
 		"expires_on": str(get_datetime(row.expires_on)) if row.expires_on else "",
 	}
-	try:
-		frappe.cache.set(key, json.dumps(data), ex=LOOKUP_TTL_SEC)
-	except Exception:
-		pass
 	return data
 
 

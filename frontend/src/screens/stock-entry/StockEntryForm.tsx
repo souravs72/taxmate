@@ -79,7 +79,7 @@ export default function StockEntryForm() {
   const nav = useNavigate();
   const session = useSession();
   const isNew = name === "new";
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, true);
 
   const existing = useDoc<Doc>(DT.stockEntry, isNew ? undefined : name, isNew ? null : name, {
     isPaused: () => isNew,
