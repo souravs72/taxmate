@@ -147,10 +147,14 @@ idp_before_make_draft = ["taxmate.idp.hooks_idp.idp_before_make_draft"]
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
+	"Flow Session": "taxmate.setup.flow_access.hide_unfiltered_history",
+	"Flow Run": "taxmate.setup.flow_access.hide_unfiltered_history",
 	"*": "taxmate.uae.permissions.get_permission_query_conditions",
 }
 
 has_permission = {
+	"Flow Session": "taxmate.setup.flow_access.flow_document",
+	"Flow Run": "taxmate.setup.flow_access.flow_document",
 	"*": "taxmate.uae.permissions.has_permission",
 }
 
@@ -159,6 +163,7 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"Flow Session": {"after_insert": "taxmate.api.client_support.bind_support_session"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},
@@ -217,7 +222,6 @@ doc_events = {
 	"Mode of Payment": {
 		"validate": "taxmate.uae.validation.assign_master_company",
 	},
-
 	"Item": {
 		"before_validate": "taxmate.uae_vat.overrides.item.before_validate",
 		"validate": "taxmate.uae_vat.overrides.item.validate",
@@ -332,6 +336,7 @@ scheduler_events = {
 # ERPNext's UAE regional ledger sees this invoice's company when it
 # chooses the VAT credit. Setting the flag earlier is cleared before then.
 extend_doctype_class = {
+	"Flow Session": "taxmate.api.client_support.TaxMateFlowSession",
 	"Purchase Invoice": "taxmate.uae_vat.overrides.purchase_invoice.PurchaseInvoiceReverseCharge",
 	"Sales Invoice": "taxmate.uae_vat.overrides.sales_invoice.SalesInvoiceMappedTaxes",
 }
@@ -339,6 +344,8 @@ extend_doctype_class = {
 # Overriding Methods
 # ------------------------------
 override_whitelisted_methods = {
+	"frappe.flow.api.api.list_sessions": "taxmate.api.client_support.list_sessions",
+	"frappe.flow.api.list_sessions": "taxmate.api.client_support.list_sessions",
 	"idp.api.settings.get_settings": "taxmate.idp.clerk.get_settings",
 	"idp.api.conversation.confirm_card": "taxmate.idp.clerk.confirm_card",
 	# Same behaviour, then signs out the user's TaxMate mobile devices.
@@ -401,6 +408,7 @@ before_request = ["taxmate.setup.desk_gate.block_desk_for_non_admin"]
 # TaxMate mobile app: ``Authorization: TaxMate <device_token>`` (no-op for any other scheme).
 auth_hooks = [
 	"taxmate.api.mobile_auth.validate",
+	"taxmate.setup.flow_access.guard_request",
 ]
 
 extend_bootinfo = "taxmate.search.boot_session"
@@ -420,3 +428,5 @@ on_session_creation = ["taxmate.utils.company.restore_active_company"]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+flow_agents = ["taxmate.api.client_support.agents"]

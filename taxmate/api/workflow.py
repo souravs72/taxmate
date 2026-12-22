@@ -294,19 +294,23 @@ def toggle_active(name: str, is_active: int) -> dict[str, Any]:
 def ensure_workflow_state(state_name: str) -> None:
 	"""Idempotently ensure a Workflow State master document exists."""
 	if not frappe.db.exists("Workflow State", state_name):
-		frappe.get_doc({
-			"doctype": "Workflow State",
-			"workflow_state_name": state_name,
-		}).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		frappe.get_doc(
+			{
+				"doctype": "Workflow State",
+				"workflow_state_name": state_name,
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
 def ensure_workflow_action(action_name: str) -> None:
 	"""Idempotently ensure a Workflow Action Master document exists."""
 	if not frappe.db.exists("Workflow Action Master", action_name):
-		frappe.get_doc({
-			"doctype": "Workflow Action Master",
-			"workflow_action_name": action_name,
-		}).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		frappe.get_doc(
+			{
+				"doctype": "Workflow Action Master",
+				"workflow_action_name": action_name,
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -334,13 +338,50 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			{"state": "Rejected", "doc_status": "0", "allow_edit": "Accounts Manager"},
 		]
 		transitions = [
-			{"state": "Draft", "action": "Submit for Review", "next_state": "Pending Manager Approval", "allowed": "Accounts User"},
-			{"state": "Pending Manager Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager", "condition": "doc.grand_total <= 50000"},
-			{"state": "Pending Manager Approval", "action": "Escalate to Director", "next_state": "Pending Director Approval", "allowed": "Accounts Manager", "condition": "doc.grand_total > 50000"},
-			{"state": "Pending Manager Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-			{"state": "Pending Director Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
-			{"state": "Pending Director Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-			{"state": "Rejected", "action": "Reopen Draft", "next_state": "Draft", "allowed": "Accounts User"},
+			{
+				"state": "Draft",
+				"action": "Submit for Review",
+				"next_state": "Pending Manager Approval",
+				"allowed": "Accounts User",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Approve",
+				"next_state": "Approved",
+				"allowed": "Accounts Manager",
+				"condition": "doc.grand_total <= 50000",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Escalate to Director",
+				"next_state": "Pending Director Approval",
+				"allowed": "Accounts Manager",
+				"condition": "doc.grand_total > 50000",
+			},
+			{
+				"state": "Pending Manager Approval",
+				"action": "Reject",
+				"next_state": "Rejected",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending Director Approval",
+				"action": "Approve",
+				"next_state": "Approved",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending Director Approval",
+				"action": "Reject",
+				"next_state": "Rejected",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Rejected",
+				"action": "Reopen Draft",
+				"next_state": "Draft",
+				"allowed": "Accounts User",
+			},
 		]
 
 		for s in states:
@@ -376,10 +417,30 @@ def create_template_workflow(template_key: str, company: str | None = None) -> d
 			{"state": "Declined", "doc_status": "0", "allow_edit": "Accounts Manager"},
 		]
 		transitions = [
-			{"state": "Draft", "action": "Send for PO Authorization", "next_state": "Pending PO Approval", "allowed": "Accounts User"},
-			{"state": "Pending PO Approval", "action": "Authorize", "next_state": "Authorized", "allowed": "Accounts Manager"},
-			{"state": "Pending PO Approval", "action": "Decline", "next_state": "Declined", "allowed": "Accounts Manager"},
-			{"state": "Declined", "action": "Revise Order", "next_state": "Draft", "allowed": "Accounts User"},
+			{
+				"state": "Draft",
+				"action": "Send for PO Authorization",
+				"next_state": "Pending PO Approval",
+				"allowed": "Accounts User",
+			},
+			{
+				"state": "Pending PO Approval",
+				"action": "Authorize",
+				"next_state": "Authorized",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Pending PO Approval",
+				"action": "Decline",
+				"next_state": "Declined",
+				"allowed": "Accounts Manager",
+			},
+			{
+				"state": "Declined",
+				"action": "Revise Order",
+				"next_state": "Draft",
+				"allowed": "Accounts User",
+			},
 		]
 
 		for s in states:
@@ -449,10 +510,30 @@ def create_custom_workflow(
 				{"state": "Rejected", "doc_status": "0", "allow_edit": "Accounts Manager"},
 			],
 			"transitions": [
-				{"state": "Draft", "action": "Submit for Approval", "next_state": "Pending Approval", "allowed": "Accounts User"},
-				{"state": "Pending Approval", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
-				{"state": "Pending Approval", "action": "Reject", "next_state": "Rejected", "allowed": "Accounts Manager"},
-				{"state": "Rejected", "action": "Reopen Draft", "next_state": "Draft", "allowed": "Accounts User"},
+				{
+					"state": "Draft",
+					"action": "Submit for Approval",
+					"next_state": "Pending Approval",
+					"allowed": "Accounts User",
+				},
+				{
+					"state": "Pending Approval",
+					"action": "Approve",
+					"next_state": "Approved",
+					"allowed": "Accounts Manager",
+				},
+				{
+					"state": "Pending Approval",
+					"action": "Reject",
+					"next_state": "Rejected",
+					"allowed": "Accounts Manager",
+				},
+				{
+					"state": "Rejected",
+					"action": "Reopen Draft",
+					"next_state": "Draft",
+					"allowed": "Accounts User",
+				},
 			],
 		}
 	)

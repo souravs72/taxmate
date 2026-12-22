@@ -112,9 +112,7 @@ def e_invoice_sla_reminder_text(reference_name, company, days, sla_due) -> str:
 
 
 def e_invoice_contingency_reminder_text(company, report_due) -> str:
-	return _("E-invoice downtime for {0} must be reported to the FTA (due {1}).").format(
-		company, report_due
-	)
+	return _("E-invoice downtime for {0} must be reported to the FTA (due {1}).").format(company, report_due)
 
 
 def _mandate_todo_message(payload: dict) -> str:

@@ -127,6 +127,7 @@ class TestGlobalMasterScoping(FrappeTestCase):
 
 	def test_global_masters_have_no_company_filter(self):
 		from taxmate.api.resource import scope_to_active_company
+
 		for dt in ("Salary Component", "Designation", "Branch"):
 			if frappe.db.exists("DocType", dt):
 				f, of = scope_to_active_company(dt)
@@ -137,6 +138,7 @@ class TestGlobalMasterScoping(FrappeTestCase):
 
 	def test_salary_component_get_list_does_not_throw(self):
 		from taxmate.api.resource import get_list
+
 		if frappe.db.exists("DocType", "Salary Component"):
 			# Must execute without DataError: Field not permitted in query: company
 			rows = get_list("Salary Component", limit_page_length=5)
@@ -148,11 +150,14 @@ class TestFormLayoutPruning(FrappeTestCase):
 
 	def test_first_tab_has_fields(self):
 		from taxmate.api.form_layout import get
+
 		for dt in ("Employee", "Payroll Entry", "Salary Component", "Salary Slip", "Bank"):
 			if frappe.db.exists("DocType", dt):
 				layout = get(dt)
 				first_tab = layout["tabs"][0]
-				self.assertNotEqual(len(first_tab["fields"]), 0, f"{dt} first tab {first_tab['id']} must not be empty")
+				self.assertNotEqual(
+					len(first_tab["fields"]), 0, f"{dt} first tab {first_tab['id']} must not be empty"
+				)
 				if dt == "Employee":
 					self.assertEqual(first_tab["label"], "Overview")
 				elif dt == "Payroll Entry":

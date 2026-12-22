@@ -7,7 +7,13 @@ import unittest
 import frappe
 from frappe.utils import add_days, today
 
-from taxmate.billing.constants import STATUS_ACTIVE, STATUS_PAST_DUE, STATUS_TRIAL, STATUS_UNPAID, SUBSCRIPTION_DOCTYPE
+from taxmate.billing.constants import (
+	STATUS_ACTIVE,
+	STATUS_PAST_DUE,
+	STATUS_TRIAL,
+	STATUS_UNPAID,
+	SUBSCRIPTION_DOCTYPE,
+)
 from taxmate.billing.entitlement import sync_expired_statuses
 from taxmate.billing.trial import ensure_company_trial
 

@@ -11,6 +11,7 @@ import { t } from "../i18n/strings";
 import GlobalSearch from "./GlobalSearch";
 import Notifications from "./Notifications";
 import UserMenu from "./UserMenu";
+import FlowChat from "./FlowChat";
 import CompanySwitcher from "./CompanySwitcher";
 import MobileNav, { useIsMobileShell } from "./MobileNav";
 import "../styles/phone-fixes.css";
@@ -272,6 +273,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="tright">
             <div className="tools">
               <CaptureDesk />
+              <FlowChat key={JSON.stringify([session.user, session.company])} />
               <Notifications />
             </div>
             <UserMenu />

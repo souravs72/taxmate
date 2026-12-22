@@ -10,18 +10,18 @@ from __future__ import annotations
 
 import unittest
 
+from taxmate.idp.masters import resolve_counterparty
 from taxmate.idp.parties import (
 	BUYER,
 	SELLER,
 	PrintedParty,
 	counterparty,
 	printed_parties,
-	same_name,
 	resolve_city_emirate,
+	same_name,
 	split_address,
 )
 from taxmate.idp.reconcile import INCLUSIVE, KEEP, can_be_inclusive, implied_rate, vat_decision, vat_matches
-from taxmate.idp.masters import resolve_counterparty
 from taxmate.tests.test_idp_desk import NAHAR_RECEIPT
 
 B2B_INVOICE = """
@@ -152,7 +152,9 @@ class TestResolveCounterparty(unittest.TestCase):
 
 	def test_a_party_the_read_named_is_kept(self):
 		# The letterhead parser may miss the buyer; a named party the read found stays.
-		ex = _extract("Sales Invoice", {"customer": "Desert Rose Cafe", "tax_id": "100555666700003"}, NAHAR_RECEIPT)
+		ex = _extract(
+			"Sales Invoice", {"customer": "Desert Rose Cafe", "tax_id": "100555666700003"}, NAHAR_RECEIPT
+		)
 		resolve_counterparty(ex, own=([], []))
 		header = ex["extracted_data"]["header"]
 		self.assertEqual(header["customer"], "Desert Rose Cafe")
@@ -165,7 +167,9 @@ class TestResolveCounterparty(unittest.TestCase):
 		self.assertEqual(ex["extracted_data"]["header"]["supplier"], "GULF LINE TRADING LLC")
 
 	def test_our_trn_is_dropped_even_when_the_read_party_is_kept(self):
-		ex = _extract("Sales Invoice", {"customer": "Desert Rose Cafe", "tax_id": "100111222300003"}, B2B_INVOICE)
+		ex = _extract(
+			"Sales Invoice", {"customer": "Desert Rose Cafe", "tax_id": "100111222300003"}, B2B_INVOICE
+		)
 		resolve_counterparty(ex, own=(["Gulf Line Trading LLC"], ["100111222300003"]))
 		header = ex["extracted_data"]["header"]
 		self.assertEqual(header["customer"], "Desert Rose Cafe")
@@ -178,7 +182,9 @@ class TestResolveCounterparty(unittest.TestCase):
 		self.assertNotIn("tax_id", ex["extracted_data"]["header"])
 
 	def test_only_our_company_printed_leaves_no_party(self):
-		ex = _extract("Sales Invoice", {"customer": "Gulf Line Trading LLC"}, "GULF LINE TRADING LLC\nTAX INVOICE\n")
+		ex = _extract(
+			"Sales Invoice", {"customer": "Gulf Line Trading LLC"}, "GULF LINE TRADING LLC\nTAX INVOICE\n"
+		)
 		resolve_counterparty(ex, own=(["Gulf Line Trading LLC"], []))
 		self.assertNotIn("customer", ex["extracted_data"]["header"])
 
@@ -234,11 +240,15 @@ class TestVatDecision(unittest.TestCase):
 		)
 
 	def test_small_printed_vat_still_counts(self):
-		self.assertEqual(vat_decision(line_total=0.50, draft_grand=0.53, printed_grand=0.50, printed_vat=0.02), INCLUSIVE)
+		self.assertEqual(
+			vat_decision(line_total=0.50, draft_grand=0.53, printed_grand=0.50, printed_vat=0.02), INCLUSIVE
+		)
 
 	def test_slip_without_vat_is_never_made_inclusive(self):
 		# Unregistered or zero-rated supplier: backing 5% out would invent input VAT.
-		self.assertEqual(vat_decision(line_total=100, draft_grand=105, printed_grand=100, printed_vat=0), KEEP)
+		self.assertEqual(
+			vat_decision(line_total=100, draft_grand=105, printed_grand=100, printed_vat=0), KEEP
+		)
 
 	def test_net_lines_matching_printed_total_are_kept(self):
 		self.assertEqual(vat_decision(line_total=6.19, draft_grand=6.50, printed_grand=6.50), KEEP)

@@ -28,12 +28,14 @@ TARGETS: tuple[dict[str, str | None], ...] = (
 
 # What the scan dialog offers. The other TARGETS stay available to IDP
 # tooling. A clerk scans a bill, a purchase, a quote, or a payment.
-SCAN_DOCTYPES: frozenset[str] = frozenset({
-	"Sales Invoice",
-	"Purchase Invoice",
-	"Quotation",
-	"Payment Entry",
-})
+SCAN_DOCTYPES: frozenset[str] = frozenset(
+	{
+		"Sales Invoice",
+		"Purchase Invoice",
+		"Quotation",
+		"Payment Entry",
+	}
+)
 
 # User-facing IDP jobs. Internal tools (ask_user, audit, validate,
 # read_attachment_more) are not jobs. create_master is not a job: the scan
@@ -575,9 +577,7 @@ _ERP_FILLED: frozenset[str] = _SYSTEM_GAPS | frozenset(
 # Currency and place of supply block the draft until filled. Submit stays off unless they ask.
 _WRITABLE: tuple[str, ...] = ("currency", "due_date", "cost_center", "vat_emirate")
 _SALES_EMIRATE: frozenset[str] = frozenset({"Sales Invoice", "Sales Order"})
-_SALES_PARTY: frozenset[str] = frozenset(
-	{"Sales Invoice", "Sales Order", "Quotation", "Delivery Note"}
-)
+_SALES_PARTY: frozenset[str] = frozenset({"Sales Invoice", "Sales Order", "Quotation", "Delivery Note"})
 EMIRATES: tuple[str, ...] = (
 	"Abu Dhabi",
 	"Ajman",
@@ -687,7 +687,11 @@ def writes_from_extract(
 		row: dict[str, Any] = {
 			"field": field,
 			"label_key": label_key_for(field),
-			"value": "" if raw in (None, "") else str(raw).strip().upper() if field == "currency" else str(raw),
+			"value": ""
+			if raw in (None, "")
+			else str(raw).strip().upper()
+			if field == "currency"
+			else str(raw),
 		}
 		if field == "vat_emirate":
 			row["options"] = list(EMIRATES)
@@ -759,7 +763,10 @@ def apply_writes(
 	tax = str(out.get("taxes_and_charges") or "").strip()
 	if tax:
 		import frappe
-		if not frappe.db.exists("Purchase Taxes and Charges Template", tax) and not frappe.db.exists("Sales Taxes and Charges Template", tax):
+
+		if not frappe.db.exists("Purchase Taxes and Charges Template", tax) and not frappe.db.exists(
+			"Sales Taxes and Charges Template", tax
+		):
 			out.pop("taxes_and_charges", None)
 	cost = str(out.get("cost_center") or default_cost_center or "").strip()
 	if cost:
@@ -837,7 +844,6 @@ def submit_requested(flag: str | None) -> bool:
 
 def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict[str, Any]:
 	"""Turn an IDP extract payload into the panel review. Draft save stays off until the map is valid."""
-	from taxmate.idp.provenance import derived_fields, derived_reasons
 	from taxmate.idp.masters import (
 		build_proposals,
 		release_address_links,
@@ -845,6 +851,7 @@ def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict
 		scope_extract_to_company,
 		split_missing,
 	)
+	from taxmate.idp.provenance import derived_fields, derived_reasons
 
 	if not extracted.get("success"):
 		# Hint is a separate key so the SPA shows one clear line (not a duplicate).
@@ -895,7 +902,12 @@ def review_from_extract(extracted: dict[str, Any], *, route: str | None) -> dict
 	gaps = gaps_from_validation(validation, doctype, proposals=proposals) if not blocked else []
 	writes = writes_from_extract(raw_header, validation, doctype=doctype) if not blocked else []
 	has_blockers = bool(blocked)
-	can_save = not has_blockers and bool(header) and not gaps and not _unexplained(validation, doctype, proposals=proposals)
+	can_save = (
+		not has_blockers
+		and bool(header)
+		and not gaps
+		and not _unexplained(validation, doctype, proposals=proposals)
+	)
 	error_key = None
 	detail = None
 	if has_blockers:

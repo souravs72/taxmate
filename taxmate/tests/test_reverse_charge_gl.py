@@ -49,9 +49,7 @@ class TestReverseChargePurchaseInvoice(FrappeTestCase):
 	def test_submit_balances_when_system_country_is_empty(self):
 		company = frappe.db.get_value("Company", {"country": "United Arab Emirates"}, "name")
 		supplier = frappe.db.get_value("Supplier", {"disabled": 0}, "name")
-		item = frappe.db.get_value(
-			"Item", {"disabled": 0, "is_stock_item": 0, "is_fixed_asset": 0}, "name"
-		)
+		item = frappe.db.get_value("Item", {"disabled": 0, "is_stock_item": 0, "is_fixed_asset": 0}, "name")
 		template = (
 			frappe.db.get_value(
 				"Purchase Taxes and Charges Template",

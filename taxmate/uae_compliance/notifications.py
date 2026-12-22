@@ -80,8 +80,7 @@ def _remind_esr_filings() -> None:
 
 def ubo_reminder_text(status, company) -> str:
 	return _(
-		"UBO change reporting is {0} for {1}. Review the Change Log and report to your "
-		"licensing authority."
+		"UBO change reporting is {0} for {1}. Review the Change Log and report to your licensing authority."
 	).format(_(status), company)
 
 

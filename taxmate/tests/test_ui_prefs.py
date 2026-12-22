@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from taxmate.api.ui_prefs import spa_lang_from_user, spa_theme_from_desk, desk_theme_from_spa
+from taxmate.api.ui_prefs import desk_theme_from_spa, spa_lang_from_user, spa_theme_from_desk
 
 
 class TestUiPrefsMap(unittest.TestCase):

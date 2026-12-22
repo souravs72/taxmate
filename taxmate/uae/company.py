@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import frappe
 
+from taxmate.setup.company_owner import validate_company_owner
 from taxmate.uae.constants import UAE_COUNTRY
 from taxmate.uae.setup import ensure_company_uae_ready
 from taxmate.uae.validation import validate_company_trn
-from taxmate.setup.company_owner import validate_company_owner
 
 
 def after_insert(doc, method=None):

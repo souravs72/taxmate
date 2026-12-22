@@ -48,7 +48,10 @@ def activate_subscription(
 	existing_end = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "current_period_end")
 	existing_status = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "status")
 	# Idempotent: same SI already linked
-	if sales_invoice and frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "last_sales_invoice") == sales_invoice:
+	if (
+		sales_invoice
+		and frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "last_sales_invoice") == sales_invoice
+	):
 		return name
 	# Already active covering today with same plan/cycle — extend from current end if renewing same invoice not set
 	values = {

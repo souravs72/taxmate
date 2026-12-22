@@ -78,7 +78,9 @@ _DOC_TITLE_RE = re.compile(
 # Greeting lines above a till-slip letterhead are not the shop's name.
 _GREETING_RE = re.compile(r"^\W*(?:WELCOME(?:\s+TO)?|THANK\s+YOU|THANKS)\b\W*$", re.IGNORECASE)
 # "Customer: CASH" on a till slip names no buyer.
-_WALK_IN_RE = re.compile(r"^\W*(?:cash(?:\s+customer)?|walk[\s-]*in(?:\s+customer)?|counter\s+sale)\W*$", re.IGNORECASE)
+_WALK_IN_RE = re.compile(
+	r"^\W*(?:cash(?:\s+customer)?|walk[\s-]*in(?:\s+customer)?|counter\s+sale)\W*$", re.IGNORECASE
+)
 _ADDRESS_WORD_RE = re.compile(
 	r"\b(?:shop|office|flat|unit|suite|floor|bldg|building|tower|plaza|centre|center|mall|"
 	r"street|st\.?|road|rd\.?|avenue|ave|p\.?\s*o\.?\s*box|po\s*box|plot|block|warehouse|"
@@ -86,7 +88,9 @@ _ADDRESS_WORD_RE = re.compile(
 	re.IGNORECASE,
 )
 _COUNTRY_TOKENS = frozenset({"uae", "u.a.e", "u a e", "united arab emirates"})
-_TABLE_HEAD_RE = re.compile(r"\b(?:Qty|Quantity|Description|Item\s*Code|Invoice\s*(?:No|Date|#)|Date)\b", re.IGNORECASE)
+_TABLE_HEAD_RE = re.compile(
+	r"\b(?:Qty|Quantity|Description|Item\s*Code|Invoice\s*(?:No|Date|#)|Date)\b", re.IGNORECASE
+)
 # A letterhead is a handful of lines; anything longer is not a header block.
 _MAX_BLOCK = 10
 _BUYER_BLOCK = 6
@@ -122,7 +126,9 @@ def same_name(left: str, right: str) -> bool:
 
 	def key(text: str) -> str:
 		text = re.sub(r"[^a-z0-9 ]", " ", str(text or "").lower())
-		text = re.sub(r"\b(?:llc|l l c|fze|fzco|fz llc|co|company|est|establishment|ltd|limited|the)\b", " ", text)
+		text = re.sub(
+			r"\b(?:llc|l l c|fze|fzco|fz llc|co|company|est|establishment|ltd|limited|the)\b", " ", text
+		)
 		return re.sub(r"\s+", " ", text).strip()
 
 	a, b = key(left), key(right)
@@ -186,7 +192,10 @@ def split_address(lines: list[str]) -> tuple[str, str, str, str]:
 	for part in parts:
 		bare = re.sub(r"[^a-z. ]", "", part.lower()).strip()
 		found = emirate_in(part)
-		if found and len(re.sub(r"[^a-z]", "", part.lower())) <= len(re.sub(r"[^a-z]", "", found.lower())) + 6:
+		if (
+			found
+			and len(re.sub(r"[^a-z]", "", part.lower())) <= len(re.sub(r"[^a-z]", "", found.lower())) + 6
+		):
 			emirate = emirate or found
 			continue
 		if bare in _COUNTRY_TOKENS:
@@ -265,7 +274,12 @@ def _blocks(body: str) -> tuple[list[str], list[str]]:
 		if rest:
 			buyer.append(rest)
 		for follow in lines[index + 1 :]:
-			if not follow or len(buyer) >= _BUYER_BLOCK or _DOC_TITLE_RE.match(follow) or _TABLE_HEAD_RE.search(follow):
+			if (
+				not follow
+				or len(buyer) >= _BUYER_BLOCK
+				or _DOC_TITLE_RE.match(follow)
+				or _TABLE_HEAD_RE.search(follow)
+			):
 				break
 			buyer.append(follow)
 		break

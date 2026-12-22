@@ -73,9 +73,7 @@ def map_from_extraction(
 			mapped = None
 
 	if mapped is None:
-		mapped = FieldMapper().map_fields(
-			extraction, target, company=company, source_lang=language
-		)
+		mapped = FieldMapper().map_fields(extraction, target, company=company, source_lang=language)
 
 	schema_result = validate_schema(mapped, company)
 	biz_warnings = validate_business_rules(mapped, company)
@@ -153,6 +151,7 @@ def read_once(
 ) -> dict[str, Any]:
 	from idp.core.exceptions import SecurityError
 	from idp.core.security import assert_safe_file_url
+
 	from taxmate.idp.post_map import file_gate
 
 	try:

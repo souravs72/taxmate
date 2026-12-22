@@ -2,6 +2,7 @@
 
 import unittest
 
+from taxmate.uae.setup import vat_category_for_item_tax_title
 from taxmate.uae_vat.utils.place_of_supply import (
 	designated_zone_fz_guidance,
 	designated_zone_guidance,
@@ -15,7 +16,6 @@ from taxmate.uae_vat.utils.recoverability import (
 	recovery_percent_for_template,
 	standard_rated_vat,
 )
-from taxmate.uae.setup import vat_category_for_item_tax_title
 from taxmate.uae_vat.utils.vat_201 import include_in_box_9
 
 

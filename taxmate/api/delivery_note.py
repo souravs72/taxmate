@@ -37,12 +37,7 @@ def make_sales_invoice(source_name: str) -> dict[str, Any]:
 	# Desk's button: not a return, not closed, not fully returned, not already billed,
 	# and not a note that was raised from a sales invoice.
 	from_invoice = any(row.get("against_sales_invoice") for row in (doc.items or []))
-	if (
-		cint(doc.is_return)
-		or doc.status == "Closed"
-		or flt(doc.per_returned) == 100
-		or from_invoice
-	):
+	if cint(doc.is_return) or doc.status == "Closed" or flt(doc.per_returned) == 100 or from_invoice:
 		frappe.throw(
 			_("Nothing left on {0} to put on a {1}.").format(name, _("Sales Invoice")),
 			title=_("Already Complete"),
@@ -87,9 +82,7 @@ def make_return(source_name: str) -> dict:
 
 	from taxmate.utils.erp_mapper import load_erp
 
-	erp_make_sales_return = load_erp(
-		"erpnext.stock.doctype.delivery_note.delivery_note", "make_sales_return"
-	)
+	erp_make_sales_return = load_erp("erpnext.stock.doctype.delivery_note.delivery_note", "make_sales_return")
 
 	return _as_data(erp_make_sales_return(name))
 

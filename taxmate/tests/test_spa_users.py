@@ -90,9 +90,7 @@ class TestSpaUsers(FrappeTestCase):
 	def _delete(self, name: str) -> None:
 		if name and frappe.db.exists("User", name):
 			# Clear company owner link if this user is primary owner.
-			for company in frappe.get_all(
-				"Company", filters={OWNER_FIELD: name}, pluck="name"
-			):
+			for company in frappe.get_all("Company", filters={OWNER_FIELD: name}, pluck="name"):
 				frappe.db.set_value("Company", company, OWNER_FIELD, None, update_modified=False)
 			frappe.db.delete("User Permission", {"user": name})
 			frappe.delete_doc("User", name, force=True, ignore_permissions=True)
@@ -102,7 +100,6 @@ class TestSpaUsers(FrappeTestCase):
 		self.assertTrue(session.get("is_app_provider"))
 		self.assertFalse(session.get("spa_roles"))
 		self.assertIn(session.get("spa_role"), (None, "", False))
-
 
 	def test_administrator_cannot_invite(self):
 		frappe.set_user("Administrator")
@@ -326,7 +323,7 @@ class TestSpaUsers(FrappeTestCase):
 				set_user_role(user=user.name, spa_role="clerk")
 			with self.assertRaises(frappe.PermissionError):
 				set_user_enabled(user=user.name, enabled=0)
-			owner = self._act_as_company_owner()
+			self._act_as_company_owner()
 			with self.assertRaises(frappe.PermissionError):
 				set_user_role(user=user.name, spa_role="clerk")
 			names = {row["name"] for row in list_users()}
@@ -535,7 +532,7 @@ class TestSpaUsers(FrappeTestCase):
 		)
 		try:
 			frappe.set_user("Administrator")
-			owner2 = self._act_as_company_owner(second)
+			self._act_as_company_owner(second)
 			again = invite_user(
 				email=created["name"],
 				first_name="TaxMate",
@@ -603,7 +600,6 @@ class TestSpaUsers(FrappeTestCase):
 			self._delete(home["name"])
 			self._delete(other["name"])
 			self._delete(other_owner["name"])
-
 
 	def test_accountant_team_list_follows_active_company(self):
 		"""Multi-company accountant sees only the active company's roster."""
@@ -753,12 +749,8 @@ class TestSpaUsers(FrappeTestCase):
 				limit_page_length=50,
 			)
 			self.assertTrue(all(not row.custom_company or row.custom_company == second for row in items))
-			self.assertFalse(
-				has_permission(frappe._dict(doctype="Sales Invoice", company=first), "read")
-			)
-			self.assertTrue(
-				has_permission(frappe._dict(doctype="Sales Invoice", company=second), "read")
-			)
+			self.assertFalse(has_permission(frappe._dict(doctype="Sales Invoice", company=first), "read"))
+			self.assertTrue(has_permission(frappe._dict(doctype="Sales Invoice", company=second), "read"))
 			self.assertFalse(has_permission(frappe._dict(doctype="Customer", custom_company=None), "read"))
 		finally:
 			frappe.set_user("Administrator")

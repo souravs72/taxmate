@@ -190,9 +190,9 @@ def scope_to_active_company(doctype: str, filters=None, or_filters=None):
 
 	# Soft masters / optional company Links keep untagged rows.
 	# Strict masters (Address, Contact, Customer, Supplier) always equality-filter.
-	use_soft = (soft_company_scoped(doctype) or (owning is not None and not owning[1])) and not strict_company_scoped(
-		doctype
-	)
+	use_soft = (
+		soft_company_scoped(doctype) or (owning is not None and not owning[1])
+	) and not strict_company_scoped(doctype)
 	if use_soft:
 		soft_or = [
 			[company_field, "=", company],
@@ -987,7 +987,6 @@ def get_versions(doctype: str, name: str, limit: int = 50) -> dict[str, Any]:
 		frappe.throw(_("Document {0} {1} not found").format(doctype, name), frappe.DoesNotExistError)
 	if not frappe.has_permission(doctype, "read", doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
 
 	meta = frappe.get_meta(doctype)
 	limit = min(max(cint(limit), 1), _VERSION_LIMIT_MAX)

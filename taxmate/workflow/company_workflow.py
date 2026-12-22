@@ -17,6 +17,7 @@ TaxMate provides multi-entity workflow isolation:
 from __future__ import annotations
 
 from typing import Any
+
 import frappe
 from frappe.utils import cint
 
@@ -113,8 +114,8 @@ def install_workflow_patch() -> None:
 	"""Patch Frappe workflow functions so standard document operations use company workflows."""
 	global _ORIGINAL_GET_WORKFLOW_NAME, _ORIGINAL_META_GET_WORKFLOW
 
-	import frappe.model.workflow
 	import frappe.model.meta
+	import frappe.model.workflow
 
 	if _ORIGINAL_GET_WORKFLOW_NAME is None:
 		_ORIGINAL_GET_WORKFLOW_NAME = frappe.model.workflow.get_workflow_name

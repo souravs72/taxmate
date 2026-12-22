@@ -151,7 +151,5 @@ def attach_confidence(extracted: dict[str, Any]) -> dict[str, Any]:
 	flags = [f"{k}:{v['flag']}" for k, v in scores.items() if v.get("flag")]
 	if flags:
 		warnings = (extracted.get("validation") or {}).setdefault("warnings", [])
-		warnings.append(
-			{"field": "", "message": "uae_checks:" + ",".join(flags), "severity": "warning"}
-		)
+		warnings.append({"field": "", "message": "uae_checks:" + ",".join(flags), "severity": "warning"})
 	return extracted

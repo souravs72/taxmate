@@ -130,9 +130,7 @@ def principal_trn_validation_messages(
 	if not value:
 		return [_("Disclosed-agent invoices require the principal TRN (BTAE-14).")]
 	if not is_valid_uae_trn(value):
-		return [
-			_("Principal TRN must be 15 digits, starting with 1 and ending with 03 (IBR-132-AE).")
-		]
+		return [_("Principal TRN must be 15 digits, starting with 1 and ending with 03 (IBR-132-AE).")]
 	if seller_trn and value == str(seller_trn).strip():
 		return [_("Principal TRN must differ from the seller TRN (IBR-176-AE).")]
 	return []
@@ -140,9 +138,7 @@ def principal_trn_validation_messages(
 
 def licence_authority_validation_messages(party_label: str, party: dict[str, Any], rule: str) -> list[str]:
 	"""IBR-172-AE / IBR-191-AE: a trade licence needs the issuing authority name."""
-	legal_id = (
-		party.get("legal_registration_identifier") or party.get("trade_license_number") or ""
-	).strip()
+	legal_id = (party.get("legal_registration_identifier") or party.get("trade_license_number") or "").strip()
 	if not legal_id:
 		return []
 	kind = (party.get("legal_registration_identifier_type") or "").strip()
@@ -916,12 +912,8 @@ class UAETransactionData:
 				)
 
 		self.errors.extend(buyer_fz_validation_messages(flags, customer.get("fz_beneficiary_id")))
-		self.errors.extend(
-			licence_authority_validation_messages(_("Company"), supplier, "IBR-172-AE")
-		)
-		self.errors.extend(
-			licence_authority_validation_messages(_("Customer"), customer, "IBR-191-AE")
-		)
+		self.errors.extend(licence_authority_validation_messages(_("Company"), supplier, "IBR-172-AE"))
+		self.errors.extend(licence_authority_validation_messages(_("Customer"), customer, "IBR-191-AE"))
 
 		if self.doc.get("is_return") and not customer["trade_license_number"] and not customer["trn"]:
 			self.errors.append(_("Customer legal identifier is mandatory for Credit Notes (IBR-136-ae)."))

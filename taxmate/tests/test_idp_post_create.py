@@ -164,7 +164,10 @@ class TestPartyRecordTenancy(IntegrationTestCase):
 		from taxmate.uae.validation import assign_address_contact_company
 
 		rows = frappe.get_all(
-			"Supplier", filters={"custom_company": ["is", "set"]}, fields=["name", "custom_company"], limit=200
+			"Supplier",
+			filters={"custom_company": ["is", "set"]},
+			fields=["name", "custom_company"],
+			limit=200,
 		)
 		companies = {row.custom_company for row in rows}
 		if len(companies) < 2:
@@ -188,7 +191,10 @@ class TestPartyRecordTenancy(IntegrationTestCase):
 		from taxmate.uae.validation import assign_address_contact_company
 
 		rows = frappe.get_all(
-			"Supplier", filters={"custom_company": ["is", "set"]}, fields=["name", "custom_company"], limit=200
+			"Supplier",
+			filters={"custom_company": ["is", "set"]},
+			fields=["name", "custom_company"],
+			limit=200,
 		)
 		by_company: dict[str, str] = {}
 		for row in rows:
@@ -226,7 +232,9 @@ class TestPartyRecordTenancy(IntegrationTestCase):
 	def test_saved_untagged_address_stays_denied(self):
 		from taxmate.uae.permissions import has_permission
 
-		supplier = frappe.get_all("Supplier", filters={"custom_company": ["is", "set"]}, pluck="name", limit=1)
+		supplier = frappe.get_all(
+			"Supplier", filters={"custom_company": ["is", "set"]}, pluck="name", limit=1
+		)
 		if not supplier:
 			self.skipTest("no tagged supplier")
 		doc = frappe.get_doc(
@@ -245,7 +253,10 @@ class TestPartyRecordTenancy(IntegrationTestCase):
 		from taxmate.uae.validation import assign_address_contact_company
 
 		rows = frappe.get_all(
-			"Supplier", filters={"custom_company": ["is", "set"]}, fields=["name", "custom_company"], limit=200
+			"Supplier",
+			filters={"custom_company": ["is", "set"]},
+			fields=["name", "custom_company"],
+			limit=200,
 		)
 		mine = next((r for r in rows if r.custom_company == COMPANY), None)
 		theirs = next((r for r in rows if r.custom_company != COMPANY), None)
@@ -341,4 +352,3 @@ class TestReadAccess(IntegrationTestCase):
 
 		with self.assertRaises(frappe.PermissionError):
 			party_links.get("Supplier", "NO-SUCH-SUPPLIER-XYZ")
-

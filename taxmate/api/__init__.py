@@ -289,14 +289,23 @@ def get_catalog() -> dict[str, Any]:
 			{"name": "make_delivery_note", "method": "taxmate.api.sales_order.make_delivery_note"},
 			{"name": "make_sales_invoice", "method": "taxmate.api.sales_order.make_sales_invoice"},
 			{"name": "make_sales_order_pick_list", "method": "taxmate.api.sales_order.make_pick_list"},
-			{"name": "make_sales_order_material_request", "method": "taxmate.api.sales_order.make_material_request"},
+			{
+				"name": "make_sales_order_material_request",
+				"method": "taxmate.api.sales_order.make_material_request",
+			},
 			{"name": "make_sales_order_work_orders", "method": "taxmate.api.sales_order.make_work_orders"},
-			{"name": "sales_order_work_order_items", "method": "taxmate.api.sales_order.get_work_order_items"},
+			{
+				"name": "sales_order_work_order_items",
+				"method": "taxmate.api.sales_order.get_work_order_items",
+			},
 			{"name": "set_sales_order_status", "method": "taxmate.api.sales_order.set_status"},
 			{"name": "make_purchase_receipt", "method": "taxmate.api.purchase_order.make_purchase_receipt"},
 			{"name": "make_purchase_invoice", "method": "taxmate.api.purchase_order.make_purchase_invoice"},
 			{"name": "set_purchase_order_status", "method": "taxmate.api.purchase_order.set_status"},
-			{"name": "update_dropship_received_qty", "method": "taxmate.api.purchase_order.update_dropship_received_qty"},
+			{
+				"name": "update_dropship_received_qty",
+				"method": "taxmate.api.purchase_order.update_dropship_received_qty",
+			},
 			{"name": "set_purchase_receipt_status", "method": "taxmate.api.purchase_receipt.set_status"},
 			{"name": "make_dn_sales_invoice", "method": "taxmate.api.delivery_note.make_sales_invoice"},
 			{"name": "make_si_delivery_note", "method": "taxmate.api.delivery_note.make_from_sales_invoice"},
@@ -317,28 +326,73 @@ def get_catalog() -> dict[str, Any]:
 			{"name": "quotation_sales_order_allowed", "method": "taxmate.api.quotation.sales_order_allowed"},
 			{"name": "make_customer_quotation", "method": "taxmate.api.quotation.make_from_customer"},
 			{"name": "make_lead_quotation", "method": "taxmate.api.lead.make_quotation"},
-			{"name": "make_supplier_quotation_quotation", "method": "taxmate.api.supplier_quotation.make_quotation"},
-			{"name": "make_mr_supplier_quotation", "method": "taxmate.api.material_request.make_supplier_quotation"},
+			{
+				"name": "make_supplier_quotation_quotation",
+				"method": "taxmate.api.supplier_quotation.make_quotation",
+			},
+			{
+				"name": "make_mr_supplier_quotation",
+				"method": "taxmate.api.material_request.make_supplier_quotation",
+			},
 			{"name": "make_mr_pick_list", "method": "taxmate.api.material_request.make_pick_list"},
 			{"name": "make_mr_work_orders", "method": "taxmate.api.material_request.raise_work_orders"},
 			{"name": "set_material_request_status", "method": "taxmate.api.material_request.set_status"},
 			{"name": "update_items", "method": "taxmate.api.accounts.update_items"},
 			{"name": "can_update_items", "method": "taxmate.api.accounts.can_update_items"},
-			{"name": "make_opportunity_from_customer", "method": "taxmate.api.linked_docs.make_opportunity_from_customer"},
-			{"name": "make_opportunity_from_lead", "method": "taxmate.api.linked_docs.make_opportunity_from_lead"},
-			{"name": "make_quotation_from_opportunity", "method": "taxmate.api.linked_docs.make_quotation_from_opportunity"},
-			{"name": "make_supplier_quotation_from_opportunity", "method": "taxmate.api.linked_docs.make_supplier_quotation_from_opportunity"},
-			{"name": "make_rfq_from_opportunity", "method": "taxmate.api.linked_docs.make_rfq_from_opportunity"},
-			{"name": "make_rfq_from_material_request", "method": "taxmate.api.linked_docs.make_rfq_from_material_request"},
+			{
+				"name": "make_opportunity_from_customer",
+				"method": "taxmate.api.linked_docs.make_opportunity_from_customer",
+			},
+			{
+				"name": "make_opportunity_from_lead",
+				"method": "taxmate.api.linked_docs.make_opportunity_from_lead",
+			},
+			{
+				"name": "make_quotation_from_opportunity",
+				"method": "taxmate.api.linked_docs.make_quotation_from_opportunity",
+			},
+			{
+				"name": "make_supplier_quotation_from_opportunity",
+				"method": "taxmate.api.linked_docs.make_supplier_quotation_from_opportunity",
+			},
+			{
+				"name": "make_rfq_from_opportunity",
+				"method": "taxmate.api.linked_docs.make_rfq_from_opportunity",
+			},
+			{
+				"name": "make_rfq_from_material_request",
+				"method": "taxmate.api.linked_docs.make_rfq_from_material_request",
+			},
 			{"name": "make_supplier_rfq", "method": "taxmate.api.linked_docs.make_supplier_rfq"},
-			{"name": "make_supplier_quotation_from_rfq", "method": "taxmate.api.linked_docs.make_supplier_quotation_from_rfq"},
-			{"name": "make_shipment_from_delivery_note", "method": "taxmate.api.linked_docs.make_shipment_from_delivery_note"},
-			{"name": "make_installation_note_from_delivery_note", "method": "taxmate.api.linked_docs.make_installation_note_from_delivery_note"},
-			{"name": "make_delivery_trip_from_delivery_note", "method": "taxmate.api.linked_docs.make_delivery_trip_from_delivery_note"},
+			{
+				"name": "make_supplier_quotation_from_rfq",
+				"method": "taxmate.api.linked_docs.make_supplier_quotation_from_rfq",
+			},
+			{
+				"name": "make_shipment_from_delivery_note",
+				"method": "taxmate.api.linked_docs.make_shipment_from_delivery_note",
+			},
+			{
+				"name": "make_installation_note_from_delivery_note",
+				"method": "taxmate.api.linked_docs.make_installation_note_from_delivery_note",
+			},
+			{
+				"name": "make_delivery_trip_from_delivery_note",
+				"method": "taxmate.api.linked_docs.make_delivery_trip_from_delivery_note",
+			},
 			{"name": "make_payment_request", "method": "taxmate.api.linked_docs.make_payment_request"},
-			{"name": "make_payment_entry_from_request", "method": "taxmate.api.linked_docs.make_payment_entry_from_request"},
-			{"name": "make_subcontracting_order", "method": "taxmate.api.linked_docs.make_subcontracting_order_from_purchase_order"},
-			{"name": "make_subcontracting_inward_order", "method": "taxmate.api.linked_docs.make_subcontracting_inward_from_sales_order"},
+			{
+				"name": "make_payment_entry_from_request",
+				"method": "taxmate.api.linked_docs.make_payment_entry_from_request",
+			},
+			{
+				"name": "make_subcontracting_order",
+				"method": "taxmate.api.linked_docs.make_subcontracting_order_from_purchase_order",
+			},
+			{
+				"name": "make_subcontracting_inward_order",
+				"method": "taxmate.api.linked_docs.make_subcontracting_inward_from_sales_order",
+			},
 			{"name": "make_mr_purchase_order", "method": "taxmate.api.material_request.make_purchase_order"},
 			{
 				"name": "mr_item_default_suppliers",
@@ -458,11 +512,13 @@ def get_session() -> dict[str, Any]:
 		)
 
 	provider = is_app_provider()
+	from taxmate.api.client_support import available as support_available
 	from taxmate.api.ui_prefs import read_ui_prefs
 
 	prefs = read_ui_prefs()
 	from taxmate.billing.entitlement import session_billing
 
+	billing = session_billing(company)
 	return {
 		"user": frappe.session.user,
 		"full_name": frappe.utils.get_fullname(frappe.session.user),
@@ -474,7 +530,8 @@ def get_session() -> dict[str, Any]:
 		"spa_roles": spa_roles_of(),
 		"extra_roles": addon_roles_of(),
 		"is_app_provider": provider,
-		"billing": session_billing(company),
+		"client_support": billing["can_access"] and support_available(company),
+		"billing": billing,
 		# The SITE's today, not the browser's. Anything date-driven in the UI
 		# -- most of all whether an invoice is overdue -- has to agree with the
 		# server, and a viewer outside Asia/Dubai is a day off for part of it.

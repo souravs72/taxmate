@@ -547,7 +547,6 @@ def onboard_company_owner(
 	return row
 
 
-
 def _as_profile(user: str) -> dict[str, Any]:
 	doc = frappe.get_doc("User", user)
 	roles = spa_roles_of(doc.name)
