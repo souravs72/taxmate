@@ -630,7 +630,10 @@ class TestPurchaseReturnTotals(FrappeTestCase):
 
 		self.assertEqual(flt(doc.items[0].received_qty), flt(received))
 		self.assertAlmostEqual(flt(doc.items[0].amount), flt(partial * flt(row.get("rate"))), places=2)
-		self.assertLess(abs(flt(doc.grand_total)), abs(flt(frappe.db.get_value("Purchase Receipt", source_name, "grand_total"))))
+		self.assertLess(
+			abs(flt(doc.grand_total)),
+			abs(flt(frappe.db.get_value("Purchase Receipt", source_name, "grand_total"))),
+		)
 
 		order_after = frappe.db.get_value(
 			"Purchase Order Item",
@@ -639,5 +642,9 @@ class TestPurchaseReturnTotals(FrappeTestCase):
 			as_dict=True,
 		)
 		self.assertAlmostEqual(flt(order_after.amount), flt(order_before.amount), places=2)
-		self.assertAlmostEqual(flt(order_after.received_qty), flt(order_before.received_qty) + flt(received), places=3)
-		self.assertAlmostEqual(flt(order_after.returned_qty), flt(order_before.returned_qty) + abs(flt(partial)), places=3)
+		self.assertAlmostEqual(
+			flt(order_after.received_qty), flt(order_before.received_qty) + flt(received), places=3
+		)
+		self.assertAlmostEqual(
+			flt(order_after.returned_qty), flt(order_before.returned_qty) + abs(flt(partial)), places=3
+		)

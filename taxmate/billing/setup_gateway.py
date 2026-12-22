@@ -17,7 +17,6 @@ from frappe.utils import get_url
 
 from taxmate.billing.entitlement import billing_company, billing_enabled
 
-
 GATEWAY_NAME = "TaxMate"
 GATEWAY = f"Stripe-{GATEWAY_NAME}"
 DEFAULT_REDIRECT = "/taxmate/billing/success"
@@ -57,17 +56,11 @@ def status() -> dict[str, Any]:
 		"payment_gateway": GATEWAY if pg else None,
 		"payment_gateway_account": pga_row,
 		"default_bank_account": bank,
-		"redirect_url": frappe.db.get_value("Stripe Settings", GATEWAY_NAME, "redirect_url") if stripe else None,
+		"redirect_url": frappe.db.get_value("Stripe Settings", GATEWAY_NAME, "redirect_url")
+		if stripe
+		else None,
 		"site_url": get_url(),
-		"ready": bool(
-			billing_enabled()
-			and op
-			and pk
-			and sk
-			and pg
-			and pga_row
-			and bank
-		),
+		"ready": bool(billing_enabled() and op and pk and sk and pg and pga_row and bank),
 		"missing": _missing(billing_enabled(), op, pk, sk, pg, pga_row, bank),
 	}
 

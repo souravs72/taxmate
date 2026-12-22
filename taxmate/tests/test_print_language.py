@@ -209,7 +209,9 @@ class TestArabicPrint(FrappeTestCase):
 			period_end="2026-03-31",
 			filing_due_date="2026-04-28",
 			boxes=[
-				frappe._dict(box_no="1a", legend="Standard rated supplies in Abu Dhabi", amount=46200, vat_amount=2310),
+				frappe._dict(
+					box_no="1a", legend="Standard rated supplies in Abu Dhabi", amount=46200, vat_amount=2310
+				),
 			],
 		)
 		vat.get_formatted = lambda field: getattr(vat, field)

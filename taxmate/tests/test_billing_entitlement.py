@@ -5,8 +5,8 @@ Run: bench --site taxmate.site run-tests --module taxmate.tests.test_billing_ent
 
 from __future__ import annotations
 
-import uuid
 import unittest
+import uuid
 
 import frappe
 from frappe.utils import add_days, today

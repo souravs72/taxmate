@@ -48,7 +48,9 @@ class TestNotificationInbox(FrappeTestCase):
 		).insert(ignore_permissions=True)
 		return email
 
-	def _log(self, user: str, subject: str, document_type: str | None = None, document_name: str | None = None):
+	def _log(
+		self, user: str, subject: str, document_type: str | None = None, document_name: str | None = None
+	):
 		doc = frappe.get_doc(
 			{
 				"doctype": "Notification Log",

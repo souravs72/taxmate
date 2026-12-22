@@ -297,12 +297,10 @@ PURCHASE_INVOICE_E_INVOICE_FIELDS = [
 		"fieldtype": "Data",
 		"insert_after": "uae_transaction_type_code",
 		"depends_on": (
-			"eval:doc.uae_submit_to_fta && "
-			'(doc.uae_transaction_type_code || "").charAt(5) == "1"'
+			'eval:doc.uae_submit_to_fta && (doc.uae_transaction_type_code || "").charAt(5) == "1"'
 		),
 		"mandatory_depends_on": (
-			"eval:doc.uae_submit_to_fta && "
-			'(doc.uae_transaction_type_code || "").charAt(5) == "1"'
+			'eval:doc.uae_submit_to_fta && (doc.uae_transaction_type_code || "").charAt(5) == "1"'
 		),
 		"description": (
 			"BTAE-14. UAE TRN of the principal on a disclosed-agent invoice. "

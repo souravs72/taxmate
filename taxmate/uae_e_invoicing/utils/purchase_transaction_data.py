@@ -137,12 +137,8 @@ class UAEPurchaseTransactionData(UAETransactionData):
 		self.errors.extend(
 			buyer_fz_validation_messages(self.get_transaction_flags(), customer.get("fz_beneficiary_id"))
 		)
-		self.errors.extend(
-			licence_authority_validation_messages(_("Supplier"), supplier, "IBR-172-AE")
-		)
-		self.errors.extend(
-			licence_authority_validation_messages(_("Company"), customer, "IBR-191-AE")
-		)
+		self.errors.extend(licence_authority_validation_messages(_("Supplier"), supplier, "IBR-172-AE"))
+		self.errors.extend(licence_authority_validation_messages(_("Company"), customer, "IBR-191-AE"))
 
 	def _check_credit_note(self):
 		if not self.doc.get("is_return"):

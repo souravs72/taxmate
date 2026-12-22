@@ -87,9 +87,7 @@ def sales_order_allowed(name: str) -> dict[str, int]:
 		"Selling Settings", "allow_sales_order_creation_for_expired_quotation"
 	):
 		valid_till = getdate(doc.valid_till) if doc.valid_till else None
-		if valid_till and (
-			valid_till < getdate(doc.transaction_date) or valid_till < getdate(nowdate())
-		):
+		if valid_till and (valid_till < getdate(doc.transaction_date) or valid_till < getdate(nowdate())):
 			return {"allowed": 0}
 	return {"allowed": 1}
 

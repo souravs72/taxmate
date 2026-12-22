@@ -136,7 +136,9 @@ def validate_sales_order(doc, on_submit: bool = False) -> None:
 				frappe.throw(message, title=_("Place of Supply"))
 			frappe.msgprint(message, title=_("Place of Supply"), indicator="orange", alert=True)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Customer",
@@ -160,7 +162,9 @@ def validate_delivery_note(doc, on_submit: bool = False) -> None:
 				title=_("Place of Supply"),
 			)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Customer",
@@ -201,7 +205,9 @@ def validate_purchase_order(doc, on_submit: bool = False) -> None:
 		return
 	stamp_vat_emirate(doc)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Supplier", doc.get("supplier"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Supplier", doc.get("supplier"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Supplier",

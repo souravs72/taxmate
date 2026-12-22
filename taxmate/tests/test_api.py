@@ -13,9 +13,19 @@ from frappe.tests.utils import FrappeTestCase
 
 from taxmate.api import get_catalog, get_session
 from taxmate.api.dashboard import get_home
-from taxmate.api.reports import list_reports
 from taxmate.api.list_view import list_view_spec
-from taxmate.api.resource import bulk_delete, delete, get, get_list, get_meta, get_versions, insert, is_allowed_doctype, save
+from taxmate.api.reports import list_reports
+from taxmate.api.resource import (
+	bulk_delete,
+	delete,
+	get,
+	get_list,
+	get_meta,
+	get_versions,
+	insert,
+	is_allowed_doctype,
+	save,
+)
 
 
 class TestApiAllowlist(unittest.TestCase):
@@ -221,7 +231,6 @@ class TestApiResource(FrappeTestCase):
 
 		delete("ToDo", created["name"])
 		self.assertFalse(frappe.db.exists("ToDo", created["name"]))
-
 
 	def test_draft_purchase_invoice_delete_and_bulk(self):
 		from taxmate.api.workflow import submit
@@ -2198,6 +2207,7 @@ class TestCompanySettingsWrite(FrappeTestCase):
 		addrs = list_company_addresses(company)
 		self.assertIsInstance(addrs, list)
 
+
 class TestUaeTaxSettingsApi(FrappeTestCase):
 	"""SPA E-Invoice ASP page: get/save without leaking password values."""
 
@@ -2228,12 +2238,11 @@ class TestUaeTaxSettingsApi(FrappeTestCase):
 		)
 		self.assertEqual(int(saved.get("sla_days")), new_sla)
 		self.assertEqual(saved.get("asp_provider"), "Complyance")
-		save_uae_tax_settings(
-			{"sla_days": old_sla, "participant_id": source, "asp_provider": "Complyance"}
-		)
+		save_uae_tax_settings({"sla_days": old_sla, "participant_id": source, "asp_provider": "Complyance"})
 
 	def test_save_preserves_existing_secrets(self):
 		from frappe.utils.password import get_decrypted_password, set_encrypted_password
+
 		from taxmate.api.tax_settings import get_uae_tax_settings, save_uae_tax_settings
 
 		if not frappe.db.exists("DocType", "UAE Tax Settings"):
@@ -2344,7 +2353,12 @@ class TestDeskWriteGates(FrappeTestCase):
 		from taxmate.api.accounts import can_update_items, update_items
 		from taxmate.api.sales_order import set_status
 		from taxmate.api.workflow import cancel, submit
-		from taxmate.tests.uae_prove_fixtures import SERVICE_ITEM, WALK_IN, _ensure_walk_in, require_prove_site
+		from taxmate.tests.uae_prove_fixtures import (
+			SERVICE_ITEM,
+			WALK_IN,
+			_ensure_walk_in,
+			require_prove_site,
+		)
 
 		try:
 			company = require_prove_site()
@@ -2377,19 +2391,21 @@ class TestDeskWriteGates(FrappeTestCase):
 		update_items(
 			"Sales Order",
 			doc["name"],
-			[{
-				"docname": row["name"],
-				"item_code": row["item_code"],
-				"qty": 2,
-				"rate": row["rate"],
-				"uom": row.get("uom"),
-				"conversion_factor": row.get("conversion_factor") or 1,
-				"description": row.get("description"),
-				"delivery_date": str(row.get("delivery_date") or "2026-11-30"),
-				"warehouse": row.get("warehouse"),
-				"fg_item": row.get("fg_item"),
-				"fg_item_qty": row.get("fg_item_qty"),
-			}],
+			[
+				{
+					"docname": row["name"],
+					"item_code": row["item_code"],
+					"qty": 2,
+					"rate": row["rate"],
+					"uom": row.get("uom"),
+					"conversion_factor": row.get("conversion_factor") or 1,
+					"description": row.get("description"),
+					"delivery_date": str(row.get("delivery_date") or "2026-11-30"),
+					"warehouse": row.get("warehouse"),
+					"fg_item": row.get("fg_item"),
+					"fg_item_qty": row.get("fg_item_qty"),
+				}
+			],
 		)
 		fetched = get("Sales Order", doc["name"])
 		self.assertEqual(flt_qty(fetched["items"][0]["qty"]), 2)
@@ -2400,4 +2416,3 @@ class TestDeskWriteGates(FrappeTestCase):
 
 def flt_qty(value) -> float:
 	return float(value or 0)
-

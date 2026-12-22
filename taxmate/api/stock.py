@@ -147,9 +147,7 @@ def stock_entry_item_details(
 		frappe.throw(_("Item is required"))
 	if not frappe.has_permission("Item", "read", code):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	if not (
-		frappe.has_permission("Stock Entry", "write") or frappe.has_permission("Stock Entry", "create")
-	):
+	if not (frappe.has_permission("Stock Entry", "write") or frappe.has_permission("Stock Entry", "create")):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	from frappe.utils import cint, nowtime, today
@@ -220,9 +218,15 @@ def reconciliation_balance(
 
 	from frappe.utils import cint
 
-	flags = frappe.get_cached_value(
-		"Item", code, ["item_name", "has_batch_no", "has_serial_no"], as_dict=True,
-	) or {}
+	flags = (
+		frappe.get_cached_value(
+			"Item",
+			code,
+			["item_name", "has_batch_no", "has_serial_no"],
+			as_dict=True,
+		)
+		or {}
+	)
 	out: dict[str, Any] = {
 		"item_code": code,
 		"item_name": flags.get("item_name") or code,
@@ -245,11 +249,13 @@ def reconciliation_balance(
 		batch_no=batch_no or None,
 		company=company,
 	)
-	out.update({
-		"qty": flt(balance.get("qty")),
-		"rate": flt(balance.get("rate")),
-		"serial_nos": balance.get("serial_nos") or "",
-	})
+	out.update(
+		{
+			"qty": flt(balance.get("qty")),
+			"rate": flt(balance.get("rate")),
+			"serial_nos": balance.get("serial_nos") or "",
+		}
+	)
 	return out
 
 
@@ -299,7 +305,9 @@ def get_warehouse_stock(warehouse: str) -> dict[str, Any]:
 	purity_weights_map: dict[str, float] = {}
 	low_stock_items: list[dict[str, Any]] = []
 
-	purity_pattern = re.compile(r"\b(24K|22K|21K|18K|14K|10K|9K|925|999|Silver|Platinum|Diamond)\b", re.IGNORECASE)
+	purity_pattern = re.compile(
+		r"\b(24K|22K|21K|18K|14K|10K|9K|925|999|Silver|Platinum|Diamond)\b", re.IGNORECASE
+	)
 
 	for b in bins:
 		qty = flt(b.actual_qty)
@@ -314,20 +322,22 @@ def get_warehouse_stock(warehouse: str) -> dict[str, Any]:
 
 		is_low = reorder_level is not None and reorder_level > 0 and qty <= reorder_level
 
-		items_list.append({
-			"item_code": b.item_code,
-			"item_name": b.item_name or b.item_code,
-			"item_group": b.item_group or "",
-			"stock_uom": b.stock_uom or "Nos",
-			"actual_qty": qty,
-			"valuation_rate": rate,
-			"stock_value": val,
-			"weight_per_unit": weight_unit,
-			"weight": line_weight,
-			"purity": purity,
-			"reorder_level": reorder_level,
-			"is_low_stock": is_low,
-		})
+		items_list.append(
+			{
+				"item_code": b.item_code,
+				"item_name": b.item_name or b.item_code,
+				"item_group": b.item_group or "",
+				"stock_uom": b.stock_uom or "Nos",
+				"actual_qty": qty,
+				"valuation_rate": rate,
+				"stock_value": val,
+				"weight_per_unit": weight_unit,
+				"weight": line_weight,
+				"purity": purity,
+				"reorder_level": reorder_level,
+				"is_low_stock": is_low,
+			}
+		)
 
 		total_qty += qty
 		total_value += val
@@ -337,13 +347,15 @@ def get_warehouse_stock(warehouse: str) -> dict[str, Any]:
 			purity_weights_map[purity] = purity_weights_map.get(purity, 0.0) + line_weight
 
 		if is_low:
-			low_stock_items.append({
-				"item_code": b.item_code,
-				"item_name": b.item_name or b.item_code,
-				"actual_qty": qty,
-				"reorder_level": reorder_level,
-				"uom": b.stock_uom or "Nos",
-			})
+			low_stock_items.append(
+				{
+					"item_code": b.item_code,
+					"item_name": b.item_name or b.item_code,
+					"actual_qty": qty,
+					"reorder_level": reorder_level,
+					"uom": b.stock_uom or "Nos",
+				}
+			)
 
 	low_stock_items.sort(key=lambda x: (x["reorder_level"] - x["actual_qty"]), reverse=True)
 
@@ -374,15 +386,17 @@ def get_warehouse_stock(warehouse: str) -> dict[str, Any]:
 
 	recent_movements = []
 	for m in movements:
-		recent_movements.append({
-			"posting_date": str(m.posting_date),
-			"voucher_type": m.voucher_type,
-			"voucher_no": m.voucher_no,
-			"item_code": m.item_code,
-			"item_name": m.item_name or m.item_code,
-			"actual_qty": flt(m.actual_qty),
-			"qty_after_transaction": flt(m.qty_after_transaction),
-		})
+		recent_movements.append(
+			{
+				"posting_date": str(m.posting_date),
+				"voucher_type": m.voucher_type,
+				"voucher_no": m.voucher_no,
+				"item_code": m.item_code,
+				"item_name": m.item_name or m.item_code,
+				"actual_qty": flt(m.actual_qty),
+				"qty_after_transaction": flt(m.qty_after_transaction),
+			}
+		)
 
 	return {
 		"warehouse": {
@@ -405,4 +419,3 @@ def get_warehouse_stock(warehouse: str) -> dict[str, Any]:
 		"low_stock_items": low_stock_items,
 		"recent_movements": recent_movements,
 	}
-

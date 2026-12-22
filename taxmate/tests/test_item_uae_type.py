@@ -73,9 +73,7 @@ class TestItemUaeTypeInsert(unittest.TestCase):
 		)
 		doc.flags.ignore_permissions = True
 		doc.insert(ignore_permissions=True)
-		self.addCleanup(
-			lambda: frappe.delete_doc("Item", code, force=True, ignore_permissions=True)
-		)
+		self.addCleanup(lambda: frappe.delete_doc("Item", code, force=True, ignore_permissions=True))
 		self.assertEqual(doc.uae_item_type, ITEM_TYPE_GOODS)
 		self.assertEqual(frappe.db.get_value("Item", code, "uae_item_type"), ITEM_TYPE_GOODS)
 
@@ -97,7 +95,5 @@ class TestItemUaeTypeInsert(unittest.TestCase):
 		doc.flags.ignore_permissions = True
 		doc.flags.ignore_validate = True
 		doc.insert(ignore_permissions=True)
-		self.addCleanup(
-			lambda: frappe.delete_doc("Item", code, force=True, ignore_permissions=True)
-		)
+		self.addCleanup(lambda: frappe.delete_doc("Item", code, force=True, ignore_permissions=True))
 		self.assertEqual(doc.uae_item_type, ITEM_TYPE_SERVICE)

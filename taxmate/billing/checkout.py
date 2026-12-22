@@ -190,7 +190,12 @@ def start_checkout(company: str, plan: str, billing_cycle: str) -> dict[str, Any
 		frappe.db.set_value(
 			SUBSCRIPTION_DOCTYPE,
 			sub_name,
-			{"last_sales_invoice": si.name, "last_payment_request": pr_name, "plan": plan, "billing_cycle": billing_cycle},
+			{
+				"last_sales_invoice": si.name,
+				"last_payment_request": pr_name,
+				"plan": plan,
+				"billing_cycle": billing_cycle,
+			},
 		)
 
 	payment_url = pr_doc.get_payment_url()

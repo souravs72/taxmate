@@ -34,8 +34,7 @@ def _assert_can_print(doctype: str, name: str) -> None:
 		frappe.throw(_("{0} {1} not found").format(_(doctype), name), frappe.DoesNotExistError)
 	# Desk's validate_print_permission allows read or print.
 	if not (
-		frappe.has_permission(doctype, "print", doc=name)
-		or frappe.has_permission(doctype, "read", doc=name)
+		frappe.has_permission(doctype, "print", doc=name) or frappe.has_permission(doctype, "read", doc=name)
 	):
 		frappe.throw(_("Not permitted to print {0}").format(_(doctype)), frappe.PermissionError)
 
@@ -76,9 +75,14 @@ def _formats_for(doctype: str) -> list[dict[str, Any]]:
 
 def _default_format(doctype: str, formats: list[dict[str, Any]]) -> str:
 	"""The doctype's own default, else TaxMate's, else the first on offer."""
-	configured = frappe.db.get_value("Property Setter", {
-		"doc_type": doctype, "property": "default_print_format",
-	}, "value")
+	configured = frappe.db.get_value(
+		"Property Setter",
+		{
+			"doc_type": doctype,
+			"property": "default_print_format",
+		},
+		"value",
+	)
 	names = [f["name"] for f in formats]
 	if configured and configured in names:
 		return configured

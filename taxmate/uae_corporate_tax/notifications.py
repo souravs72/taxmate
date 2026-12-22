@@ -31,9 +31,7 @@ def send_ct_reminders() -> None:
 			continue
 		_raise_todo_once(
 			draft.name,
-			corporate_tax_reminder_text(
-				draft.company, draft.period_end, draft.filing_due_date, today=today
-			),
+			corporate_tax_reminder_text(draft.company, draft.period_end, draft.filing_due_date, today=today),
 		)
 
 

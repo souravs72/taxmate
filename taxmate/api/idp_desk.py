@@ -464,7 +464,14 @@ def cancel_scan(scan_id: str) -> dict:
 		return {"ok": False, "error_key": "idp.missing"}
 	except frappe.PermissionError:
 		return {"ok": False, "error_key": "idp.denied"}
-	if doc.status in (*scan_mod.REVIEW_READY, scan_mod.FAILED, scan_mod.CANCELLED, "Created", "Saved", "Saving"):
+	if doc.status in (
+		*scan_mod.REVIEW_READY,
+		scan_mod.FAILED,
+		scan_mod.CANCELLED,
+		"Created",
+		"Saved",
+		"Saving",
+	):
 		return {"ok": True, "scan_id": scan_id, "status": doc.status}
 	scan_mod.mark_scan(scan_id, cancel_requested=1, status=scan_mod.CANCELLED, error_key="cancelled")
 	return {"ok": True, "scan_id": scan_id, "status": scan_mod.CANCELLED}
@@ -674,9 +681,7 @@ def _run_create(planned: dict, file_url: str) -> dict:
 		return {"ok": False, "error_key": "idp.file"}
 	digest = scan_mod.file_sha256(file_url)
 	if digest:
-		saved = scan_mod.find_saved_scan(
-			file_sha256_hex=digest, target_doctype=planned["doctype"]
-		)
+		saved = scan_mod.find_saved_scan(file_sha256_hex=digest, target_doctype=planned["doctype"])
 		if saved:
 			doc_name = str(saved.get("created_document") or "").strip()
 			doctype = str(saved.get("created_doctype") or planned["doctype"]).strip()
@@ -691,9 +696,7 @@ def _run_create(planned: dict, file_url: str) -> dict:
 				"duplicate": True,
 				"detail": f"This document was already scanned and saved as {doc_name}.",
 			}
-		existing = scan_mod.find_ready_scan(
-			file_sha256_hex=digest, target_doctype=planned["doctype"]
-		)
+		existing = scan_mod.find_ready_scan(file_sha256_hex=digest, target_doctype=planned["doctype"])
 		if existing:
 			return _review_from_scan(existing, planned, file_url)
 
@@ -731,9 +734,7 @@ def _run_create(planned: dict, file_url: str) -> dict:
 			company=frappe.db.get_value(scan_mod.SCAN_DOCTYPE, scan_id, "company"),
 		)
 		if extracted.get("error_key"):
-			scan_mod.mark_scan(
-				scan_id, status=scan_mod.FAILED, error_key=extracted["error_key"]
-			)
+			scan_mod.mark_scan(scan_id, status=scan_mod.FAILED, error_key=extracted["error_key"])
 			return {"ok": False, "error_key": extracted["error_key"], "scan_id": scan_id}
 		doc = frappe.get_doc(scan_mod.SCAN_DOCTYPE, scan_id)
 		doc.status = scan_mod.REVIEW
@@ -885,9 +886,7 @@ def _save_create(
 	# ERPNext schema noise cannot soft-fail as idp.invalid.
 	if build_proposals(extracted) and not client_ready:
 		return {"ok": False, "error_key": "idp.propose.needConsent"}
-	instructions = draft_instructions(
-		extracted, proposals=client_props if client_ready else pending or []
-	)
+	instructions = draft_instructions(extracted, proposals=client_props if client_ready else pending or [])
 	if not instructions.get("ok"):
 		return instructions
 	doctype = str(instructions.get("doctype") or "")
@@ -1017,7 +1016,11 @@ def _coerce_proposal_defaults(proposals: list[dict]) -> list[dict]:
 			fields = []
 			for field in entry.get("required_fields") or []:
 				item = dict(field) if isinstance(field, dict) else field
-				if isinstance(item, dict) and item.get("field") == type_field and not str(item.get("value") or "").strip():
+				if (
+					isinstance(item, dict)
+					and item.get("field") == type_field
+					and not str(item.get("value") or "").strip()
+				):
 					item["value"] = default_type
 				fields.append(item)
 			entry["required_fields"] = fields
@@ -1049,7 +1052,6 @@ def _refresh_validation(extracted: dict) -> None:
 	from taxmate.idp.post_map import refresh_validation
 
 	refresh_validation(extracted)
-
 
 
 def _document_fields(doctype: str, header: dict, items: list) -> tuple[dict, list]:

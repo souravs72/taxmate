@@ -81,9 +81,18 @@ def _doc(doctype: str, **kw):
 		posting_date="2026-10-28",
 		address_display="Office 1203, Burjuman Business Tower, Dubai",
 		items=[
-			_Doc(idx=1, item_code="ITEM-001", item_name="22K Casting Grain",
-			     description="22K Casting Grain", qty=2, uom="Gram", rate=21000,
-			     amount=42000, net_amount=42000, warehouse="Stores - XSm"),
+			_Doc(
+				idx=1,
+				item_code="ITEM-001",
+				item_name="22K Casting Grain",
+				description="22K Casting Grain",
+				qty=2,
+				uom="Gram",
+				rate=21000,
+				amount=42000,
+				net_amount=42000,
+				warehouse="Stores - XSm",
+			),
 		],
 		taxes=[_Doc(description="VAT 5%", rate=5, tax_amount=2100, account_head="VAT - XSm")],
 		net_total=42000,
@@ -107,7 +116,10 @@ class TestFormatRecords(FrappeTestCase):
 			self.skipTest(f"not migrated on this site: {', '.join(missing)}")
 		for name, doctype in FORMATS.items():
 			row = frappe.db.get_value(
-				"Print Format", name, ["doc_type", "module", "standard", "disabled", "print_format_type"], as_dict=True
+				"Print Format",
+				name,
+				["doc_type", "module", "standard", "disabled", "print_format_type"],
+				as_dict=True,
 			)
 			self.assertEqual(row.doc_type, doctype, name)
 			self.assertEqual(row.module, "TaxMate", name)

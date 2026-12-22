@@ -33,11 +33,15 @@ def bank_account_for_mode(company: str, mode_of_payment: str) -> dict:
 	)
 	if not account:
 		frappe.throw(
-			_("Set a default account for Mode of Payment {0} in company {1}.").format(mode_of_payment, company),
+			_("Set a default account for Mode of Payment {0} in company {1}.").format(
+				mode_of_payment, company
+			),
 			title=_("Mode of Payment"),
 		)
 	_require_company_account(account, company)
-	details = frappe.db.get_value("Account", account, ["account_currency", "account_type"], as_dict=True) or {}
+	details = (
+		frappe.db.get_value("Account", account, ["account_currency", "account_type"], as_dict=True) or {}
+	)
 	return {
 		"account": account,
 		"account_currency": details.get("account_currency"),

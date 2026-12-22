@@ -176,7 +176,6 @@ def validate_address_emirate(doc, method=None):
 		)
 
 
-
 def assign_address_contact_company(doc, method=None) -> None:
 	"""Stamp Address/Contact.custom_company from active company or Dynamic Links."""
 	if doc.doctype not in ("Address", "Contact"):
@@ -210,7 +209,8 @@ def _refuse_foreign_party_links(doc) -> None:
 	"""
 	before = None if doc.is_new() else doc.get_doc_before_save()
 	known = {
-		(row.get("link_doctype"), row.get("link_name")) for row in (before.get("links") if before else []) or []
+		(row.get("link_doctype"), row.get("link_name"))
+		for row in (before.get("links") if before else []) or []
 	}
 	for row in doc.get("links") or []:
 		key = (row.get("link_doctype"), row.get("link_name"))
@@ -236,7 +236,14 @@ def _link_company(link_dt: str | None, link_name: str | None) -> str | None:
 		return link_name if frappe.db.exists("Company", link_name) else None
 	if link_dt in ("Customer", "Supplier") and frappe.get_meta(link_dt).has_field("custom_company"):
 		return frappe.db.get_value(link_dt, link_name, "custom_company") or None
-	if link_dt in ("Lead", "Opportunity", "Sales Invoice", "Purchase Invoice", "Sales Order", "Purchase Order"):
+	if link_dt in (
+		"Lead",
+		"Opportunity",
+		"Sales Invoice",
+		"Purchase Invoice",
+		"Sales Order",
+		"Purchase Order",
+	):
 		if frappe.get_meta(link_dt).has_field("company"):
 			return frappe.db.get_value(link_dt, link_name, "company") or None
 	return None
@@ -255,13 +262,19 @@ def _company_from_links(doc) -> str | None:
 			comp = frappe.db.get_value(link_dt, link_name, "custom_company")
 			if comp:
 				return comp
-		if link_dt in ("Lead", "Opportunity", "Sales Invoice", "Purchase Invoice", "Sales Order", "Purchase Order"):
+		if link_dt in (
+			"Lead",
+			"Opportunity",
+			"Sales Invoice",
+			"Purchase Invoice",
+			"Sales Order",
+			"Purchase Order",
+		):
 			if frappe.get_meta(link_dt).has_field("company"):
 				comp = frappe.db.get_value(link_dt, link_name, "company")
 				if comp:
 					return comp
 	return None
-
 
 
 def assign_master_company(doc, method=None) -> None:

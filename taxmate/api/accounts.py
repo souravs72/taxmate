@@ -394,7 +394,9 @@ def _stamp_party_contact(details: dict, party_type: str, party: str) -> None:
 		if frappe.get_meta(party_type).has_field(contact_field):
 			contact = frappe.db.get_value(party_type, party, contact_field)
 		if not contact:
-			from frappe.contacts.doctype.contact.contact import get_default_contact as frappe_get_default_contact
+			from frappe.contacts.doctype.contact.contact import (
+				get_default_contact as frappe_get_default_contact,
+			)
 
 			contact = frappe_get_default_contact(party_type, party)
 		if not contact:
@@ -836,6 +838,7 @@ def resolve_payment_accounts(
 	from erpnext.accounts.doctype.payment_entry.payment_entry import (
 		get_party_details as pe_party_details,
 	)
+
 	from taxmate.utils.mode_of_payment import bank_account_for_mode
 
 	# Party leg. This helper does its own has_permission on the party.

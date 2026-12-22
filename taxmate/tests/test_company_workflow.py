@@ -5,15 +5,15 @@ from __future__ import annotations
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from taxmate.workflow.company_workflow import get_workflow_name
 from taxmate.api.workflow import (
-	get_workflows,
-	get_workflow,
-	toggle_active,
 	create_template_workflow,
-	ensure_workflow_state,
 	ensure_workflow_action,
+	ensure_workflow_state,
+	get_workflow,
+	get_workflows,
+	toggle_active,
 )
+from taxmate.workflow.company_workflow import get_workflow_name
 
 
 class TestCompanyWorkflow(FrappeTestCase):
@@ -58,7 +58,12 @@ class TestCompanyWorkflow(FrappeTestCase):
 					{"state": "Approved", "doc_status": "1", "allow_edit": "Accounts Manager"},
 				],
 				"transitions": [
-					{"state": "Draft", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
+					{
+						"state": "Draft",
+						"action": "Approve",
+						"next_state": "Approved",
+						"allowed": "Accounts Manager",
+					},
 				],
 			}
 		)
@@ -72,13 +77,15 @@ class TestCompanyWorkflow(FrappeTestCase):
 		# 3. Create company-specific workflow for Al Madina
 		al_madina = "Al Madina Hypermarket LLC"
 		if not frappe.db.exists("Company", al_madina):
-			company_doc = frappe.get_doc({
-				"doctype": "Company",
-				"company_name": al_madina,
-				"abbr": "AMH",
-				"default_currency": "AED",
-				"country": "United Arab Emirates",
-			}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Company",
+					"company_name": al_madina,
+					"abbr": "AMH",
+					"default_currency": "AED",
+					"country": "United Arab Emirates",
+				}
+			).insert(ignore_permissions=True)
 
 		scoped_wf = frappe.get_doc(
 			{
@@ -94,8 +101,18 @@ class TestCompanyWorkflow(FrappeTestCase):
 					{"state": "Approved", "doc_status": "1", "allow_edit": "Accounts Manager"},
 				],
 				"transitions": [
-					{"state": "Draft", "action": "Submit", "next_state": "Pending Manager", "allowed": "Accounts User"},
-					{"state": "Pending Manager", "action": "Approve", "next_state": "Approved", "allowed": "Accounts Manager"},
+					{
+						"state": "Draft",
+						"action": "Submit",
+						"next_state": "Pending Manager",
+						"allowed": "Accounts User",
+					},
+					{
+						"state": "Pending Manager",
+						"action": "Approve",
+						"next_state": "Approved",
+						"allowed": "Accounts Manager",
+					},
 				],
 			}
 		).insert(ignore_permissions=True)

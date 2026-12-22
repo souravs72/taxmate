@@ -217,7 +217,6 @@ doc_events = {
 	"Mode of Payment": {
 		"validate": "taxmate.uae.validation.assign_master_company",
 	},
-
 	"Item": {
 		"before_validate": "taxmate.uae_vat.overrides.item.before_validate",
 		"validate": "taxmate.uae_vat.overrides.item.validate",

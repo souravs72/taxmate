@@ -560,8 +560,10 @@ def _ensure_items(ctx: dict) -> None:
 	has_company_field = frappe.get_meta("Item").has_field("custom_company")
 	for row in ITEMS:
 		if frappe.db.exists("Item", row["code"]):
-			if has_company_field and ctx.get("company") and not frappe.db.get_value(
-				"Item", row["code"], "custom_company"
+			if (
+				has_company_field
+				and ctx.get("company")
+				and not frappe.db.get_value("Item", row["code"], "custom_company")
 			):
 				frappe.db.set_value("Item", row["code"], "custom_company", ctx["company"])
 			continue
