@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc } from "../../lib/resource";
-import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
 import { Card, ErrorBox, Loading, PageHead, Pill, ReadRow, SumRow } from "../../components/ui";
@@ -59,14 +58,13 @@ function deadlinePill(status?: string): string {
 export default function Vat201Detail() {
   const { name = "" } = useParams();
   const nav = useNavigate();
-  const session = useSession();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.vat201, name);
 
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
   if (!data) return null;
 
-  const cur = data.tax_currency || session.currency || "";
+  const cur = data.tax_currency || "AED";
   const boxes = data.boxes ?? [];
 
   return (
@@ -97,7 +95,7 @@ export default function Vat201Detail() {
       <FormLayout
         aside={
           <Card title={t("v201.summary")}>
-            <SumRow k={t("v201.col.net")} v={`${cur} ${money(data.net_vat_due)}`} />
+            <SumRow k={t("v201.col.net")} cls="total" currency={data.net_vat_due == null ? "" : cur} v={data.net_vat_due == null ? "—" : money(data.net_vat_due)} />
             <ReadRow k={t("v201.col.due")} v={date(data.filing_due_date)} />
             <ReadRow k={t("v201.generated")} v={data.generated_on ? date(data.generated_on) : "—"} />
             <ReadRow k={t("v201.filedOn")} v={data.filed_on ? date(data.filed_on) : "—"} />

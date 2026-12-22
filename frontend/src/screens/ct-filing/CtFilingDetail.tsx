@@ -93,8 +93,8 @@ export default function CtFilingDetail() {
       {saveError ? <ErrorBox error={saveError} /> : null}
       <FormLayout aside={
         <Card title={t("ct.summary")}>
-          <SumRow k={t("ct.col.tax")} v={`${cur} ${money(data.tax_payable)}`} />
-          <ReadRow k={t("ct.col.profit")} v={`${cur} ${money(data.taxable_profit)}`} />
+          <SumRow k={t("ct.col.tax")} cls="total" currency={data.tax_payable == null ? "" : cur} v={data.tax_payable == null ? "—" : money(data.tax_payable)} />
+          <ReadRow k={t("ct.col.profit")} v={data.taxable_profit == null ? "—" : `${cur} ${money(data.taxable_profit)}`} />
           <ReadRow k={t("v201.col.due")} v={date(data.filing_due_date)} />
           <ReadRow k={t("v201.generated")} v={data.generated_on ? date(data.generated_on) : "—"} />
         </Card>

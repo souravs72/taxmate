@@ -1,3 +1,4 @@
+import { RegisterIntro } from "../../components/UaeWorkspace";
 /**
  * E-Invoice Log — bulk queue + failure triage UI (Phase 23).
  * Importers: App.tsx route /e-invoice-log.
@@ -147,6 +148,7 @@ export default function EInvoiceLog() {
   return (
     <>
       <PageHead title={t("nav.eInvoiceLog")} />
+      <RegisterIntro />
       {actionError && <ErrorBox error={actionError} />}
       <Card bodyClass={null as unknown as string}>
         <FilterBar>
@@ -172,7 +174,7 @@ export default function EInvoiceLog() {
           emptyLabel={t("elog.empty")}
           onOpen={r => nav("/e-invoice-log/"+encodeURIComponent(r.name))}
         />
-        <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />
+        {(page > 0 || rows.length === PAGE || Number(total) > PAGE) && <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />}
       </Card>
     </>
   );

@@ -10,6 +10,7 @@ from frappe.utils import flt
 
 from taxmate.uae.constants import UAE_COUNTRY
 from taxmate.uae_vat.utils.period_lock import validate_period_lock
+from taxmate.uae_vat.utils.source_documents import require_source
 from taxmate.uae_vat.utils.special_regimes import bad_debt_eligible
 
 
@@ -17,18 +18,14 @@ class UAEBadDebtRelief(Document):
 	def validate(self):
 		if frappe.db.get_value("Company", self.company, "country") != UAE_COUNTRY:
 			frappe.throw(_("Bad-debt relief is only for UAE companies."))
-		_assert_one_active_claim(self)
-		validate_period_lock(self, self.write_off_date)
-		invoice = frappe.db.get_value(
+		invoice = require_source(
 			"Sales Invoice",
 			self.sales_invoice,
-			["company", "docstatus", "due_date", "base_net_total", "base_total_taxes_and_charges"],
-			as_dict=True,
+			self.company,
+			("docstatus", "due_date", "base_net_total", "base_total_taxes_and_charges"),
 		)
-		if not invoice:
-			frappe.throw(_("Sales Invoice {0} was not found.").format(self.sales_invoice))
-		if invoice.company != self.company:
-			frappe.throw(_("Invoice {0} belongs to {1}.").format(self.sales_invoice, invoice.company))
+		_assert_one_active_claim(self)
+		validate_period_lock(self, self.write_off_date)
 		if invoice.docstatus != 1:
 			frappe.throw(_("Relief can only be claimed against a submitted Sales Invoice."))
 		if not self.due_date and invoice.due_date:

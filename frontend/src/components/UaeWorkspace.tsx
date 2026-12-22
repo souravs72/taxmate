@@ -1,6 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Settings2 } from "lucide-react";
+import { t } from "../i18n/strings";
+import type { NavEntry } from "../lib/nav";
+import { Settings2, ArrowUpRight } from "lucide-react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { DT, METHOD } from "../lib/frappe";
 import { canEditCompanyAccounts, isAppProvider } from "../lib/roles";
@@ -35,38 +37,82 @@ export function canOpenRegister(path:string,session:ReturnType<typeof useSession
   return canEditCompanyAccounts(session) || (["esr","uae-bad-debt-relief","uae-capital-goods-adjustments","uae-customs-declarations"].includes(route) && mode!=="new" && !path.endsWith("/edit"));
 }
 
-export function UaeWorkspace({path, children}: {path:string; children:ReactNode}) {
+const sources = new Map([
+  ["vat-201", ["/invoices", "/purchase-invoices", "/uae-customs-declarations", "/uae-bad-debt-relief", "/uae-capital-goods-adjustments"]],
+  ["ct-filings", ["/reports", "/uae-related-parties", "/payroll-entries", "/wps-salary-files"]],
+  ["late-filings", ["/vat-201", "/ct-filings", "/esr"]],
+  ["e-invoice-log", ["/invoices", "/incoming-invoices"]],
+  ["uae-related-parties", ["/invoices", "/purchase-invoices", "/ct-filings"]],
+  ["uae-vat-groups", ["/vat-201"]],
+  ["uae-bad-debt-relief", ["/invoices", "/vat-201"]],
+  ["uae-customs-declarations", ["/purchase-invoices", "/vat-201"]],
+  ["uae-capital-goods-adjustments", ["/assets", "/purchase-invoices", "/vat-201"]],
+]);
+
+function SourceLinks({route, nav}: {route: string; nav: NavEntry[]}) {
+  const links = sources.get(route)?.flatMap(path => {
+    const entry = nav.find(item => item.type === "link" && item.to === path);
+    return entry ? [<Link key={path} to={path}>{t(entry.key)}<ArrowUpRight size={15} aria-hidden="true" /></Link>] : [];
+  });
+  if (!links?.length) return null;
+  const label = getLang() === "ar" ? "سجلات ذات صلة" : "Related records";
+  return <nav className="uae-links" aria-label={label}><strong>{label}</strong>{links}</nav>;
+}
+
+export function UaeWorkspace({path, children, nav}: {path:string; children:ReactNode; nav:NavEntry[]}) {
   const session=useSession();
   const {company} = session;
   const route = path.split("/")[1];
   if (!canOpenRegister(path,session)) return <p role="alert">{getLang()==="ar"?"لا تملك صلاحية الوصول إلى هذا السجل.":"This register is unavailable for your role."}</p>;
+  if (route==="tax-settings") return <div className="uae-work">{children}</div>;
   if (!guidance.has(route)) return <>{children}</>;
+  const list = path.replace(/\/$/, "") === "/" + route;
   return <Register key={JSON.stringify([company,path])} company={company || ""} route={route}
-    list={path.replace(/\/$/,"")==="/"+route}>{children}</Register>;
+    list={list}>
+    {children}
+    {list && canEditCompanyAccounts(session) && <SourceLinks route={route} nav={nav} />}
+  </Register>;
 }
 
 function Register({company,route,list,children}: {company:string;route:string;list:boolean;children:ReactNode}) {
-  const session=useSession();
-  const ar = getLang()==="ar";
   const query = useFrappeGetCall<{message:Profile}>(METHOD.get, {doctype:DT.company,name:company},
     company ? "company-"+company : null, {revalidateOnFocus:false});
   const profile = query.data?.message?.name===company ? query.data.message : undefined;
+  return <Setup.Provider value={profile}>
+    <RegisterRoute.Provider value={route}>
+      <div className={list ? "uae-work uae-list" : "uae-work uae-document"}>
+        {children}
+      </div>
+    </RegisterRoute.Provider>
+  </Setup.Provider>;
+}
+
+const RegisterRoute = createContext("");
+export function RegisterHint() {
+  const route = useContext(RegisterRoute);
+  return <p>{guidance.get(route)?.[getLang() === "ar" ? 1 : 0]}</p>;
+}
+
+export function RegisterIntro({empty = false}: {empty?: boolean}) {
+  const session = useSession();
+  const { company } = session;
+  const route = useContext(RegisterRoute);
+  const profile = useUaeSetup();
+  const ar = getLang() === "ar";
+  if (!route) return null;
   const vat = ["vat-201","uae-vat-groups","uae-bad-debt-relief","uae-customs-declarations","uae-capital-goods-adjustments"].includes(route);
   const freq = profile?.taxmate_vat_filing_frequency;
   const licence = profile?.uae_licence_authority;
-  return <Setup.Provider value={profile}>
-    <div className="uae-work">
-      {list && <header className="uae-context">
+  return (
+      <header className="uae-context">
         <div><strong>{company || (ar?"اختر الشركة":"Select a company")}</strong>
-          <p>{guidance.get(route)?.[ar?1:0]}</p></div>
+          {!empty && <RegisterHint />}</div>
         {profile && vat && <div><span>{ar?"رقم التسجيل الضريبي":"VAT registration"}</span><b dir="auto">{profile.tax_id || (ar?"غير مسجل في الملف":"Not recorded")}</b></div>}
         {profile && route==="vat-201" && <div><span>{ar?"دورية الإقرار":"Return cycle"}</span><b>{freq ? (ar ? freq==="Monthly"?"شهري":"ربع سنوي" : freq) : (ar?"غير محدد":"Not set")}</b></div>}
         {profile && !vat && licence && <div><span>{ar?"جهة الترخيص":"Licensing authority"}</span><b>{licence}</b></div>}
         {profile && canEditCompanyAccounts(session) && <Link to="/uae-setup"><Settings2 size={17} aria-hidden="true"/>{ar?"إعداد الشركة":"UAE setup"}</Link>}
-      </header>}
-      {children}
-    </div>
-  </Setup.Provider>;
+      </header>
+  );
 }
 
 export function useVatSuggestion() {

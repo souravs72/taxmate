@@ -4,7 +4,9 @@ import { DT, METHOD } from "../../lib/frappe";
 import { getLang } from "../../lib/i18n";
 import { useListViewSpec } from "../../lib/listMeta";
 import { useState, useEffect } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { date, money } from "../../lib/format";
+import { canEditCompanyAccounts } from "../../lib/roles";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDocList } from "../../lib/resource";
 import { useDeskForm } from "../../lib/deskForm";
 import { useSession } from "../../lib/session";
@@ -45,14 +47,23 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   },[ctDefaults.data,seed,doctype,isNew,values.period_start,values.period_end]);
   const submit = useFrappePostCall(METHOD.submit);
   const [isEditing, setIsEditing] = useState(() => uae && window.location.pathname.endsWith("/edit"));
-  const invoice = isNew && doctype===DT.uaeBadDebt ? String(values.sales_invoice || "") : "";
-  const source = useDocList<{name:string; due_date?:string}>(DT.salesInvoice,{
-    fields:["name","due_date"],filters:[["company","=",session.company || ""],["name","=",invoice],["docstatus","=",1]],limit:1
-  }, invoice && session.company ? undefined : null);
-  const due = source.data?.[0];
+  const sales = doctype === DT.uaeBadDebt;
+  const purchase = doctype === DT.uaeCustoms;
+  const invoice = sales || purchase ? String(values[sales ? "sales_invoice" : "purchase_invoice"] || "") : "";
+  const compare = invoice && session.company && canEditCompanyAccounts(session);
+  const source = useDocList<{
+    name: string; company: string; due_date?: string; posting_date: string;
+    customer_name?: string; supplier_name?: string; grand_total?: number; currency?: string;
+  }>(sales ? DT.salesInvoice : DT.purchaseInvoice, {
+    fields: ["name", "company", "posting_date", "due_date", sales ? "customer_name" : "supplier_name", "grand_total", "currency"],
+    filters: [["company", "=", session.company || ""], ["name", "=", invoice], ["docstatus", "=", 1]],
+    limit: 1,
+  }, compare ? undefined : null);
+  const linked = source.data?.find(row => row.name === invoice && row.company === session.company);
+  const ar = getLang() === "ar";
   useEffect(() => {
-    if (invoice && due?.name===invoice) seed({due_date:due.due_date});
-  },[invoice,due,seed]);
+    if (isNew && sales && linked?.due_date) seed({due_date: linked.due_date});
+  }, [isNew, sales, linked, seed]);
   const group = doctype === DT.uaeVatGroup;
   const scope = group ? "representative_company" : "company";
   const authority = setup?.uae_licence_authority;
@@ -184,6 +195,20 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         )}
       </PageHead>
 
+      {compare && (
+        <aside className="uae-source" aria-live="polite">
+          {source.error || (!source.isLoading && !linked) ?
+            (ar ? "تعذرت مطابقة فاتورة معتمدة لهذه الشركة." : "Could not match a submitted invoice for this company.") :
+            linked ? <>
+              <Link to={(sales ? "/invoices/" : "/purchase-invoices/") + encodeURIComponent(invoice)}
+                target="_blank" rel="noopener noreferrer">{invoice} ↗</Link>
+              <span>{linked.customer_name || linked.supplier_name}</span>
+              <span>{date(linked.posting_date)}</span>
+              {linked.grand_total != null && linked.currency &&
+                <strong>{ar ? "إجمالي الفاتورة" : "Invoice total"} · {linked.currency} {money(linked.grand_total)}</strong>}
+            </> : (ar ? "جارٍ التحقق…" : "Checking invoice…")}
+        </aside>
+      )}
       <DocTabShell
         doctype={doctype}
         name={isNew ? "" : name}

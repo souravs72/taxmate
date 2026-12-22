@@ -226,7 +226,7 @@ export default function DeskTabPanel({ tab, doc, onChange, disabled }: Props) {
         }
         return (
           <section key={sec.id || `${tab.id}-${idx}`} className={`tm-form-section${sec.label ? "" : " unlabeled"}`}>
-            {sec.label ? (
+            {sec.label && !(data.__uaeRegister && allFields.length === 1 && allFields[0].fieldtype === "Table" && allFields[0].label === sec.label) ? (
               <div className="tm-section-head">
                 <span className="tm-section-title">{sec.label}</span>
               </div>
