@@ -22,6 +22,7 @@ type Doc = FilingState & {
   name: string; company?: string; period_start?: string; period_end?: string;
   filing_due_date?: string; deadline_status?: string; company_trn?: string;
   regime?: string; interest_addback?: number;
+  fund_adjustment?: number; group_members?: { entity: string }[];
   revenue?: number; expenses?: number; accounting_profit?: number; taxable_profit?: number;
   tax_payable?: number; generated_on?: string; docstatus?: number; adjustments?: Adj[];
   elect_small_business_relief?: number; elect_qfzp?: number;
@@ -91,6 +92,8 @@ export default function CtFilingDetail() {
             <ReadRow k={t("v201.col.period")} v={`${date(data.period_start)} – ${date(data.period_end)}`} />
             <ReadRow k={t("v201.trn")} v={current && data.company_trn || "—"} />
             {current && <ReadRow k={t("ct.basis")} v={data.regime || "—"} />}
+            {current && !!data.fund_test && <ReadRow k={t("ct.investorAdjustment")} v={money(data.fund_adjustment)} />}
+            {current && !!data.group_test && <ReadRow k={t("ct.members")} v={data.group_members?.map(row => row.entity).join(", ") || "—"} />}
             {current && !!data.interest_test && <ReadRow k={t("ct.disallowed")} v={money(data.interest_addback)} />}
             <ReadRow k={t("ct.revenue")} v={current ? money(data.revenue) : "—"} />
             <ReadRow k={t("ct.expenses")} v={current ? money(data.expenses) : "—"} />

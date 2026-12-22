@@ -124,6 +124,8 @@ class UAECTFilingLog(Document):
 		)
 		self.filing_due_date = result.get("filing_due_date") or self.filing_due_date
 		self.regime = result["regime"]
+		self.fund_adjustment = result["fund_adjustment"]
+		self.set("group_members", result["group_members"])
 		self.revenue = result["revenue"]
 		self.expenses = result["expenses"]
 		self.accounting_profit = result["accounting_profit"]
@@ -161,23 +163,10 @@ class UAECTFilingLog(Document):
 			)
 
 	def _assert_no_overlapping_filed_period(self) -> None:
-		overlap = frappe.db.sql(
-			"""
-			select name from `tabUAE CT Filing Log`
-			where company = %s and docstatus = 1 and name != %s
-				and period_start <= %s and period_end >= %s
-			limit 1 for update
-			""",
-			(self.company, self.name or "", self.period_end, self.period_start),
-		)
-		if overlap:
-			frappe.throw(
-				_(
-					"Submitted CT Filing Log {0} already covers overlapping dates. "
-					"Cancel that filing before submitting another return for the same books."
-				).format(overlap[0][0]),
-				title=_("Overlapping CT Period"),
-			)
+		from taxmate.uae_corporate_tax.utils.tax_group import conflict
+
+		if conflict(self.company, self.period_start, self.period_end):
+			frappe.throw(_("A submitted individual or group CT return already covers these dates."))
 
 	def _set_company_trn(self, required: bool = False) -> None:
 		settings = get_ct_settings(self.company)
@@ -191,6 +180,10 @@ class UAECTFilingLog(Document):
 			and getdate(start) <= getdate(self.period_start)
 			and (not end or getdate(end) >= getdate(self.period_end))
 		)
+		from taxmate.uae_corporate_tax.utils.entity_rules import PARENT
+
+		if settings.get("ct_scope") == PARENT:
+			trn = settings.get("group_trn")
 		self.company_trn = trn if valid else None
 		if required and (not valid or not settings.get("ct_scope")):
 			frappe.throw(

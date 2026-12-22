@@ -29,7 +29,19 @@
   "de_minimis_amount",
   "withholding_section",
   "enable_withholding",
-  "notes"
+  "notes",
+  "tax_group_section",
+  "group_parent",
+  "group_trn",
+  "group_reference",
+  "group_start",
+  "group_end",
+  "group_standard",
+  "group_eligible",
+  "capital_pct",
+  "vote_pct",
+  "profit_pct",
+  "asset_pct"
  ],
  "fields": [
   {
@@ -163,8 +175,8 @@
    "fieldname": "ct_scope",
    "fieldtype": "Select",
    "label": "Taxpayer classification",
-   "options": "\nResident\nNon-resident\nSpecialist review required\nResident natural person\nNon-resident juridical person - UAE PE\nNon-resident juridical person - UAE property nexus",
-   "description": "Use separate reconciled books for each supported specialist case. Generic non-resident, groups, exemptions and investment fund interests require separate review."
+   "options": "\nResident\nNon-resident\nSpecialist review required\nResident natural person\nNon-resident juridical person - UAE PE\nNon-resident juridical person - UAE property nexus\nTax group parent\nTax group subsidiary\nExempt person - annual declaration",
+   "description": "Choose a group role only with FTA approval. Use annual declarations for eligible exempt persons. Other special cases require specialist review."
   },
   {
    "fieldname": "large_mne",
@@ -175,6 +187,78 @@
    "fieldname": "dmtt_scope",
    "fieldtype": "Check",
    "label": "Domestic minimum top-up tax review required"
+  },
+  {
+   "fieldname": "tax_group_section",
+   "label": "FTA-approved tax group",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.ct_scope=='Tax group parent' || doc.ct_scope=='Tax group subsidiary'"
+  },
+  {
+   "fieldname": "group_parent",
+   "label": "Parent company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "depends_on": "eval:doc.ct_scope=='Tax group subsidiary'"
+  },
+  {
+   "fieldname": "group_trn",
+   "label": "Separate group CT TRN",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "group_reference",
+   "label": "FTA approval reference",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "group_start",
+   "label": "Group membership effective from",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "group_end",
+   "label": "Group membership through, if ended",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "group_standard",
+   "label": "Uniform accounting standard",
+   "fieldtype": "Select",
+   "options": "\nIFRS\nIFRS for SMEs"
+  },
+  {
+   "fieldname": "group_eligible",
+   "label": "UAE resident juridical persons, aligned fiscal years, uniform policies, no exempt or qualifying free zone member",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "capital_pct",
+   "label": "Minimum parent entitlement throughout period — Share capital (%)",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.ct_scope=='Tax group subsidiary'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "vote_pct",
+   "label": "Minimum parent entitlement throughout period — Voting rights (%)",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.ct_scope=='Tax group subsidiary'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "profit_pct",
+   "label": "Minimum parent entitlement throughout period — Profits (%)",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.ct_scope=='Tax group subsidiary'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "asset_pct",
+   "label": "Minimum parent entitlement throughout period — Net assets (%)",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.ct_scope=='Tax group subsidiary'",
+   "precision": "6"
   }
  ],
  "index_web_pages_for_search": 0,

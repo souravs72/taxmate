@@ -1,0 +1,1 @@
+Use company-specific CT Settings for group membership. Aggregate posted member ledgers, tie signed eliminations to audited statement totals, retain the member list and recheck on review and submission. Exemption reviews require documentary support, server-side eligibility checks and independent confirmation. No external transmission.

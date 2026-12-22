@@ -298,6 +298,7 @@ doc_events = {
 for _retained in (
 	"UAE VAT 201 Filing Log",
 	"UAE CT Filing Log",
+	"UAE CT Exemption Review",
 	"UAE ESR Filing",
 	"UAE Excise Filing Log",
 	"UAE Customs Declaration",

@@ -27,6 +27,7 @@ from taxmate.uae_corporate_tax.utils.eligibility import (
 	relief_period,
 	requires_top_up_review,
 )
+from taxmate.uae_corporate_tax.utils.entity_rules import EXEMPT, MEMBER, PARENT, investor_adjustment
 from taxmate.uae_corporate_tax.utils.specialist import NATURAL, check_scope, interest_addback
 
 
@@ -174,6 +175,31 @@ def compute_ct(
 	if elect_qfzp is None:
 		elect_qfzp = int(settings.get("elect_qfzp") or 0)
 
+	scope = settings.get("ct_scope")
+	group_members = []
+	if scope == EXEMPT:
+		frappe.throw(_("Use the annual exemption review instead of an ordinary CT return."))
+	if scope == MEMBER:
+		frappe.throw(_("Prepare one return from the approved tax group parent."))
+	if scope == PARENT:
+		from taxmate.uae_corporate_tax.utils.tax_group import group_totals
+
+		if (
+			elect_sbr
+			or elect_qfzp
+			or review.get("loss_relief")
+			or review.get("tax_credit")
+			or review.get("interest_test")
+		):
+			frappe.throw(
+				_("Group elections, losses, credits and interest schedules require specialist review.")
+			)
+		frappe.has_permission("GL Entry", "read", throw=True)
+		gl, group_members = group_totals(company, getdate(period_start), getdate(period_end), review)
+		split = dict(qualifying_revenue=0, non_qualifying_revenue=0, unclassified_revenue=0)
+		prior = 0
+	elif review.get("group_test"):
+		frappe.throw(_("Configure the approved tax group parent before consolidation."))
 	gl = gl if gl is not None else fetch_gl_totals(company, period_start, period_end)
 	split = split if split is not None else fetch_income_split(company, period_start, period_end)
 	if prior is None:
@@ -182,13 +208,26 @@ def compute_ct(
 
 	profit = gl["accounting_profit"]
 	revenue = gl["revenue"]
-	split = _absorb_unclassified_gl_income(split, revenue)
+	if scope != PARENT:
+		split = _absorb_unclassified_gl_income(split, revenue)
 	taxable = taxable_profit(profit, adjustments)
 
-	scope = settings.get("ct_scope")
 	addback = 0.0
+	fund_adjustment = 0.0
 	try:
-		check_scope(scope, getdate(period_start), getdate(period_end), revenue, review, elect_sbr, elect_qfzp)
+		if review.get("fund_test"):
+			if scope != "Resident" or elect_sbr or elect_qfzp:
+				raise ValueError("Use the fund investor calculation only for standard resident companies.")
+			fund_adjustment = investor_adjustment(review, getdate(period_start))
+		check_scope(
+			"Resident" if scope == PARENT else scope,
+			getdate(period_start),
+			getdate(period_end),
+			revenue,
+			review,
+			elect_sbr,
+			elect_qfzp,
+		)
 		if scope != NATURAL and review.get("business_turnover"):
 			raise ValueError("Only natural persons can use the personal business turnover schedule.")
 		if review.get("interest_test"):
@@ -213,7 +252,7 @@ def compute_ct(
 			raise ValueError("Apply the interest test or clear the unused schedule amounts.")
 	except ValueError as exc:
 		frappe.throw(str(exc))
-	taxable = r2(taxable + addback)
+	taxable = r2(taxable + addback + fund_adjustment)
 	regime = scope if scope and scope != "Resident" else "Standard"
 	tax = 0.0
 	sbr_ok = False
@@ -296,6 +335,8 @@ def compute_ct(
 		"period_end": period_end,
 		"filing_due_date": filing_due_date(period_end, company),
 		"regime": regime,
+		"group_members": group_members,
+		"fund_adjustment": fund_adjustment,
 		"revenue": r2(revenue),
 		"expenses": r2(gl["expenses"]),
 		"accounting_profit": r2(profit),
@@ -359,6 +400,7 @@ def get_ct_settings(company: str) -> dict[str, Any]:
 			for k in (
 				"ct_trn",
 				"ct_certificate",
+				"group_trn",
 				"ct_effective_from",
 				"ct_effective_until",
 				"ct_scope",

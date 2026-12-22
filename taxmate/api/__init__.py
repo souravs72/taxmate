@@ -70,6 +70,7 @@ _CORE_MASTERS: tuple[str, ...] = (
 	"UAE VAT Group",
 	"UAE Bad Debt Relief",
 	"UAE CT Settings",
+	"UAE CT Exemption Review",
 	"UAE VAT Registration Review",
 	"UAE Excise Filing Log",
 	"UAE Customs Declaration",

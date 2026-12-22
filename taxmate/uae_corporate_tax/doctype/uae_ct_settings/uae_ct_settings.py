@@ -11,6 +11,9 @@ from frappe.utils import cint
 
 class UAECTSettings(Document):
 	def validate(self):
+		from taxmate.uae_corporate_tax.utils.tax_group import validate_settings
+
+		validate_settings(self)
 		if cint(self.elect_small_business_relief) and cint(self.elect_qfzp):
 			frappe.throw(_("Small Business Relief and QFZP cannot be elected together."))
 		if self.standard_rate is not None and self.standard_rate < 0:

@@ -70,6 +70,16 @@ def _worksheet_csv(doc) -> str:
 	writer.writerow(["Period End", doc.period_end])
 	writer.writerow(["Due Date", doc.filing_due_date])
 	writer.writerow(["Regime", doc.regime])
+	if doc.get("fund_test"):
+		writer.writerow(["Investment", doc.fund_kind, "Ref " + doc.fund_statement])
+		for key in ("fund_distribution", "fund_net", "fund_property_income", "fund_adjustment"):
+			writer.writerow([key, doc.get(key)])
+	if doc.get("group_test"):
+		writer.writerow(["Audit workpaper", "Ref " + doc.group_audit])
+		for member in doc.group_members:
+			writer.writerow(["Group member", "Company " + member.entity])
+		for field in ("eliminate_revenue", "eliminate_expenses", "audited_revenue", "audited_expenses"):
+			writer.writerow([field, doc.get(field)])
 	if doc.get("scope_reference"):
 		writer.writerow(["Attribution workpaper", "Ref " + doc.scope_reference])
 	writer.writerow(["Prepared by", doc.prepared_by])
@@ -133,6 +143,11 @@ def _related_party_csv(doc) -> str:
 	buf = io.StringIO()
 	writer = csv.writer(buf)
 	writer.writerow(["DocType", "Name", "Date", "Party", "Amount (AED)"])
+	if doc.get("group_test"):
+		writer.writerow(
+			["Note", "Retain separate related-party schedules under each member's access controls."]
+		)
+		return buf.getvalue()
 	for row in list_related_party_invoices(doc.company, doc.period_start, doc.period_end):
 		writer.writerow([row.doctype, row.name, row.posting_date, row.party, row.amount])
 	writer.writerow([])

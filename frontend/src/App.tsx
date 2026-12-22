@@ -332,6 +332,7 @@ export default function App() {
           <Route path="/catalogue/uoms/:name" element={<UomForm />} />
           {[
             ["/ct-settings", "UAE CT Settings"],
+            ["/ct-exemptions", "UAE CT Exemption Review"],
             ["/vat-registration", "UAE VAT Registration Review"],
             ["/excise-filings", "UAE Excise Filing Log"],
           ].flatMap(([base, doctype]) => [

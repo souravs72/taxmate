@@ -78,7 +78,29 @@
   "filed_on",
   "filed_by",
   "amended_from",
-  "correction_authorization"
+  "correction_authorization",
+  "aggregate_section",
+  "group_test",
+  "group_count",
+  "group_audit",
+  "eliminate_revenue",
+  "eliminate_expenses",
+  "audited_revenue",
+  "audited_expenses",
+  "group_confirmed",
+  "group_members",
+  "fund_test",
+  "fund_kind",
+  "fund_statement",
+  "fund_investors",
+  "fund_rights",
+  "fund_influence",
+  "fund_property_pct",
+  "fund_distribution",
+  "fund_net",
+  "fund_property_income",
+  "fund_checked",
+  "fund_adjustment"
  ],
  "fields": [
   {
@@ -575,6 +597,166 @@
    "no_copy": 1,
    "depends_on": "eval:doc.scope_confirmed",
    "description": "Reconcile gross business turnover to the complete calendar-year ledger. Exclude wages and qualifying personal and real estate investments."
+  },
+  {
+   "fieldname": "aggregate_section",
+   "label": "Group reconciliation",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "group_test",
+   "label": "Prepare approved tax group worksheet",
+   "fieldtype": "Check",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "group_count",
+   "label": "Approved members including parent",
+   "fieldtype": "Int",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test"
+  },
+  {
+   "fieldname": "group_audit",
+   "label": "Audited financial statements and elimination workpaper reference",
+   "fieldtype": "Data",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test"
+  },
+  {
+   "fieldname": "eliminate_revenue",
+   "label": "Revenue to subtract including unrealised gains (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "eliminate_expenses",
+   "label": "Expenses to subtract including unrealised losses (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "audited_revenue",
+   "label": "Audited aggregate revenue (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "audited_expenses",
+   "label": "Audited aggregate expenses before CT (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "group_confirmed",
+   "label": "Verified full-year members, internal eliminations, transfers, retained investment and equity captions, and pre-tax results",
+   "fieldtype": "Check",
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test"
+  },
+  {
+   "fieldname": "group_members",
+   "label": "Consolidated entities",
+   "fieldtype": "Table",
+   "options": "UAE CT Member Snapshot",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.group_test"
+  },
+  {
+   "fieldname": "fund_test",
+   "fieldtype": "Check",
+   "label": "Calculate an exempt fund investor adjustment"
+  },
+  {
+   "fieldname": "fund_kind",
+   "fieldtype": "Select",
+   "label": "Exempt investment vehicle",
+   "depends_on": "eval:doc.fund_test",
+   "options": "\nQualifying investment fund\nReal estate investment trust\nQualifying limited partnership"
+  },
+  {
+   "fieldname": "fund_statement",
+   "fieldtype": "Data",
+   "label": "Fund name and investor tax statement reference",
+   "depends_on": "eval:doc.fund_test"
+  },
+  {
+   "fieldname": "fund_investors",
+   "fieldtype": "Int",
+   "label": "Number of fund investors",
+   "depends_on": "eval:doc.fund_test && doc.fund_kind=='Qualifying investment fund'"
+  },
+  {
+   "fieldname": "fund_rights",
+   "fieldtype": "Percent",
+   "label": "Highest combined right including related parties across ownership, votes, board and profits (%)",
+   "depends_on": "eval:doc.fund_test && doc.fund_kind=='Qualifying investment fund'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "fund_influence",
+   "fieldtype": "Check",
+   "label": "Investor or related parties exercise significant influence",
+   "depends_on": "eval:doc.fund_test && doc.fund_kind=='Qualifying investment fund'"
+  },
+  {
+   "fieldname": "fund_property_pct",
+   "fieldtype": "Percent",
+   "label": "Fund immovable property percentage",
+   "depends_on": "eval:doc.fund_test && doc.fund_kind=='Qualifying investment fund'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "fund_distribution",
+   "fieldtype": "Currency",
+   "label": "Profit distributions received and included in book profit (AED)",
+   "depends_on": "eval:doc.fund_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fund_net",
+   "fieldtype": "Currency",
+   "label": "Prorated net profit for concentrated funds or partnership net income after manager attribution (AED)",
+   "depends_on": "eval:doc.fund_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fund_property_income",
+   "fieldtype": "Currency",
+   "label": "Prorated property income before the 80% factor for REIT or eligible non-concentrated fund (AED)",
+   "depends_on": "eval:doc.fund_test",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "fund_checked",
+   "fieldtype": "Check",
+   "label": "One approved holding throughout, stable rights, correct period, no exceptions, disposals, depreciation adjustments or duplicate deductions",
+   "depends_on": "eval:doc.fund_test"
+  },
+  {
+   "fieldname": "fund_adjustment",
+   "fieldtype": "Currency",
+   "label": "Net investor adjustment (AED)",
+   "depends_on": "eval:doc.fund_test",
+   "read_only": 1,
+   "options": "AED",
+   "precision": "2"
   }
  ],
  "index_web_pages_for_search": 0,

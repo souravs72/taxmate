@@ -25,6 +25,9 @@ export type FilingState = {
   multinational?: number;
   scope_confirmed?: number;
   interest_test?: number;
+  group_test?: number;
+  fund_test?: number;
+  fund_kind?: string;
   prepared_by?: string;
   reviewed_by?: string;
   authority_reference?: string;
@@ -55,6 +58,12 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
     if (key === "elimination_reference") return !!doc.include_group_members;
     if (key === "scope_reference" || key === "business_turnover") return !!Number(values.scope_confirmed);
     if (key === "net_interest" || key === "adjusted_ebitda") return !!Number(values.interest_test);
+    if (["group_count", "group_audit", "eliminate_revenue", "eliminate_expenses", "audited_revenue", "audited_expenses", "group_confirmed"].includes(key)) return !!Number(values.group_test);
+    if (key.startsWith("fund_") && key !== "fund_test") {
+      if (!Number(values.fund_test)) return false;
+      if (["fund_investors", "fund_rights", "fund_influence", "fund_property_pct"].includes(key)) return values.fund_kind === "Qualifying investment fund";
+      return true;
+    }
     if (key === "dmtt_years") return !!Number(values.multinational);
     if (key.startsWith("qfzp_")) return !!doc.elect_qfzp;
     if (key.startsWith("annual_") && key !== "annual_method") {
@@ -69,6 +78,8 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
       "eligibility_reference", "history_verified", "prior_revenue", "qfzp_review", "qfzp_total",
       "loss_available", "multinational", "dmtt_years",
       "scope_confirmed", "scope_reference", "business_turnover", "interest_test", "net_interest", "adjusted_ebitda",
+      "fund_test", "fund_kind", "fund_statement", "fund_investors", "fund_rights", "fund_influence", "fund_property_pct", "fund_distribution", "fund_net", "fund_property_income", "fund_checked",
+      "group_test", "group_count", "group_audit", "eliminate_revenue", "eliminate_expenses", "audited_revenue", "audited_expenses", "group_confirmed",
       "ct_analysis", "specialist_required", "qfzp_nonqualifying", "qfzp_taxable", "loss_relief", "tax_credit", "elimination_reference",
       "input_review", "input_confirmed", "annual_method", "annual_end", "annual_eligible", "annual_ineligible",
       "annual_residual", "annual_claimed", "annual_actual", "annual_special", "annual_adjustment",

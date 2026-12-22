@@ -1,3 +1,4 @@
+import { useFrappePostCall } from "frappe-react-sdk";
 import { useListViewSpec } from "../../lib/listMeta";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -19,6 +20,7 @@ interface MasterDetailProps {
 export default function MasterDetail({ doctype, routeBase, title }: MasterDetailProps) {
   const { name = "new" } = useParams();
   const nav = useNavigate();
+  const declaration = useFrappePostCall("taxmate.uae_corporate_tax.doctype.uae_ct_exemption_review.uae_ct_exemption_review.confirm");
   const session = useSession();
   const { spec } = useListViewSpec(doctype);
 
@@ -76,6 +78,13 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         title={isNew ? `${t("list.new")} ${singular}` : displayTitle}
         actions={
           <>
+            {doctype === "UAE CT Exemption Review" && !editing && writable && values.status === "Awaiting confirmation" &&
+              <button type="button" className="btn" style={{ minHeight: 44 }} disabled={declaration.loading || !values.authority_reference || !values.authority_receipt || !values.authority_date}
+                onClick={() => {
+                  if (window.confirm(t("ct.verifyDeclaration"))) {
+                    void declaration.call({ name, modified: values.modified }).then(() => existing.mutate()).catch(() => undefined);
+                  }
+                }}>{t("ct.recordDeclaration")}</button>}
             {!isNew && <DocHistory doctype={doctype} name={name} />}
             {editing ? (
               <>
@@ -132,10 +141,11 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       <DocTabShell
         doctype={doctype}
         name={isNew ? "" : name}
-        doc={values}
+        doc={doctype === "UAE CT Exemption Review" ? { ...values, doctype } : values}
         disabled={busy || !editing}
         onChange={editing ? setField : undefined}
       >
+        {declaration.error && <ErrorBox error={declaration.error} />}
         {saveError ? <ErrorBox error={saveError} /> : null}
       </DocTabShell>
     </>

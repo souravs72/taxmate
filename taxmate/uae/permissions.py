@@ -7,8 +7,22 @@ hooks receive ``doc``, ``ptype``, and ``user``.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 import frappe
 from frappe.utils import cstr
+
+# Only the server-side CT consolidation may check a second company's settings.
+# Document and list access elsewhere stay scoped to the active company.
+_ct_member_setting = ContextVar("ct_member_setting", default=None)
+
+
+def check_member_settings_read(doc):
+	token = _ct_member_setting.set(doc)
+	try:
+		doc.check_permission("read")
+	finally:
+		_ct_member_setting.reset(token)
 
 
 def get_permission_query_conditions(user=None, doctype=None):
@@ -77,6 +91,13 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 		return True
 	companies = _user_companies(user)
 	if companies is None:
+		return True
+	if (
+		ptype == "read"
+		and getattr(doc, "doctype", None) == "UAE CT Settings"
+		and doc is _ct_member_setting.get()
+		and company in companies
+	):
 		return True
 	if cstr(company) in _companies_for_query(user, companies):
 		return True

@@ -1,0 +1,244 @@
+{
+ "doctype": "DocType",
+ "module": "UAE Corporate Tax",
+ "name": "UAE CT Exemption Review",
+ "is_submittable": 1,
+ "autoname": "format:CTE-{#####}",
+ "track_changes": 1,
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "Company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "category",
+   "label": "Exemption category",
+   "fieldtype": "Select",
+   "options": "\nQualifying public benefit entity\nPension or social security fund\nWholly owned exempt subsidiary\nQualifying investment fund\nReal estate investment trust\nQualifying limited partnership",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "period_start",
+   "label": "Period start",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "period_end",
+   "label": "Period end",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "due_date",
+   "label": "Annual declaration due",
+   "fieldtype": "Date",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "legal_reference",
+   "label": "Cabinet listing or FTA exemption approval reference",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "ongoing",
+   "label": "Conditions met throughout period and FTA records current",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "listed_benefit",
+   "label": "Effective Cabinet listing, public benefit purposes, use of assets and beneficiaries verified",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Qualifying public benefit entity'"
+  },
+  {
+   "fieldname": "pension_conditions",
+   "label": "Fund regulation, eligible beneficiaries and income restrictions verified",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Pension or social security fund'"
+  },
+  {
+   "fieldname": "wholly_owned",
+   "label": "Eligible exempt owner, complete ownership and control and permitted activities verified",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Wholly owned exempt subsidiary'"
+  },
+  {
+   "fieldname": "independent_management",
+   "label": "Investors do not control daily fund management",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Qualifying investment fund'"
+  },
+  {
+   "fieldname": "partnership_conditions",
+   "label": "Qualifying partnership, no UAE property income or tax avoidance purpose",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Qualifying limited partnership'"
+  },
+  {
+   "fieldname": "fund_conditions",
+   "label": "Regulatory oversight, offering, purpose, manager attribution and applicable fund conditions verified",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Qualifying investment fund' || doc.category=='Real estate investment trust' || doc.category=='Qualifying limited partnership'"
+  },
+  {
+   "fieldname": "investor_data",
+   "label": "Investor schedules supplied after ownership concentration, property attribution and distribution review",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Qualifying investment fund' || doc.category=='Real estate investment trust' || doc.category=='Qualifying limited partnership'"
+  },
+  {
+   "fieldname": "fund_revenue",
+   "label": "Total annual fund revenue",
+   "fieldtype": "Currency",
+   "depends_on": "eval:doc.category=='Qualifying investment fund' || doc.category=='Qualifying limited partnership'",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "ancillary_revenue",
+   "label": "Combined ancillary revenue",
+   "fieldtype": "Currency",
+   "depends_on": "eval:doc.category=='Qualifying investment fund' || doc.category=='Qualifying limited partnership'",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "property_value",
+   "label": "Qualifying property value excluding land (AED)",
+   "fieldtype": "Currency",
+   "depends_on": "eval:doc.category=='Real estate investment trust'",
+   "options": "AED",
+   "precision": "2"
+  },
+  {
+   "fieldname": "rental_pct",
+   "label": "Average eligible rental property as percentage of total assets",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.category=='Real estate investment trust'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "institutional",
+   "label": "Directly wholly owned by qualifying institutions including two unrelated investors",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Real estate investment trust'"
+  },
+  {
+   "fieldname": "listing_date",
+   "label": "First recognised exchange listing",
+   "fieldtype": "Date",
+   "depends_on": "eval:doc.category=='Real estate investment trust'"
+  },
+  {
+   "fieldname": "float_pct",
+   "label": "Public float (%)",
+   "fieldtype": "Percent",
+   "depends_on": "eval:doc.category=='Real estate investment trust'",
+   "precision": "6"
+  },
+  {
+   "fieldname": "float_verified",
+   "label": "Recognised exchange and no prohibited subscriptions or purchases",
+   "fieldtype": "Check",
+   "depends_on": "eval:doc.category=='Real estate investment trust'"
+  },
+  {
+   "fieldname": "external_section",
+   "label": "Evidence of annual declaration already submitted to the FTA",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "authority_reference",
+   "label": "EmaraTax reference",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "authority_date",
+   "label": "Actual declaration date",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "authority_receipt",
+   "label": "Private receipt attached to this review",
+   "fieldtype": "Attach"
+  },
+  {
+   "fieldname": "status",
+   "label": "Review result",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "label": "Confirmed by",
+   "fieldtype": "Link",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company_trn",
+   "label": "CT registration number",
+   "fieldtype": "Data",
+   "read_only": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "company_trn",
+  "category",
+  "period_start",
+  "period_end",
+  "due_date",
+  "legal_reference",
+  "ongoing",
+  "listed_benefit",
+  "pension_conditions",
+  "wholly_owned",
+  "independent_management",
+  "partnership_conditions",
+  "fund_conditions",
+  "investor_data",
+  "fund_revenue",
+  "ancillary_revenue",
+  "property_value",
+  "rental_pct",
+  "institutional",
+  "listing_date",
+  "float_pct",
+  "float_verified",
+  "external_section",
+  "authority_reference",
+  "authority_date",
+  "authority_receipt",
+  "status",
+  "reviewed_by"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "report": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "report": 1
+  }
+ ]
+}

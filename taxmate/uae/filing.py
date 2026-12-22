@@ -295,15 +295,9 @@ def check_ct_period(doc, method=None):
 		return
 	if frappe.get_cached_value("Account", doc.account, "root_type") not in ("Income", "Expense"):
 		return
-	if frappe.db.exists(
-		CT,
-		{
-			"company": doc.company,
-			"docstatus": 1,
-			"period_start": ["<=", doc.posting_date],
-			"period_end": [">=", doc.posting_date],
-		},
-	):
+	from taxmate.uae_corporate_tax.utils.tax_group import conflict
+
+	if conflict(doc.company, doc.posting_date, doc.posting_date, include_declarations=False, locking=False):
 		frappe.throw(
 			_(
 				"This posting affects a filed Corporate Tax period. Review the correction with the tax manager."
