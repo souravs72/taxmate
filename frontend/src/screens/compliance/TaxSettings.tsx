@@ -183,23 +183,6 @@ export default function TaxSettings() {
 
       <p className="uae-asp-scope">{t("tax.siteWide")}</p>
 
-      <Card title={t("tax.elsewhere")} bodyClass="cbody">
-        <ul className="uae-asp-links">
-          <li>
-            <Link to="/company?tab=uae">{t("tax.link.company")}</Link>
-            {t("tax.link.companyHint")}
-          </li>
-          <li>
-            <Link to="/item-tax-templates">{t("tax.link.itemTax")}</Link>
-            {t("tax.link.itemTaxHint")}
-          </li>
-          <li>
-            <Link to="/vat-201">{t("tax.link.vat201")}</Link>
-            {t("tax.link.vat201Hint")}
-          </li>
-        </ul>
-      </Card>
-
       {saveErr && (
         <div
           ref={errRef}
@@ -236,8 +219,8 @@ export default function TaxSettings() {
                 autoComplete="off"
               />
             </Field>
-            <Field label={t("tax.baseUrl")} hint={t("tax.baseUrlHint")}>
-              <input
+            <Field label={t("tax.baseUrl")} htmlFor="tax-baseUrl" hint={t("tax.baseUrlHint")}>
+              <input id="tax-baseUrl"
                 className="ctl"
                 type="url"
                 value={form.base_url}
@@ -279,8 +262,8 @@ export default function TaxSettings() {
               disabled={!canEdit}
               onChange={(on) => patch({ auto_draft_incoming_pi: on })}
             />
-            <Field label={t("tax.sla")} hint={t("tax.slaHint")}>
-              <input
+            <Field label={t("tax.sla")} htmlFor="tax-sla" hint={t("tax.slaHint")}>
+              <input id="tax-sla"
                 className="ctl"
                 type="number"
                 min={1}
@@ -290,8 +273,8 @@ export default function TaxSettings() {
                 onChange={(e) => patch({ sla_days: e.target.value })}
               />
             </Field>
-            <Field label={t("tax.retention")} hint={t("tax.retentionHint")}>
-              <input
+            <Field label={t("tax.retention")} htmlFor="tax-retention" hint={t("tax.retentionHint")}>
+              <input id="tax-retention"
                 className="ctl"
                 type="number"
                 min={5}
@@ -301,8 +284,8 @@ export default function TaxSettings() {
                 onChange={(e) => patch({ archive_retention_years: e.target.value })}
               />
             </Field>
-            <Field label={t("tax.storageNote")}>
-              <textarea
+            <Field label={t("tax.storageNote")} htmlFor="tax-storageNote">
+              <textarea id="tax-storageNote"
                 className="ctl"
                 rows={3}
                 value={form.uae_storage_note}
@@ -316,11 +299,11 @@ export default function TaxSettings() {
         <Card title={t("tax.auth")} hint={t("tax.authHint")}>
           <div className="grid2">
             <Field
-              label={t("tax.authKey")}
+              label={t("tax.authKey")} htmlFor="tax-authKey"
               hint={`${t("tax.authKeyHint")} ${secretHint(doc?.has_auth_key)}`}
               required={!doc?.has_auth_key}
             >
-              <input
+              <input id="tax-authKey"
                 className="ctl"
                 type="password"
                 value={form.auth_key}
@@ -336,8 +319,8 @@ export default function TaxSettings() {
 
         <Card title={t("tax.webhooks")} hint={t("tax.webhooksHint")}>
           <div className="grid2">
-            <Field label={t("tax.webhookSecret")} hint={secretHint(doc?.has_webhook_secret)}>
-              <input
+            <Field label={t("tax.webhookSecret")} htmlFor="tax-webhookSecret" hint={secretHint(doc?.has_webhook_secret)}>
+              <input id="tax-webhookSecret"
                 className="ctl"
                 type="password"
                 value={form.webhook_secret}
@@ -360,6 +343,22 @@ export default function TaxSettings() {
           <p className="od-note">{t("tax.readOnly")}</p>
         )}
       </form>
+      <Card title={t("tax.elsewhere")} bodyClass="cbody">
+        <ul className="uae-asp-links">
+          <li>
+            <Link to="/company?tab=uae">{t("tax.link.company")}</Link>
+            {t("tax.link.companyHint")}
+          </li>
+          <li>
+            <Link to="/item-tax-templates">{t("tax.link.itemTax")}</Link>
+            {t("tax.link.itemTaxHint")}
+          </li>
+          <li>
+            <Link to="/vat-201">{t("tax.link.vat201")}</Link>
+            {t("tax.link.vat201Hint")}
+          </li>
+        </ul>
+      </Card>
     </>
   );
 }

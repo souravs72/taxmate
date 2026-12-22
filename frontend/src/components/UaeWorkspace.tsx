@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { t } from "../i18n/strings";
 import type { NavEntry } from "../lib/nav";
-import { Settings2, ArrowUpRight } from "lucide-react";
+import { FolderOpen, Settings2, ArrowUpRight } from "lucide-react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { DT, METHOD } from "../lib/frappe";
 import { canEditCompanyAccounts, isAppProvider } from "../lib/roles";
@@ -64,7 +64,7 @@ export function UaeWorkspace({path, children, nav}: {path:string; children:React
   const {company} = session;
   const route = path.split("/")[1];
   if (!canOpenRegister(path,session)) return <p role="alert">{getLang()==="ar"?"لا تملك صلاحية الوصول إلى هذا السجل.":"This register is unavailable for your role."}</p>;
-  if (route==="tax-settings") return <div className="uae-work">{children}</div>;
+  if (route==="tax-settings") return <div className="uae-work uae-settings">{children}</div>;
   if (!guidance.has(route)) return <>{children}</>;
   const list = path.replace(/\/$/, "") === "/" + route;
   return <Register key={JSON.stringify([company,path])} company={company || ""} route={route}
@@ -80,7 +80,7 @@ function Register({company,route,list,children}: {company:string;route:string;li
   const profile = query.data?.message?.name===company ? query.data.message : undefined;
   return <Setup.Provider value={profile}>
     <RegisterRoute.Provider value={route}>
-      <div className={list ? "uae-work uae-list" : "uae-work uae-document"}>
+      <div data-register={route} className={list ? "uae-work uae-list" : "uae-work uae-document"}>
         {children}
       </div>
     </RegisterRoute.Provider>
@@ -88,7 +88,37 @@ function Register({company,route,list,children}: {company:string;route:string;li
 }
 
 const RegisterRoute = createContext("");
-export function RegisterHint() {
+const emptyLabels = new Map([
+  ["vat-201", ["No VAT returns to show", "لا توجد إقرارات ضريبة القيمة المضافة لعرضها"]],
+  ["ct-filings", ["No Corporate Tax returns to show", "لا توجد إقرارات ضريبة الشركات لعرضها"]],
+  ["esr", ["No historical filings to show", "لا توجد إقرارات سابقة لعرضها"]],
+  ["ubo", ["No ownership register to show", "لا يوجد سجل للمستفيد الحقيقي لعرضه"]],
+  ["late-filings", ["No late filing notices to show", "لا توجد إشعارات تأخير لعرضها"]],
+  ["e-invoice-log", ["No e-invoices in the log", "لا توجد فواتير إلكترونية في السجل"]],
+  ["uae-related-parties", ["No related parties to show", "لا توجد أطراف ذات علاقة لعرضها"]],
+  ["uae-vat-groups", ["No VAT groups to show", "لا توجد مجموعات ضريبية لعرضها"]],
+  ["uae-bad-debt-relief", ["No bad debt claims to show", "لا توجد مطالبات ديون معدومة لعرضها"]],
+  ["uae-customs-declarations", ["No customs declarations to show", "لا توجد بيانات جمركية لعرضها"]],
+  ["uae-capital-goods-adjustments", ["No capital goods adjustments to show", "لا توجد تسويات سلع رأسمالية لعرضها"]],
+]);
+
+export function EmptyRegister() {
+  const route = useContext(RegisterRoute);
+  const ar = getLang() === "ar";
+  return <section className="uae-empty">
+    <FolderOpen size={26} strokeWidth={1.5} aria-hidden="true" />
+    <div>
+      <h2>{emptyLabels.get(route)?.[ar ? 1 : 0] ?? t("list.emptyGeneric")}</h2>
+      {route === "e-invoice-log" ?
+        <p>{ar ? "راجع فواتير المبيعات والفواتير الواردة لهذه الشركة." : "Review sales and incoming invoices for this company."}</p> :
+        route === "late-filings" ?
+          <p>{ar ? "تحقق من المواعيد في الإقرارات ذات الصلة." : "Check due dates on the returns below."}</p> :
+          <RegisterHint />}
+    </div>
+  </section>;
+}
+
+function RegisterHint() {
   const route = useContext(RegisterRoute);
   return <p>{guidance.get(route)?.[getLang() === "ar" ? 1 : 0]}</p>;
 }

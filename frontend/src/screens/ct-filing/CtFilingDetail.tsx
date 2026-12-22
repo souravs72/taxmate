@@ -1,10 +1,11 @@
+import { ReturnHeader } from "../../components/UaeDocument";
 import FilingActions from "../../components/FilingActions";
 /**
  * Corporate tax filing detail.
  */
 import { useState } from "react";
 import { getLang } from "../../lib/i18n";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc, useSave } from "../../lib/resource";
@@ -13,7 +14,7 @@ import { canWrite } from "../../lib/roles";
 import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
-import { Card, CheckField, ErrorBox, Loading, PageHead, Pill, ReadRow, SumRow } from "../../components/ui";
+import { Card, CheckField, ErrorBox, Loading, Pill, ReadRow, SumRow } from "../../components/ui";
 import { PrintLangButtons } from "../../components/PrintLangButtons";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
@@ -39,7 +40,6 @@ function deadlinePill(status?: string): string {
 
 export default function CtFilingDetail() {
   const { name = "" } = useParams();
-  const nav = useNavigate();
   const session = useSession();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.ctFiling, name);
   const update = useSave();
@@ -55,10 +55,12 @@ export default function CtFilingDetail() {
   const rows = data.adjustments ?? [];
   return (
     <>
-      <PageHead
-        eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/ct-filings")}>{t("nav.ct")}</button>}
-        title={data.period_start && data.period_end ? t("nav.ct") + " · " + date(data.period_start) + " – " + date(data.period_end) : data.name}
-        actions={
+      <ReturnHeader to="/ct-filings" title={t("nav.ct")} doc={data}
+        status={<>
+          {data.docstatus === 0 && <Pill cls="p-draft">{tStatus("Draft")}</Pill>}
+          {data.deadline_status && <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>}
+        </>}
+        tools={
           <>
             <DocHistory doctype={DT.ctFiling} name={name} />
             {(data.docstatus !== 0 || data.company_trn) && (
@@ -74,12 +76,6 @@ export default function CtFilingDetail() {
           </>
         }
       >
-        <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-          <span className="ordno">{data.name}</span>
-          <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>
-        </p>
-      </PageHead>
-
       {data.docstatus === 0 && !data.company_trn && (
         <p className="sub" role="status">
           {getLang() === "ar"
@@ -89,6 +85,7 @@ export default function CtFilingDetail() {
         </p>
       )}
       <FilingActions doctype={DT.ctFiling} doc={data} refresh={mutate} disabled={update.loading || sbr!==null || qfzp!==null} />
+      </ReturnHeader>
       <DocTabShell editDetails doctype={DT.ctFiling} name={name} doc={data as unknown as Record<string, unknown>}>
       {saveError ? <ErrorBox error={saveError} /> : null}
       <FormLayout aside={

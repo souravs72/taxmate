@@ -1,3 +1,5 @@
+import { groupReliefFields } from "../../lib/uaeRegisters";
+import { DocumentMeta, RegisterBack } from "../../components/UaeDocument";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import { useUaeSetup } from "../../components/UaeWorkspace";
 import { DT, METHOD } from "../../lib/frappe";
@@ -11,7 +13,7 @@ import { useDocList } from "../../lib/resource";
 import { useDeskForm } from "../../lib/deskForm";
 import { useSession } from "../../lib/session";
 import { canWrite } from "../../lib/roles";
-import { t } from "../../i18n/strings";
+import { t, tStatus } from "../../i18n/strings";
 import { ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
 import { statusClass } from "../../components/DocList";
 import DocHistory from "../../components/DocHistory";
@@ -90,7 +92,13 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     [DT.uaeCustoms]:"customs declaration", [DT.uaeBadDebt]:"bad debt claim",
     [DT.uaeCapitalGoods]:"capital goods adjustment",
   } as Record<string,string>)[doctype] || (uae ? title : doctype);
+  const reference = uae && (values.declaration_number || values.sales_invoice || values.party ||
+    values.reference_name || values.group_trn ||
+    (values.financial_year_start && values.financial_year_end &&
+      date(String(values.financial_year_start)) + " – " + date(String(values.financial_year_end))) ||
+    (values.period_start && values.period_end && date(String(values.period_start)) + " – " + date(String(values.period_end))));
   const displayTitle = (
+    reference ||
     values.employee_name ||
     values.title ||
     values.department_name ||
@@ -117,6 +125,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     }
   }
 
+  const canSubmit = uae && !isNew && !editing && writable && !!spec?.is_submittable && !!spec.permissions?.submit;
   const status = values.status ? String(values.status) : null;
   const isActive = values.is_active != null ? String(values.is_active) : null;
   const isDisabled = values.disabled != null ? Number(values.disabled) : null;
@@ -124,7 +133,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   return (
     <>
       <PageHead
-        eyebrow={
+        eyebrow={uae ? <RegisterBack to={routeBase} label={title} /> :
           <button type="button" className="btn quiet" onClick={() => nav(routeBase)}>
             {title}
           </button>
@@ -133,7 +142,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         actions={
           <>
             {!isNew && <DocHistory doctype={doctype} name={name} />}
-            {uae && !isNew && !editing && writable && !!spec?.is_submittable && spec.permissions?.submit && (
+            {canSubmit && (
               <button type="button" className="btn" disabled={submit.loading} onClick={async () => {
                 if (!window.confirm(getLang()==="ar" ? "تأكيد اعتماد السجل داخلياً؟ لن يُرسل إلى الهيئة." :
                   "Submit this record in TaxMate? This locks the draft and does not send it to the authority.")) return;
@@ -167,7 +176,8 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
             ) : writable ? (
               <button
                 type="button"
-                className="btn"
+                className={canSubmit ? "btn ghost" : "btn"}
+                disabled={submit.loading}
                 onClick={() => setIsEditing(true)}
               >
                 {t("form.edit")}
@@ -176,9 +186,18 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
           </>
         }
       >
-        {!isNew && (
+        {!isNew && (uae ? (
+          <DocumentMeta name={displayTitle !== name ? name : undefined}>
+            {status ? <Pill cls={statusClass(status)}>{status}</Pill> :
+              spec?.is_submittable && values.docstatus != null ?
+                <Pill cls={Number(values.docstatus) === 0 ? "p-draft" : "p-flat"}>
+                  {tStatus(["Draft", "Submitted", "Cancelled"][Number(values.docstatus)])}
+                </Pill> : null}
+            {values[scope] && values[scope] !== displayTitle ? <span>{String(values[scope])}</span> : null}
+          </DocumentMeta>
+        ) : (
           <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-            {(!uae || displayTitle!==name) && <span className="ordno">{name}</span>}
+            <span className="ordno">{name}</span>
             {status && <Pill cls={statusClass(status)}>{status}</Pill>}
             {isActive && (
               <Pill cls={isActive === "Yes" ? "p-done" : "p-cxl"}>
@@ -190,9 +209,9 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
                 {isDisabled ? t("common.disabled") || "Disabled" : t("mop.enabled") || "Enabled"}
               </Pill>
             )}
-            {values.company && (!uae || values.company!==displayTitle) ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
+            {values.company ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
           </p>
-        )}
+        ))}
       </PageHead>
 
       {compare && (
@@ -210,6 +229,8 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         </aside>
       )}
       <DocTabShell
+        className={uae && !editing ? "uae-read" : undefined}
+        transformTabs={sales ? tabs => groupReliefFields(tabs, ar) : undefined}
         doctype={doctype}
         name={isNew ? "" : name}
         doc={uae ? {...values,__taxmateScope:scope,__uaeRegister:doctype} : values}

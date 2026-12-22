@@ -1,3 +1,4 @@
+import { RegisterBack } from "../../components/UaeDocument";
 /**
  * New VAT 201 filing. Catalog get_or_create_vat_201.
  */
@@ -54,11 +55,7 @@ export default function Vat201Form() {
   return (
     <>
       <PageHead
-        eyebrow={
-          <button type="button" className="btn quiet" onClick={() => nav("/vat-201")}>
-            {t("nav.vat201")}
-          </button>
-        }
+        eyebrow={<RegisterBack to="/vat-201" label={t("nav.vat201")} />}
         title={t("v201.new")}
         actions={
           <>
@@ -79,16 +76,16 @@ export default function Vat201Form() {
         doc={{ company: session.company, period_start: periodStart, period_end: periodEnd, status: "Draft" }}
         managed={["period_start", "period_end", "status"]}>
       <FormLayout>
-        <Card>
-          <Field label={t("coa.company")} required>
-            <input className="ctl" value={session.company || ""} readOnly />
+        <Card bodyClass="cbody uae-period">
+          <Field label={t("coa.company")} htmlFor="coa-company" required>
+            <input id="coa-company" className="ctl" value={session.company || ""} readOnly />
           </Field>
-          <Field label={t("v201.periodStart")} required>
-            <input className="ctl" type="date" value={periodStart}
+          <Field label={t("v201.periodStart")} htmlFor="v201-periodStart" required>
+            <input id="v201-periodStart" className="ctl" type="date" value={periodStart}
               onChange={(e) => { setPeriodEnd(periodEnd); setPeriodStart(e.target.value); }} />
           </Field>
-          <Field label={t("v201.periodEnd")} required>
-            <input className="ctl" type="date" value={periodEnd}
+          <Field label={t("v201.periodEnd")} htmlFor="v201-periodEnd" required>
+            <input id="v201-periodEnd" className="ctl" type="date" value={periodEnd}
               onChange={(e) => { setPeriodStart(periodStart); setPeriodEnd(e.target.value); }} />
           </Field>
         </Card>

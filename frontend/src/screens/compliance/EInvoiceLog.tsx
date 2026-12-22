@@ -1,4 +1,4 @@
-import { RegisterIntro } from "../../components/UaeWorkspace";
+import { EmptyRegister, RegisterIntro } from "../../components/UaeWorkspace";
 /**
  * E-Invoice Log — bulk queue + failure triage UI (Phase 23).
  * Importers: App.tsx route /e-invoice-log.
@@ -124,37 +124,40 @@ export default function EInvoiceLog() {
 
   const writable = canWrite(session);
   const columns: Column<Row>[] = [
-    { key: "name", header: t("nav.eInvoiceLog"), cell: r => (
+    { key: "name", role: "subtitle", header: t("nav.eInvoiceLog"), cell: r => (
       <Link onClick={e => e.stopPropagation()} to={"/e-invoice-log/" + encodeURIComponent(r.name)}>{r.name}</Link>
     ) },
     {
-      key: "select",
+      key: "select", role: "meta",
       header: <input type="checkbox" disabled={busy} onClick={e => e.stopPropagation()} checked={selected.size === rows.length && rows.length > 0} onChange={toggleAll} aria-label={t("list.selectAll")} />,
       cell: (r) => <input type="checkbox" disabled={busy} onClick={e => e.stopPropagation()} checked={selected.has(r.name)} onChange={() => toggleSelect(r.name)} aria-label={r.name} />,
     },
-    { key: "reference_name", header: t("elog.col.invoice"), cell: (r) => {
+    { key: "reference_name", role: "title", header: t("elog.col.invoice"), cell: (r) => {
       const base = r.reference_doctype===DT.salesInvoice ? "/invoices/" : r.reference_doctype===DT.purchaseInvoice ? "/purchase-invoices/" : "";
       return base && r.reference_name ? <Link onClick={e=>e.stopPropagation()} to={base+encodeURIComponent(r.reference_name)}>{r.reference_name}</Link> : r.reference_name || "—";
     } },
     {
-      key: "status",
+      key: "status", role: "status",
       header: t("elog.col.status"),
       cell: (r) => <Pill cls={elogPill(r.status)}>{tStatus(r.status)}</Pill>,
     },
-    { key: "modified", header: t("elog.col.updated"), cell: (r) => datetime(r.modified) },
+    { key: "modified", role: "meta", header: t("elog.col.updated"), cell: (r) => datetime(r.modified) },
     { key: "asp_document_id", header: t("einv.col.aspId"), cell: (r) => r.asp_document_id ? <span className="uae-provider-id" title={r.asp_document_id}>{r.asp_document_id}</span> : "—" },
   ];
 
+  const empty = !paused && !list.isLoading && !list.error && !q && !statusFilter && !page && list.data?.length === 0;
   return (
     <>
       <PageHead title={t("nav.eInvoiceLog")} />
-      <RegisterIntro />
+      <RegisterIntro empty={empty} />
       {actionError && <ErrorBox error={actionError} />}
-      <Card bodyClass={null as unknown as string}>
+      {empty ? <EmptyRegister /> : <Card bodyClass={null}>
+        <div className="list-toolbar">
         <FilterBar>
           <SearchFilter value={q} onChange={(v) => set("q", v)} placeholder={t("elog.search")} />
           <SelectFilter value={statusFilter} onChange={(v) => set("status", v)} allLabel={t("elog.col.status")} options={STATUS_OPTIONS.map(value => ({ value, label: tStatus(value) }))} />
         </FilterBar>
+        </div>
         {writable && selected.size > 0 && (
           <div className="uae-log-actions">
             <span className="uae-count">{selected.size} {t("inv.bulk.selected")}</span>
@@ -168,14 +171,14 @@ export default function EInvoiceLog() {
         )}
         <DataTable
           rows={rows}
-          columns={columns}
+          columns={writable ? columns : columns.filter(c => c.key !== "select")}
           rowKey={(r) => r.name}
           state={{ isLoading: paused || list.isLoading, error: list.error, onRetry: () => list.mutate() }}
           emptyLabel={t("elog.empty")}
           onOpen={r => nav("/e-invoice-log/"+encodeURIComponent(r.name))}
         />
         {(page > 0 || rows.length === PAGE || Number(total) > PAGE) && <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />}
-      </Card>
+      </Card>}
     </>
   );
 }

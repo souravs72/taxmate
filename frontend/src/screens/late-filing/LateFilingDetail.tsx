@@ -1,8 +1,9 @@
+import { RegisterBack, DocumentMeta } from "../../components/UaeDocument";
 /**
  * Late filing notice detail.
  */
 import { getLang } from "../../lib/i18n";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc } from "../../lib/resource";
@@ -25,7 +26,6 @@ function latePill(status?: string): string {
 
 export default function LateFilingDetail() {
   const { name = "" } = useParams();
-  const nav = useNavigate();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.lateFiling, name);
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
@@ -35,18 +35,18 @@ export default function LateFilingDetail() {
   return (
     <>
       <PageHead
-        eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/late-filings")}>{t("nav.lateFilings")}</button>}
-        title={data.obligation ? tStatus(data.obligation) : data.name}
+        eyebrow={<RegisterBack to="/late-filings" label={t("nav.lateFilings")} />}
+        title={data.obligation ? tStatus(data.obligation) : t("nav.lateFilings")}
         actions={<><DocHistory doctype={DT.lateFiling} name={name} />
           {target && data.source_name && <Link className="btn" to={target+encodeURIComponent(data.source_name)}>
             {getLang()==="ar"?"فتح الإقرار":"Open filing"}</Link>}</>}
       >
-        <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-          <span className="ordno">{data.name}</span><Pill cls={latePill(data.status)}>{tStatus(data.status)}</Pill>
-        </p>
+        <DocumentMeta name={data.name} due={data.due_date}>
+          {data.status && <Pill cls={latePill(data.status)}>{tStatus(data.status)}</Pill>}
+        </DocumentMeta>
       </PageHead>
 
-      <DocTabShell doctype={DT.lateFiling} name={name} doc={data as unknown as Record<string, unknown>}>
+      <DocTabShell className="uae-read" doctype={DT.lateFiling} name={name} doc={data as unknown as Record<string, unknown>}>
       </DocTabShell>
     </>
   );

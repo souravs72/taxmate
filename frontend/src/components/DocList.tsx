@@ -24,8 +24,7 @@ import { DataTable, ListFooter, type Column } from "./DataTable";
 import { FilterBar, LinkFilter, SearchFilter, SelectFilter } from "./filters";
 import { ColumnPicker } from "./ColumnPicker";
 import BulkDraftBar from "./BulkDraftBar";
-import { FolderOpen } from "lucide-react";
-import { RegisterIntro, RegisterHint } from "./UaeWorkspace";
+import { RegisterIntro, EmptyRegister } from "./UaeWorkspace";
 import { getLang } from "../lib/i18n";
 import { registerFields } from "../lib/uaeRegisters";
 import { IfCanWrite } from "./RoleGate";
@@ -460,13 +459,7 @@ export function DocList({
       />
       <RegisterIntro empty={!!vacant} />
       {vacant ? (
-        <section className="uae-empty">
-          <FolderOpen size={26} strokeWidth={1.5} aria-hidden="true" />
-          <div>
-            <h2>{ar ? "لا توجد سجلات متاحة لهذه الشركة" : "No records visible for this company"}</h2>
-            <RegisterHint />
-          </div>
-        </section>
+        <EmptyRegister />
       ) : <Card bodyClass={null as unknown as string}>
         <div className={customer ? "list-toolbar customer-toolbar" : "list-toolbar"}>
           <FilterBar>

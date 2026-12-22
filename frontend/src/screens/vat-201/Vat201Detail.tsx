@@ -1,8 +1,6 @@
-import { ArrowLeft, CalendarDays } from "lucide-react";
-import { getLang } from "../../lib/i18n";
-import "./vat-return.css";
+import { ReturnHeader } from "../../components/UaeDocument";
 import FilingActions from "../../components/FilingActions";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc } from "../../lib/resource";
@@ -60,7 +58,6 @@ function deadlinePill(status?: string): string {
 
 export default function Vat201Detail() {
   const { name = "" } = useParams();
-  const ar = getLang() === "ar";
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.vat201, name);
 
   if (isLoading) return <Loading />;
@@ -72,36 +69,19 @@ export default function Vat201Detail() {
 
   return (
     <>
-      <header className="vat-return">
-        <div className="vat-tools">
-          <Link to="/vat-201"><ArrowLeft size={16} aria-hidden="true" />
-            {ar ? "كل الإقرارات" : "All returns"}
-          </Link>
+      <ReturnHeader to="/vat-201" title={t("nav.vat201")} doc={data}
+        tools={<>
           <DocHistory doctype={DT.vat201} name={name} />
           <PrintLangButtons doctype={DT.vat201} name={name} format="UAE VAT 201 Worksheet" />
-        </div>
-        <div className="vat-heading">
-          <h1>
-            {t("nav.vat201")}
-            {data.period_start && data.period_end && (
-              <span>{date(data.period_start)} – {date(data.period_end)}</span>
-            )}
-          </h1>
-          <div className="vat-status">
-            {data.status && <Pill cls={statusPill(data.status)}>{t(`v201.status.${data.status}`)}</Pill>}
-            {data.deadline_status && data.deadline_status !== data.status &&
-              <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>}
-          </div>
-        </div>
-        <div className="vat-meta">
-          {data.filing_due_date && <span>
-            <CalendarDays size={15} aria-hidden="true" />
-            {t("v201.col.due")} <time dateTime={data.filing_due_date}>{date(data.filing_due_date)}</time>
-          </span>}
-          <bdi className="ordno">{data.name}</bdi>
-        </div>
+        </>}
+        status={<>
+          {data.status && <Pill cls={statusPill(data.status)}>{t(`v201.status.${data.status}`)}</Pill>}
+          {data.deadline_status && data.deadline_status !== data.status &&
+            <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>}
+        </>}
+      >
         <FilingActions doctype={DT.vat201} doc={data} refresh={mutate} />
-      </header>
+      </ReturnHeader>
       <DocTabShell editDetails doctype={DT.vat201} name={name} doc={data as unknown as Record<string, unknown>}>
       <FormLayout
         aside={
