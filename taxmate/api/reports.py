@@ -42,6 +42,10 @@ def run_report(
 		frappe.throw(_("Select an authorized company first."), frappe.PermissionError)
 	filters["company"] = active
 	assert_company_read(filters.get("company"))
+	from taxmate.billing.entitlement import require_company_entitlement
+	require_company_entitlement(active)
+	# Prepared results must not be reused across a change of assignment.
+	ignore_prepared_report = True
 
 	# Trial Balance clamps its dates to `fiscal_year`. The screen sends the
 	# session's current year, so a range in another year came back with the

@@ -30,6 +30,10 @@ def billing_company() -> str | None:
 	return frappe.db.get_single_value("TaxMate Settings", "billing_company") or None
 
 
+def platform_company():
+	return frappe.db.get_single_value("TaxMate Settings", "platform_company") or billing_company()
+
+
 def _subscription_row(company: str) -> dict[str, Any] | None:
 	if not company or not frappe.db.exists("DocType", SUBSCRIPTION_DOCTYPE):
 		return None
@@ -81,7 +85,7 @@ def company_may_access(company: str | None, user: str | None = None) -> bool:
 		# No active company: allow shell chrome (switcher / billing) only.
 		return True
 	op = billing_company()
-	if op and company == op:
+	if company in (op, platform_company()):
 		return True
 
 	row = _subscription_row(company)
@@ -106,7 +110,6 @@ def session_billing(company: str | None = None, user: str | None = None) -> dict
 	enabled = billing_enabled()
 	row = _subscription_row(company) if company else None
 	provider = is_app_provider(user)
-	op = billing_company()
 	can_access = company_may_access(company, user)
 	can_manage = provider or (bool(company) and _is_owner_of(company, user))
 
@@ -139,7 +142,7 @@ def session_billing(company: str | None = None, user: str | None = None) -> dict
 		"days_left": days_left,
 		"can_access": can_access,
 		"can_manage_billing": bool(can_manage),
-		"is_operator_company": bool(op and company == op),
+		"is_operator_company": bool(company and company == platform_company()),
 	}
 
 

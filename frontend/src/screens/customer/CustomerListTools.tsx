@@ -1,3 +1,4 @@
+import { useExport } from "../../lib/useExport";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -48,6 +49,7 @@ export function CustomerListTools({
   orFilters,
   order,
 }: Props) {
+  const csv = useExport();
   const [action, setAction] = useState("");
   const [field, setField] = useState("");
   const [op, setOp] = useState("=");
@@ -87,6 +89,7 @@ export function CustomerListTools({
     }
   };
   async function download() {
+    await csv.authorize("customers");
     const rows: Row[] = [];
     for (let start = 0; ; start += 200) {
       const { message } = await fetchPage.call({
@@ -101,6 +104,7 @@ export function CustomerListTools({
       rows.push(...message);
       if (message.length < 200) break;
     }
+    await csv.authorize("customers");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([customerCsv(rows, columns)], { type: "text/csv;charset=utf-8" }));
     a.download = "Customers.csv";
@@ -111,7 +115,7 @@ export function CustomerListTools({
   const exportItem = {
     key: "export",
     label: t("cust.export"),
-    hidden: !perm?.export,
+    hidden: !csv.allowed || !perm?.export,
     disabled: busy,
     onClick: () => void update(download),
   };

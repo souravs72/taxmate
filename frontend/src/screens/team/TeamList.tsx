@@ -1,3 +1,4 @@
+import ManagerLimits from "./ManagerLimits";
 /**
  * Team list — compact rows like a Frappe List View.
  * Role editing lives on TeamDetail tabs (Details / Roles / Access).
@@ -100,7 +101,7 @@ export default function TeamList() {
           ) : null
         }
       />
-      {provider && company && <Assignment key={company} company={company} reload={list.mutate} />}
+      {provider && company && !session.billing?.is_operator_company && <Assignment key={company} company={company} reload={list.mutate} />}
       {provider && (
         <p className="muted" style={{ margin: "0 0 12px" }}>
           {t("team.onboardOwnerHint")}
@@ -126,6 +127,7 @@ export default function TeamList() {
           />
         </Card>
       )}
+      {owner && company && <ManagerLimits key={company} company={company} currency={session.currency || "AED"} />}
     </>
   );
 }

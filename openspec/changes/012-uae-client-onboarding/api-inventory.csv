@@ -116,7 +116,7 @@ list_users,taxmate.api.users.list_users,taxmate.api.users,HTTP team roles
 get_user,taxmate.api.users.get_user,taxmate.api.users,review
 invite_user,taxmate.api.users.invite_user,taxmate.api.users,rollback prohibited roles
 get_assignment,taxmate.api.assignments.get_assignment,taxmate.api.assignments,HTTP platform only
-assign_accountant,taxmate.api.assignments.assign_accountant,taxmate.api.assignments,rollback transfer and stale writes
+assign_accountant,taxmate.api.assignments.assign_accountant,taxmate.api.assignments,committed transfer and stale writes
 onboard_company_owner,taxmate.api.users.onboard_company_owner,taxmate.api.users,review
 update_user,taxmate.api.users.update_user,taxmate.api.users,review
 set_user_role,taxmate.api.users.set_user_role,taxmate.api.users,rollback staff changes and escalation denial
@@ -205,3 +205,9 @@ report,UAE E-Invoice VAT 201 Reconciliation,taxmate.api.reports,review
 report,EmaraTax Export,taxmate.api.reports,review
 report,UAE Corporate Tax Worksheet,taxmate.api.reports,review
 report,UAE Compliance Status,taxmate.api.reports,review
+get_limits,taxmate.api.delegation.get_limits,taxmate.api.delegation,scoped channel tests
+set_limits,taxmate.api.delegation.set_limits,taxmate.api.delegation,scoped channel tests
+authorize,taxmate.api.exports.authorize,taxmate.api.exports,scoped channel tests
+start,taxmate.api.client_support.start,taxmate.api.client_support,scoped channel tests
+open_panel,taxmate.api.client_support.open_panel,taxmate.api.client_support,scoped channel tests
+page_result,taxmate.api.client_support.page_result,taxmate.api.client_support,scoped channel tests

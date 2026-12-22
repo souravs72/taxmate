@@ -93,6 +93,13 @@ class TestSidebarCompanyScope(unittest.TestCase):
 		frappe.set_user("Administrator")
 		# Check the installed schema without repairing it as part of the test.
 
+	def setUp(self):
+		from taxmate.utils.company import get_default_company
+
+		original = get_default_company()
+		if original:
+			self.addCleanup(set_active_company, original)
+
 	def test_sidebar_doctypes_are_scoped(self):
 		for dt in SIDEBAR_DOCTYPES:
 			if not frappe.db.exists("DocType", dt):

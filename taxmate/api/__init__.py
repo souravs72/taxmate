@@ -374,6 +374,12 @@ def get_catalog() -> dict[str, Any]:
 			{"name": "list_users", "method": "taxmate.api.users.list_users"},
 			{"name": "get_user", "method": "taxmate.api.users.get_user"},
 			{"name": "invite_user", "method": "taxmate.api.users.invite_user"},
+			{"name": "get_limits", "method": "taxmate.api.delegation.get_limits"},
+			{"name": "set_limits", "method": "taxmate.api.delegation.set_limits"},
+			{"name": "authorize", "method": "taxmate.api.exports.authorize"},
+			{"name": "start", "method": "taxmate.api.client_support.start"},
+			{"name": "open_panel", "method": "taxmate.api.client_support.open_panel"},
+			{"name": "page_result", "method": "taxmate.api.client_support.page_result"},
 			{"name": "get_assignment", "method": "taxmate.api.assignments.get_assignment"},
 			{"name": "assign_accountant", "method": "taxmate.api.assignments.assign_accountant"},
 			{"name": "onboard_company_owner", "method": "taxmate.api.users.onboard_company_owner"},
@@ -459,11 +465,13 @@ def get_session() -> dict[str, Any]:
 		)
 
 	provider = is_app_provider()
+	from taxmate.api.client_support import available as support_available
 	from taxmate.api.ui_prefs import read_ui_prefs
 
 	prefs = read_ui_prefs()
 	from taxmate.billing.entitlement import session_billing
 
+	billing = session_billing(company)
 	return {
 		"user": frappe.session.user,
 		"full_name": frappe.utils.get_fullname(frappe.session.user),
@@ -475,7 +483,8 @@ def get_session() -> dict[str, Any]:
 		"spa_roles": spa_roles_of(),
 		"extra_roles": addon_roles_of(),
 		"is_app_provider": provider,
-		"billing": session_billing(company),
+		"client_support": billing["can_access"] and support_available(company),
+		"billing": billing,
 		# The SITE's today, not the browser's. Anything date-driven in the UI
 		# -- most of all whether an invoice is overdue -- has to agree with the
 		# server, and a viewer outside Asia/Dubai is a day off for part of it.

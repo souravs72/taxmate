@@ -1,3 +1,4 @@
+import { useExport } from "../../lib/useExport";
 /**
  * All-clients dashboard — the CA / practice view.
  * Design v1.3, claude/ca-my-clients-design.md.
@@ -225,6 +226,7 @@ function exportCsv(rows: Row[], th: Thresholds, filename: string): void {
 /* ── Screen ──────────────────────────────────────────────────────────── */
 
 export default function ClientsDashboard() {
+  const csv = useExport();
   const res = useFrappeGetCall<{ message: Payload }>(
     METHOD.clientsDashboard,
     undefined,
@@ -316,8 +318,8 @@ export default function ClientsDashboard() {
               <button
                 type="button"
                 className="btn ghost"
-                disabled={!d || rows.length === 0}
-                onClick={() => d && exportCsv(rows, d.thresholds, `${t("cd.exportFile")}-${d.today}`)}
+                disabled={!d || rows.length === 0 || csv.loading}
+                onClick={() => d && void csv.authorize("portfolio", "", rows.map(row => row.company)).then(() => exportCsv(rows, d.thresholds, `${t("cd.exportFile")}-${d.today}`)).catch(() => undefined)}
               >
                 {t("cd.export")}
               </button>
@@ -326,6 +328,7 @@ export default function ClientsDashboard() {
         }
       />
 
+      {csv.error && <ErrorBox error={csv.error} />}
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
       {!d && res.isLoading && <Loading />}
       {failed && <ErrorBox error={t("company.switchFailed")} onRetry={() => setFailed(false)} />}

@@ -1,3 +1,4 @@
+import { useExport } from "../../lib/useExport";
 /**
  * Query-report runner — Frappe Desk layout: page head, page-form filters,
  * scrollable datatable, footer. SPA routes only. Callers: App.tsx /reports/:report
@@ -435,6 +436,7 @@ export default function ReportRunner() {
   const name = decodeURIComponent(report);
   const nav = useNavigate();
   const session = useSession();
+  const csv = useExport();
   const { lang } = useLang();
   const phone = useIsPhone();
   const { get, set, setMany } = useListParams(20);
@@ -647,11 +649,11 @@ export default function ReportRunner() {
               <path d="M13.2 2.8v3.2H10" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <button type="button" className="rpt-icon" disabled={!rows.length} onClick={() => exportCsv(name, columns, rows, moneyMark)} aria-label={t("rpt.export")}>
+          {csv.allowed && <button type="button" className="rpt-icon" disabled={!rows.length || csv.loading || paused} onClick={() => void csv.authorize("report", name).then(() => exportCsv(name, columns, rows, moneyMark)).catch(() => undefined)} aria-label={t("rpt.export")}>
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
               <path d="M8 2.5v7M5.5 7.2 8 9.7l2.5-2.5M3.2 12.5h9.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -1023,6 +1025,7 @@ export default function ReportRunner() {
         </>
       )}
 
+      {csv.error && <ErrorBox error={csv.error} />}
       {run.error && <ErrorBox error={run.error} onRetry={() => run.mutate()} />}
 
       {!paused && !run.isLoading && summary.length > 0 && (

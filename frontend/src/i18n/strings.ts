@@ -10,6 +10,10 @@
 import { makeT } from "../lib/i18n";
 
 const en: Record<string, string> = {
+  "flow.minimize": "Minimize chat",
+  "flow.retry": "Try again",
+  "user.clientSupport": "Chat with Flow",
+  "user.openingSupport": "Opening Flow…",
   "a11y.account": "Account",
   "a11y.logout": "Log out",
   "a11y.notifications": "Notifications",
@@ -2451,6 +2455,13 @@ const en: Record<string, string> = {
   "role.accountant": "Accountant",
   "role.manager": "Manager",
   "role.clerk": "Member",
+  "limits.title": "Manager approval limits",
+  "limits.hint": "Set the most a manager can approve per document. Leave a limit at zero to require your approval.",
+  "limits.sales": "Sales",
+  "limits.purchases": "Purchases",
+  "limits.stock": "Stock",
+  "limits.save": "Save limits",
+  "limits.saved": "Limits saved",
   "ca.title": "Accountant assignment",
   "ca.current": "Current accountant",
   "ca.unconfirmed": "Existing access requires confirmation",
@@ -3566,6 +3577,10 @@ const en: Record<string, string> = {
 };
 
 const ar: Record<string, string> = {
+  "flow.minimize": "تصغير المحادثة",
+  "flow.retry": "حاول مرة أخرى",
+  "user.clientSupport": "محادثة مع Flow",
+  "user.openingSupport": "جارٍ فتح Flow…",
   "a11y.account": "الحساب",
   "a11y.logout": "تسجيل الخروج",
   "a11y.notifications": "الإشعارات",
@@ -6007,6 +6022,13 @@ const ar: Record<string, string> = {
   "role.accountant": "محاسب",
   "role.manager": "مدير",
   "role.clerk": "عضو",
+  "limits.title": "حدود اعتماد المدير",
+  "limits.hint": "لكل مستند بعملة الشركة. يتطلب الصفر أو المبلغ غير المؤكد موافقة المالك.",
+  "limits.sales": "المبيعات",
+  "limits.purchases": "المشتريات",
+  "limits.stock": "المخزون",
+  "limits.save": "حفظ الحدود",
+  "limits.saved": "تم حفظ الحدود",
   "ca.title": "تعيين المحاسب",
   "ca.current": "المحاسب الحالي",
   "ca.unconfirmed": "يلزم تأكيد الصلاحية الحالية",

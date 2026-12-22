@@ -23,6 +23,7 @@
   "billing_section",
   "billing_enabled",
   "trial_days",
+  "platform_company",
   "billing_company",
   "column_break_billing",
   "payment_gateway_account",
@@ -151,6 +152,12 @@
    "fieldname": "trial_days",
    "fieldtype": "Int",
    "label": "Trial Days"
+  },
+  {
+   "fieldname": "platform_company",
+   "fieldtype": "Link",
+   "label": "Platform Company",
+   "options": "Company"
   },
   {
    "description": "Operator Company that books SaaS Sales Invoices and Payment Entries.",

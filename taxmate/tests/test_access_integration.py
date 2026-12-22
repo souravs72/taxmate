@@ -28,7 +28,16 @@ class TestCompanyBoundary(unittest.TestCase):
 		self.company = get_default_company()
 		if not self.company:
 			self.skipTest("Select an operator company")
-		self.other = frappe.db.get_value("Company", {"name": ["!=", self.company]}, "name")
+		self.other = frappe.db.get_value(
+			"Company",
+			{
+				"name": [
+					"not in",
+					[self.company, frappe.db.get_single_value("TaxMate Settings", "platform_company") or ""],
+				]
+			},
+			"name",
+		)
 		if not self.other:
 			self.skipTest("Requires a second company")
 
@@ -173,3 +182,75 @@ class TestCompanyBoundary(unittest.TestCase):
 			self.assertEqual("prepared_by" in fields, name == "prepared")
 			if dt == VAT:
 				self.assertEqual(fields["status"], "Draft")
+
+	def test_owner_limits_and_manager_enforcement(self):
+		from taxmate.api.delegation import before_submit, get_limits, set_limits
+		from taxmate.setup.access import principals
+
+		owners = principals(self.company, "owner")
+		if len(owners) != 1:
+			self.skipTest("Requires one owner")
+		manager = self.identity("manager")
+		add_user_permission("Company", self.company, manager, ignore_permissions=True)
+		frappe.set_user(next(iter(owners)))
+		current = get_limits(self.company)
+		args = (self.company, current["revision"], "100", "80", "40")
+		self.assertEqual(set_limits(*args)["limits"]["sales"], "100")
+		self.assertRaises(frappe.TimestampMismatchError, set_limits, *args)
+		frappe.set_user(manager)
+		self.assertRaises(frappe.PermissionError, set_limits, *args)
+		doc = frappe._dict(doctype="Sales Order", company=self.company, base_grand_total=100)
+		before_submit(doc)
+		doc.base_grand_total = 101
+		self.assertRaises(frappe.PermissionError, before_submit, doc)
+		self.assertRaises(frappe.PermissionError, users.set_user_role, manager, spa_role="owner")
+
+	def test_delayed_job_and_chat_cannot_survive_reassignment(self):
+		from taxmate.api.client_support import AGENT, check_session
+		from taxmate.idp.jobs import run_scan_job
+		from taxmate.setup.channels import before_job, check_job, job_context
+		from taxmate.uae_e_invoicing.utils.e_invoice import process_queued
+
+		first, second = self.identity("accountant"), self.identity("accountant")
+		self.assign(self.company, first)
+		frappe.set_user(first)
+		context = job_context(self.company)
+		check_job(context, self.company)
+		self.assertRaises(
+			frappe.PermissionError, before_job, "frappe.desk.query_report.run_export_query_job", {}
+		)
+		cache_key = "taxmate_support:" + self.savepoint
+		frappe.cache.set_value(
+			cache_key,
+			dict(user=first, agent=AGENT, company=self.company, grant=context["grant"]),
+			expires_in_sec=60,
+		)
+		self.addCleanup(frappe.cache.delete_value, cache_key)
+		self.assign(self.company, second)
+		self.assign(self.company, first)
+		frappe.set_user(first)
+		self.assertNotEqual(context, job_context(self.company))
+		self.assertRaises(frappe.PermissionError, check_job, context, self.company)
+		self.assertRaises(frappe.PermissionError, check_session, self.savepoint)
+		row = frappe._dict(
+			user=first, company=self.company, file_url="/private/files/qa", target_doctype="Sales Invoice"
+		)
+		with (
+			patch("taxmate.idp.scan.assert_scan_access", return_value=row),
+			patch("taxmate.idp.scan.file_sha256") as read,
+		):
+			self.assertRaises(
+				frappe.PermissionError, run_scan_job, "qa", row.file_url, row.target_doctype, first, context
+			)
+			read.assert_not_called()
+		from unittest.mock import MagicMock
+
+		invoice = MagicMock(company=self.company, docstatus=1)
+		invoice.get.return_value = "Queued"
+		with (
+			patch("frappe.get_doc", return_value=invoice),
+			patch("taxmate.uae_e_invoicing.utils.e_invoice.is_e_invoice_applicable", return_value=True),
+			patch("taxmate.uae_e_invoicing.utils.e_invoice.generate_and_submit") as send,
+		):
+			self.assertRaises(frappe.PermissionError, process_queued, "qa", "Sales Invoice", context)
+			send.assert_not_called()

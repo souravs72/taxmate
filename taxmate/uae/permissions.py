@@ -38,6 +38,8 @@ def get_permission_query_conditions(user=None, doctype=None):
 	role = client_role(user)
 	if doctype in PROVIDER_ONLY or (role and not permits(role, doctype, "read")):
 		return "1=0"
+	if role and doctype in ("Flow Session", "Flow Run", "Flow Agent Memory", "Prepared Report"):
+		return "1=0"
 	if doctype == "Company" and role:
 		names = company_grants(user)
 		if not names:
@@ -86,6 +88,16 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if doctype in PROVIDER_ONLY:
 		return False
 	if role == "conflict":
+		return False
+	if role and doctype == "File" and ptype in ("read", "select", None):
+		from taxmate.setup.channels import may_download
+
+		return may_download(doc, user)
+	if role and doctype in ("Flow Session", "Flow Run"):
+		from taxmate.setup.channels import flow_document
+
+		return flow_document(doc, user)
+	if role and doctype in ("Flow Agent Memory", "Prepared Report"):
 		return False
 	if role and doctype == "Company":
 		return doc.name in company_grants(user) and (

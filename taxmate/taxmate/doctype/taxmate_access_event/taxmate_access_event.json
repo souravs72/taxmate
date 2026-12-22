@@ -1,0 +1,51 @@
+{
+ "name": "TaxMate Access Event",
+ "doctype": "DocType",
+ "module": "TaxMate",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "creation": "2026-12-22 08:00:00.000000",
+ "modified": "2026-12-22 08:00:00.000000",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "Company",
+   "fieldtype": "Link",
+   "reqd": 1,
+   "options": "Company"
+  },
+  {
+   "fieldname": "event_type",
+   "label": "Event Type",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "options": "Limits\nAssignment\nOwnership"
+  },
+  {
+   "fieldname": "actor",
+   "label": "Actor",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "details",
+   "label": "Details",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "event_type",
+  "actor",
+  "details"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

@@ -43,9 +43,12 @@ class TestFrozenExtractUsedOnSave(unittest.TestCase):
 			"validation": {"is_valid": True, "errors": [], "warnings": [], "missing_masters": []},
 		}
 		scan_doc = MagicMock()
+		scan_doc.user = desk.frappe.session.user
+		scan_doc.company = desk.get_default_company()
+		scan_doc.target_doctype = "Purchase Invoice"
+		scan_doc.file_url = "/private/files/x.png"
 		scan_doc.status = scan_mod.READY
 		scan_doc.cancel_requested = 0
-		scan_doc.file_url = "/private/files/x.png"
 		scan_doc.extraction_data = frozen
 		scan_doc.created_document = None
 		scan_doc.created_doctype = None
@@ -200,9 +203,9 @@ class TestOcrAmountParsing(unittest.TestCase):
 		from taxmate.idp.masters import _money, _parse_ocr_amount
 
 		self.assertEqual(_parse_ocr_amount("15.00 إ.د"), 15.0)
-		self.assertEqual(_parse_ocr_amount("15.00 ا.د"), 15.0)
+		self.assertEqual(_parse_ocr_amount("15.00 ا.د"), 15.0)  # noqa: RUF001 - Arabic currency abbreviation as printed
 		self.assertEqual(_parse_ocr_amount("15.00."), 15.0)
-		self.assertEqual(_parse_ocr_amount("١٥.٠٠"), 15.0)
+		self.assertEqual(_parse_ocr_amount("١٥.٠٠"), 15.0)  # noqa: RUF001 - Arabic-Indic digits are the test input
 		self.assertEqual(_parse_ocr_amount("د.إ 1,194.37"), 1194.37)
 		self.assertEqual(_parse_ocr_amount("AED 15.00"), 15.0)
 		self.assertEqual(_money("15.00 إ.د"), 15.0)
@@ -350,6 +353,10 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 		from taxmate.idp import scan as scan_mod
 
 		scan_doc = MagicMock()
+		scan_doc.user = desk.frappe.session.user
+		scan_doc.company = desk.get_default_company()
+		scan_doc.target_doctype = "Purchase Invoice"
+		scan_doc.file_url = "/private/files/x.png"
 		scan_doc.status = "Saving"
 		scan_doc.cancel_requested = 0
 		scan_doc.created_document = "PINV-1"
@@ -362,11 +369,15 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 
 		with (
 			patch.object(scan_mod, "assert_scan_access", return_value=scan_doc),
-			patch.object(scan_mod, "lock_scan", side_effect=lambda _id: MagicMock(
-				created_document=scan_doc.created_document,
-				created_doctype=scan_doc.created_doctype,
-				status=scan_doc.status,
-			)),
+			patch.object(
+				scan_mod,
+				"lock_scan",
+				side_effect=lambda _id: MagicMock(
+					created_document=scan_doc.created_document,
+					created_doctype=scan_doc.created_doctype,
+					status=scan_doc.status,
+				),
+			),
 			patch.object(scan_mod, "mark_scan") as mark,
 			patch("idp.tools.create_document.create_document") as create_mock,
 		):
@@ -383,6 +394,45 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 		self.assertTrue(out.get("ok"))
 		self.assertEqual(out.get("name"), "PINV-1")
 		self.assertEqual(out.get("scan_id"), "IDPLOG-1")
+
+
+class TestCompanyScanBinding(unittest.TestCase):
+	def test_foreign_invoice_lookup_never_queries_invoices(self):
+		import taxmate.api.idp_desk as desk
+
+		with (
+			patch.object(desk.frappe, "get_list") as query,
+			patch("taxmate.utils.company.get_default_company", return_value="First"),
+		):
+			header = {"bill_no": "10", "supplier": "Vendor"}
+			self.assertIsNone(desk.find_duplicate_invoice("Purchase Invoice", header, company="Second"))
+			self.assertIsNone(desk.find_duplicate_invoice("Purchase Invoice", dict(header, company="Second")))
+			query.assert_not_called()
+
+	def test_scan_cannot_change_file_target_or_actor(self):
+		import taxmate.api.idp_desk as desk
+		from taxmate.idp import scan
+
+		values = dict(
+			user=desk.frappe.session.user,
+			file_url="/private/files/original.pdf",
+			target_doctype="Purchase Invoice",
+		)
+		for key in values:
+			doc = MagicMock(**(values | {key: "other"}))
+			with (
+				patch.object(scan, "assert_scan_access", return_value=doc),
+				patch.object(scan, "lock_scan") as lock,
+			):
+				out = desk._save_create(
+					{"doctype": "Purchase Invoice"},
+					values["file_url"],
+					fills=None,
+					submit=None,
+					scan_id="test",
+				)
+				self.assertEqual(out["error_key"], "idp.denied")
+				lock.assert_not_called()
 
 
 if __name__ == "__main__":

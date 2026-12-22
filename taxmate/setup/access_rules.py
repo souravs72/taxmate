@@ -47,6 +47,7 @@ PROVIDER_ONLY = frozenset(
 		"IDP Tool Configuration",
 		"UAE Tax Settings",
 		"TaxMate Settings",
+		"TaxMate Access Event",
 		"UAE Compliance Settings",
 		"UAE Excise Settings",
 	}

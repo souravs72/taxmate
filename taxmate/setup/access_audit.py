@@ -11,7 +11,10 @@ def exceptions():
 	if not is_app_provider():
 		raise frappe.PermissionError
 	issues = []
+	platform = frappe.db.get_single_value("TaxMate Settings", "platform_company")
 	for company in frappe.get_all("Company", fields=["name", CA_FIELD, OWNER_FIELD]):
+		if company.name == platform:
+			continue
 		for role, key in (("owner", OWNER_FIELD), ("accountant", CA_FIELD)):
 			holders = principals(company.name, role)
 			user = company.get(key)

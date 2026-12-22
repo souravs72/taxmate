@@ -17,15 +17,14 @@ from frappe.utils import get_url
 
 from taxmate.billing.entitlement import billing_company, billing_enabled
 
-
 GATEWAY_NAME = "TaxMate"
 GATEWAY = f"Stripe-{GATEWAY_NAME}"
 DEFAULT_REDIRECT = "/taxmate/billing/success"
 
 
-def status() -> dict[str, Any]:
+def status(billing_company_name: str | None = None) -> dict[str, Any]:
 	"""Readiness report for operators (no secrets)."""
-	op = billing_company()
+	op = billing_company_name or billing_company()
 	pga = frappe.db.get_single_value("TaxMate Settings", "payment_gateway_account")
 	stripe = frappe.db.exists("Stripe Settings", GATEWAY_NAME)
 	pk = bool(frappe.db.get_value("Stripe Settings", GATEWAY_NAME, "publishable_key")) if stripe else False
@@ -47,7 +46,8 @@ def status() -> dict[str, Any]:
 		if pga
 		else None
 	)
-	bank = frappe.db.get_value("Company", op, "default_bank_account") if op else None
+	bank = _validated_bank(op)
+	missing = _missing(billing_enabled(), op, pk, sk, pg, pga_row, bank)
 	return {
 		"billing_enabled": billing_enabled(),
 		"billing_company": op,
@@ -57,19 +57,38 @@ def status() -> dict[str, Any]:
 		"payment_gateway": GATEWAY if pg else None,
 		"payment_gateway_account": pga_row,
 		"default_bank_account": bank,
-		"redirect_url": frappe.db.get_value("Stripe Settings", GATEWAY_NAME, "redirect_url") if stripe else None,
+		"redirect_url": frappe.db.get_value("Stripe Settings", GATEWAY_NAME, "redirect_url")
+		if stripe
+		else None,
 		"site_url": get_url(),
-		"ready": bool(
-			billing_enabled()
-			and op
-			and pk
-			and sk
-			and pg
-			and pga_row
-			and bank
-		),
-		"missing": _missing(billing_enabled(), op, pk, sk, pg, pga_row, bank),
+		"ready": not missing,
+		"missing": missing,
 	}
+
+
+def _validated_bank(company):
+	if not company:
+		return None
+	bank, currency = frappe.db.get_value(
+		"Company", company, ["default_bank_account", "default_currency"]
+	) or (None, None)
+	if (
+		bank
+		and currency == "AED"
+		and frappe.db.exists(
+			"Account",
+			{
+				"name": bank,
+				"company": company,
+				"account_type": "Bank",
+				"account_currency": currency,
+				"disabled": 0,
+				"is_group": 0,
+			},
+		)
+	):
+		return bank
+	return None
 
 
 def _missing(enabled, op, pk, sk, pg, pga_row, bank) -> list[str]:
@@ -77,15 +96,22 @@ def _missing(enabled, op, pk, sk, pg, pga_row, bank) -> list[str]:
 	if not enabled:
 		out.append("Enable TaxMate Settings → Billing Enabled")
 	if not op:
-		out.append("Set TaxMate Settings → Billing Company (operator books, e.g. Brightpath)")
+		out.append("Set TaxMate Settings → Billing Company")
 	if not pk or not sk:
 		out.append("Create Stripe Settings 'TaxMate' with test/live publishable + secret keys")
 	if not pg:
 		out.append("Save Stripe Settings so Payment Gateway Stripe-TaxMate is created")
 	if not bank:
-		out.append("Set Company default Bank Account on the billing company")
+		out.append("Select an enabled AED bank ledger belonging to the billing company")
 	if not pga_row:
 		out.append("Create Payment Gateway Account and set TaxMate Settings → Payment Gateway Account")
+	elif (pga_row.company, pga_row.payment_gateway, pga_row.payment_account, pga_row.currency) != (
+		op,
+		GATEWAY,
+		bank,
+		"AED",
+	):
+		out.append("Match the gateway account to the billing company, Stripe gateway and AED bank ledger")
 	return out
 
 
@@ -112,12 +138,11 @@ def configure(
 	if not frappe.db.exists("Company", op):
 		frappe.throw(frappe._("Billing company {0} not found").format(op))
 
-	bank = frappe.db.get_value("Company", op, "default_bank_account")
+	if gateway_name != GATEWAY_NAME:
+		frappe.throw(frappe._("Use the TaxMate Stripe gateway."))
+	bank = _validated_bank(op)
 	if not bank:
-		frappe.throw(frappe._("Set a default Bank Account on {0}").format(op))
-
-	frappe.db.set_single_value("TaxMate Settings", "billing_enabled", 1)
-	frappe.db.set_single_value("TaxMate Settings", "billing_company", op)
+		frappe.throw(frappe._("Select an enabled AED bank ledger belonging to {0}").format(op))
 
 	redirect = redirect_url or DEFAULT_REDIRECT
 	if frappe.db.exists("Stripe Settings", gateway_name):
@@ -146,7 +171,7 @@ def configure(
 			frappe._("Payment Gateway {0} was not created — check Stripe Settings save").format(gateway)
 		)
 
-	# Prefer Brightpath default bank for deposits (AED). ERPNext may also have
+	# Use the billing company bank for deposits. ERPNext may also have
 	# auto-created a Stripe-TaxMate bank account; we pin PGA to company bank.
 	pga_name = frappe.db.get_value(
 		"Payment Gateway Account",
@@ -184,15 +209,21 @@ def configure(
 
 	frappe.db.set_single_value("TaxMate Settings", "payment_gateway_account", pga_name)
 
-	# Mode of Payment account row for Brightpath (ERPNext often creates MoP on gateway enable)
+	# ERPNext may create the mode of payment when the gateway is enabled.
 	mop = gateway
 	if frappe.db.exists("Mode of Payment", mop):
 		mop_doc = frappe.get_doc("Mode of Payment", mop)
-		has = any(r.company == op for r in mop_doc.accounts)
-		if not has:
+		accounts = [r.default_account for r in mop_doc.accounts if r.company == op]
+		if accounts and accounts != [bank]:
+			frappe.throw(frappe._("Review the billing company bank in Mode of Payment."))
+		if not accounts:
 			mop_doc.append("accounts", {"company": op, "default_account": bank})
 			mop_doc.flags.ignore_permissions = True
 			mop_doc.save()
 
-	frappe.db.commit()
-	return status()
+	frappe.db.set_single_value("TaxMate Settings", "billing_enabled", 1)
+	check = status(op)
+	if not check["ready"]:
+		frappe.throw(frappe._("The billing gateway validation failed."))
+	frappe.db.set_single_value("TaxMate Settings", "billing_company", op)
+	return check

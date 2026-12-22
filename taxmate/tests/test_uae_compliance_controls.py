@@ -155,6 +155,7 @@ class TestFilingControls(unittest.TestCase):
 		doc.get.side_effect = ["Queued", "Submitted"]
 		with (
 			patch("frappe.get_doc", return_value=doc),
+			patch("taxmate.setup.channels.check_job"),
 			patch.object(e_invoice, "is_e_invoice_applicable", return_value=True),
 			patch.object(e_invoice, "generate_and_submit") as send,
 		):

@@ -17,6 +17,8 @@ def _company(company, lock=False):
 	_require_provider()
 	if not company or company != get_default_company():
 		frappe.throw(_("Select the client company first."), frappe.PermissionError)
+	if company == frappe.db.get_single_value("TaxMate Settings", "platform_company"):
+		frappe.throw(_("Platform companies do not have client assignments."), frappe.PermissionError)
 	doc = frappe.get_doc("Company", company, for_update=lock)
 	doc.check_permission("write")
 	return doc
@@ -119,6 +121,13 @@ def assign_accountant(company: str, accountant: str, previous: str, modified: st
 		accountant
 	):
 		frappe.throw(_("Unable to reconcile the new assignment."))
+	from taxmate.api.delegation import record
+
+	record(
+		company,
+		"Assignment",
+		{"previous": current, "accountant": accountant, "reason": reason.strip(), "revision": modified},
+	)
 	doc.add_comment(
 		"Info",
 		escape_html(

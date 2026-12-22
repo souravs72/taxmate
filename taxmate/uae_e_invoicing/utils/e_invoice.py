@@ -222,6 +222,12 @@ def sync_status_from_asp(log_name: str) -> str | None:
 	# Scheduler runs as Administrator; Desk calls need read on the log
 	if frappe.session.user != "Administrator":
 		log.check_permission("read")
+	if (
+		log.reference_doctype not in ("Sales Invoice", "Purchase Invoice")
+		or not log.company
+		or frappe.db.get_value(log.reference_doctype, log.reference_name, "company") != log.company
+	):
+		raise frappe.PermissionError
 	if not log.asp_document_id:
 		return None
 
@@ -289,6 +295,12 @@ def fetch_asp_documents(log_name: str):
 	if frappe.session.user == "Guest":
 		frappe.only_for("System Manager")
 	log.check_permission("read")
+	if (
+		log.reference_doctype not in ("Sales Invoice", "Purchase Invoice")
+		or not log.company
+		or frappe.db.get_value(log.reference_doctype, log.reference_name, "company") != log.company
+	):
+		raise frappe.PermissionError
 	if not log.asp_document_id:
 		return
 
@@ -365,22 +377,28 @@ def retry_authorized(log):
 	)
 
 
-def process_queued(docname: str, doctype: str):
+def process_queued(docname: str, doctype: str, context: dict | None = None):
+	from taxmate.setup.channels import check_job
+
 	if doctype not in ("Sales Invoice", "Purchase Invoice"):
 		frappe.throw(_("Unsupported invoice."))
 	doc = frappe.get_doc(doctype, docname, for_update=True)
 	if doc.docstatus != 1 or doc.get("uae_e_invoice_status") != "Queued" or not is_e_invoice_applicable(doc):
 		return
+	check_job(context, doc.company)
 	doc.check_permission("submit")
 	return generate_and_submit(doc)
 
 
 def enqueue_generate(docname: str, doctype: str = "Sales Invoice"):
+	from taxmate.setup.channels import job_context
+
 	frappe.enqueue(
 		"taxmate.uae_e_invoicing.utils.e_invoice.process_queued",
 		queue="short",
 		docname=docname,
 		doctype=doctype,
+		context=job_context(frappe.db.get_value(doctype, docname, "company")),
 		enqueue_after_commit=True,
 	)
 
@@ -460,12 +478,21 @@ def _set_invoice_status(doc, status: str, log_name: str):
 	)
 
 
+def _fetch_queued(log_name: str, context: dict):
+	from taxmate.setup.channels import check_job
+
+	check_job(context, frappe.db.get_value("UAE E-Invoice Log", log_name, "company"))
+	return fetch_asp_documents(log_name)
+
+
 def _enqueue_fetch_documents(log_name: str):
+	from taxmate.setup.channels import job_context
+
 	frappe.enqueue(
-		"taxmate.uae_e_invoicing.utils.e_invoice.fetch_asp_documents",
+		"taxmate.uae_e_invoicing.utils.e_invoice._fetch_queued",
 		queue="short",
 		enqueue_after_commit=True,
-		user="Administrator",
+		context=job_context(frappe.db.get_value("UAE E-Invoice Log", log_name, "company")),
 		log_name=log_name,
 	)
 
