@@ -63,10 +63,9 @@ def _sync_vat_201(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE VAT 201 Filing Log",
-		filters={"docstatus": ["!=", 2]},
 		fields=["name", "company", "filing_due_date", "docstatus", "deadline_status"],
 	):
-		cleared = int(log.docstatus) == 1
+		cleared = int(log.docstatus) in (1, 2)
 		if not log.filing_due_date:
 			continue
 		status = notice_status(log.filing_due_date, today, cleared=cleared)
@@ -94,10 +93,9 @@ def _sync_ct(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE CT Filing Log",
-		filters={"docstatus": ["!=", 2]},
 		fields=["name", "company", "filing_due_date", "docstatus"],
 	):
-		cleared = int(log.docstatus) == 1
+		cleared = int(log.docstatus) in (1, 2)
 		if not log.filing_due_date:
 			continue
 		status = notice_status(log.filing_due_date, today, cleared=cleared)
@@ -125,10 +123,11 @@ def _sync_esr(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE ESR Filing",
-		filters={"financial_year_end": ["<=", "2022-12-31"], "docstatus": ["!=", 2]},
+		filters={"financial_year_end": ["<=", "2022-12-31"]},
 		fields=[
 			"name",
 			"company",
+			"docstatus",
 			"notification_due_date",
 			"notification_filed_on",
 			"report_due_date",
@@ -145,7 +144,7 @@ def _sync_esr(today: str) -> int:
 def _sync_esr_row(log, today, obligation, due_date, filed_on) -> int:
 	if not due_date:
 		return 0
-	cleared = bool(filed_on)
+	cleared = log.get("docstatus") == 2 or bool(filed_on)
 	status = notice_status(due_date, today, cleared=cleared)
 	if status in ("Due", "Overdue") or _existing(log.company, "UAE ESR Filing", log.name, obligation):
 		_upsert(

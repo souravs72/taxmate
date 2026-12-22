@@ -27,6 +27,15 @@ def capital_adjustment_years(asset_class: str | None) -> int:
 	return CAPITAL_YEARS_OTHER
 
 
+def valid_taxable_use(value) -> bool:
+	if isinstance(value, bool):
+		return False
+	try:
+		return 0 <= float(value) <= 100
+	except TypeError, ValueError, OverflowError:
+		return False
+
+
 def capital_goods_annual_adjustment(
 	vat_amount,
 	adjustment_years,

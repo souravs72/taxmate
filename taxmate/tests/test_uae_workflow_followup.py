@@ -148,14 +148,15 @@ class TestGroupPortfolio(TestCase):
 class TestProviderEvidence(TestCase):
 	def test_private_evidence_is_append_only(self):
 		with (
-			patch.object(frappe.db, "exists", side_effect=[False, True, False]),
-			patch.object(e_invoice, "save_file") as save,
+			patch.object(frappe.db, "exists", side_effect=[None, "existing", None]),
+			patch.object(frappe, "get_doc") as save,
 			patch.object(frappe, "delete_doc") as delete,
 		):
 			for content in [b"one", b"one", b"two"]:
 				e_invoice._archive_attachment(("UAE E-Invoice Log", "L"), "test.xml", content)
-			self.assertEqual([c.args[1] for c in save.call_args_list], [b"one", b"two"])
-			self.assertTrue(all(c.kwargs["is_private"] for c in save.call_args_list))
+			created = [c.kwargs for c in save.call_args_list if c.kwargs]
+			self.assertEqual([c["content"] for c in created], [b"one", b"two"])
+			self.assertTrue(all(c["is_private"] for c in created))
 			delete.assert_not_called()
 
 	def test_retry_cannot_replace_the_payload_or_uuid(self):
@@ -212,6 +213,8 @@ class TestPlanChanges(TestCase):
 		with (
 			patch.object(list_view, "require_login"),
 			patch.object(list_view, "assert_allowed_doctype"),
-			patch("taxmate.billing.entitlement.require_company_entitlement", side_effect=frappe.PermissionError),
+			patch(
+				"taxmate.billing.entitlement.require_company_entitlement", side_effect=frappe.PermissionError
+			),
 		):
 			self.assertRaises(frappe.PermissionError, list_view.list_view_spec, "UAE ESR Filing")

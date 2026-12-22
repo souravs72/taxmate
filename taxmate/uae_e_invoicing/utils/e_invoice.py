@@ -5,8 +5,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
-from frappe.utils.file_manager import get_content_hash, save_file
 
+from taxmate.uae.evidence import save_file
 from taxmate.uae_e_invoicing.utils.pint_ae import build_pint_ae_payload, payload_to_json
 
 # ASP status strings (lowercased) -> TaxMate status.
@@ -191,7 +191,9 @@ def generate_and_submit(doc) -> str:
 		api = get_api()
 		result = api.submit_invoice(payload)
 		if not isinstance(result, dict) or not str(result.get("document_id") or "").strip():
-			frappe.throw(_("No provider document ID was returned. Reconcile the fiscal UUID before retrying."))
+			frappe.throw(
+				_("No provider document ID was returned. Reconcile the fiscal UUID before retrying.")
+			)
 	except Exception as e:
 		frappe.log_error(
 			title=f"UAE e-invoice submission failed for {doc.name}",
@@ -577,17 +579,6 @@ def _enqueue_fetch_documents(log_name: str):
 
 def _archive_attachment(reference: tuple[str, str], file_name: str, content: bytes):
 	doctype, name = reference
-	# Frappe disambiguates changed files. Keep previous versions as evidence.
-	if frappe.db.exists(
-		"File",
-		{
-			"attached_to_doctype": doctype,
-			"attached_to_name": name,
-			"content_hash": get_content_hash(content),
-			"is_private": 1,
-		},
-	):
-		return
 	save_file(file_name, content, doctype, name, is_private=1)
 
 

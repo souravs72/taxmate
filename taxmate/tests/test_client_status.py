@@ -74,6 +74,9 @@ class TestVatPeriod(unittest.TestCase):
 		self.assertEqual((p.start, p.end), (D(2026, 7, 1), D(2026, 9, 30)))
 
 	def test_no_period_before_the_first_one_has_ended(self):
+		self.assertIsNone(current_vat_period("Monthly", D(2026, 12, 1), D(2026, 12, 22)))
+		self.assertIsNone(current_vat_period("Monthly", D(2026, 11, 5), D(2026, 12, 22)))
+		self.assertIsNone(current_vat_period("Quarterly", D(2026, 2, 15), D(2026, 12, 22)))
 		self.assertIsNone(current_vat_period("Quarterly", D(2026, 9, 1), TODAY))
 		self.assertIsNone(current_vat_period("Quarterly", D(2027, 1, 1), TODAY))
 

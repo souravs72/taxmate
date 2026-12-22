@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import csv
-import io
 
 import frappe
 from frappe import _
 from frappe.utils import get_url_to_form, now_datetime
-from frappe.utils.file_manager import save_file
+from frappe.utils.csvutils import UnicodeWriter
 
+from taxmate.uae.evidence import save_file
 from taxmate.uae_vat.utils.vat_201 import list_period_customs, list_period_invoices
 
 EMARATAX_API_NOTE = (
@@ -33,9 +33,11 @@ def export_accountant_pack(doc) -> dict:
 	inv_name = f"VAT201-invoices-{doc.name}-{stamp}.csv"
 	customs_name = f"VAT201-customs-{doc.name}-{stamp}.csv"
 
-	save_file(box_name, _boxes_csv(doc), doc.doctype, doc.name, is_private=1)
-	save_file(inv_name, _invoices_csv(doc), doc.doctype, doc.name, is_private=1)
-	save_file(customs_name, _customs_csv(doc), doc.doctype, doc.name, is_private=1)
+	save_file(box_name, _boxes_csv(doc), doc.doctype, doc.name, is_private=1, df="taxmate_accountant_pack")
+	save_file(inv_name, _invoices_csv(doc), doc.doctype, doc.name, is_private=1, df="taxmate_accountant_pack")
+	save_file(
+		customs_name, _customs_csv(doc), doc.doctype, doc.name, is_private=1, df="taxmate_accountant_pack"
+	)
 	pdf_attached = _attach_worksheet_pdf(doc, stamp)
 
 	parts = [_("Accountant pack attached: boxes CSV, invoice listing, and customs listing.")]
@@ -60,13 +62,19 @@ def _attach_worksheet_pdf(doc, stamp: str) -> bool:
 	except Exception:
 		frappe.log_error(title="VAT 201 worksheet PDF failed")
 		return False
-	save_file(f"VAT201-worksheet-{doc.name}-{stamp}.pdf", pdf, doc.doctype, doc.name, is_private=1)
+	save_file(
+		f"VAT201-worksheet-{doc.name}-{stamp}.pdf",
+		pdf,
+		doc.doctype,
+		doc.name,
+		is_private=1,
+		df="taxmate_accountant_pack",
+	)
 	return True
 
 
 def _boxes_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(["Company", doc.company])
 	writer.writerow(["TRN", doc.get("company_trn") or ""])
 	writer.writerow(["Period Start", doc.period_start])
@@ -79,7 +87,7 @@ def _boxes_csv(doc) -> str:
 		writer.writerow([row.box_no, row.legend, row.amount, row.vat_amount])
 	writer.writerow([])
 	writer.writerow(["Note", EMARATAX_API_NOTE])
-	return buf.getvalue()
+	return writer.getvalue()
 
 
 def _scope(doc):
@@ -92,8 +100,7 @@ def _scope(doc):
 
 
 def _invoices_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(
 		[
 			"Company",
@@ -130,12 +137,11 @@ def _invoices_csv(doc) -> str:
 					int(row.get("name") in internal.get(row.get("doctype"), ())),
 				]
 			)
-	return buf.getvalue()
+	return writer.getvalue()
 
 
 def _customs_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(
 		[
 			"Company",
@@ -160,4 +166,4 @@ def _customs_csv(doc) -> str:
 					row.get("vat_amount") or 0,
 				]
 			)
-	return buf.getvalue()
+	return writer.getvalue()

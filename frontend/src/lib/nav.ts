@@ -279,7 +279,13 @@ export function mobileTabForPath(path: string): MobileTabId | null {
 }
 
 const complianceStart = _BASE_NAV.findIndex(entry => entry.key === "nav.compliance");
-const compliancePaths = new Set<string>(["/uae-readiness"]);
+const compliancePaths = new Set<string>([
+  "/uae-readiness",
+  "/ct-settings",
+  "/ct-exemptions",
+  "/vat-registration",
+  "/excise-filings",
+]);
 for (const entry of _BASE_NAV.slice(complianceStart + 1)) {
   if (entry.type === "section") break;
   if (entry.type === "link") compliancePaths.add(entry.to);

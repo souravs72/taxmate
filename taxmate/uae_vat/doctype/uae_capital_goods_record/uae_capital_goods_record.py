@@ -10,13 +10,17 @@ from frappe.utils import flt
 
 from taxmate.uae.constants import UAE_COUNTRY
 from taxmate.uae_vat.constants.special_regimes import CAPITAL_GOODS_THRESHOLD_AED
-from taxmate.uae_vat.utils.special_regimes import capital_adjustment_years
+from taxmate.uae_vat.utils.special_regimes import capital_adjustment_years, valid_taxable_use
 
 
 class UAECapitalGoodsRecord(Document):
 	def validate(self):
 		if frappe.db.get_value("Company", self.company, "country") != UAE_COUNTRY:
 			frappe.throw(_("Capital goods records are only for UAE companies."))
+		if not valid_taxable_use(self.intended_taxable_use_percent):
+			frappe.throw(_("Enter intended taxable use from 0 to 100%."))
+		if flt(self.cost_excluding_vat) <= 0 or flt(self.vat_amount) < 0:
+			frappe.throw(_("Enter a positive cost and a non-negative VAT amount."))
 		self.adjustment_years = capital_adjustment_years(self.asset_class)
 		if flt(self.cost_excluding_vat) < CAPITAL_GOODS_THRESHOLD_AED and not self.below_threshold:
 			frappe.throw(
@@ -27,17 +31,9 @@ class UAECapitalGoodsRecord(Document):
 			)
 		if not self.asset and not self.purchase_invoice:
 			frappe.throw(_("Link an Asset or the Purchase Invoice that acquired it."))
-		if self.asset and frappe.db.exists("DocType", "Asset"):
-			asset_company = frappe.db.get_value("Asset", self.asset, "company")
-			if asset_company and asset_company != self.company:
-				frappe.throw(
-					_("Asset {0} belongs to {1}, not {2}.").format(self.asset, asset_company, self.company)
-				)
-		if self.purchase_invoice:
-			pi_company = frappe.db.get_value("Purchase Invoice", self.purchase_invoice, "company")
-			if pi_company and pi_company != self.company:
-				frappe.throw(
-					_("Purchase Invoice {0} belongs to {1}, not {2}.").format(
-						self.purchase_invoice, pi_company, self.company
-					)
-				)
+		for doctype, name in (("Asset", self.asset), ("Purchase Invoice", self.purchase_invoice)):
+			if not name:
+				continue
+			frappe.has_permission(doctype, "read", name, throw=True)
+			if frappe.db.get_value(doctype, name, "company") != self.company:
+				frappe.throw(_("Select a source from this company."), frappe.PermissionError)

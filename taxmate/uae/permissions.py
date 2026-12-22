@@ -29,6 +29,20 @@ def check_member_settings_read(doc):
 		_ct_member_setting.reset(token)
 
 
+def _ct_members_accessible(doc, companies: list[str]) -> bool:
+	"""A parent-company grant alone cannot disclose a transferred entity's snapshot."""
+	if any(row.entity not in companies for row in doc.get("group_members") or []):
+		return False
+	if doc.is_new():
+		return True
+	stored = frappe.get_all(
+		"UAE CT Member Snapshot",
+		filters={"parenttype": "UAE CT Filing Log", "parent": doc.name},
+		pluck="entity",
+	)
+	return all(entity in companies for entity in stored)
+
+
 def _vat_scope(doctype: str, companies: list[str]) -> str:
 	"""The active representative alone cannot authorize a consolidated return."""
 	allowed = ", ".join(frappe.db.escape(name) for name in companies)
@@ -102,6 +116,13 @@ def get_permission_query_conditions(user=None, doctype=None):
 	column = f"`tab{doctype}`.`{fieldname}`"
 	from taxmate.setup.company_fields import SOFT_CUSTOM_COMPANY, STRICT_CUSTOM_COMPANY
 
+	if doctype == "UAE CT Filing Log":
+		allowed = ", ".join(frappe.db.escape(name) for name in companies)
+		return (
+			f"{column} in ({quoted}) and not exists (select 1 from `tabUAE CT Member Snapshot` m "
+			"where m.parenttype = 'UAE CT Filing Log' and m.parent = `tabUAE CT Filing Log`.`name` "
+			f"and (m.entity is null or m.entity not in ({allowed})))"
+		)
 	if doctype in ("UAE VAT Group", "UAE VAT 201 Filing Log"):
 		return f"{column} in ({quoted}) and ({_vat_scope(doctype, companies)})"
 	if required or doctype in STRICT_CUSTOM_COMPANY or (role and doctype not in SOFT_CUSTOM_COMPANY):
@@ -212,6 +233,8 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	):
 		return True
 	if cstr(company) in _companies_for_query(user, companies):
+		if doctype == "UAE CT Filing Log":
+			return _ct_members_accessible(doc, companies)
 		if doctype in ("UAE VAT Group", "UAE VAT 201 Filing Log"):
 			return _vat_members_accessible(doc, companies)
 		return True

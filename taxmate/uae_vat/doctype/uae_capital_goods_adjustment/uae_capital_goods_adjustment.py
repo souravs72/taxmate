@@ -13,6 +13,7 @@ from taxmate.uae_vat.utils.period_lock import validate_period_lock
 from taxmate.uae_vat.utils.special_regimes import (
 	capital_goods_annual_adjustment,
 	capital_goods_period_in_window,
+	valid_taxable_use,
 )
 
 
@@ -22,6 +23,8 @@ class UAECapitalGoodsAdjustment(Document):
 			frappe.throw(_("Period End cannot be before Period Start."))
 		if frappe.db.get_value("Company", self.company, "country") != UAE_COUNTRY:
 			frappe.throw(_("Capital goods adjustments are only for UAE companies."))
+		frappe.has_permission("Company", "read", self.company, throw=True)
+		frappe.db.get_value("Company", self.company, "name", for_update=True)
 		_assert_one_active_period(self)
 		validate_period_lock(self, self.period_end)
 		total_cost = 0.0
@@ -29,7 +32,9 @@ class UAECapitalGoodsAdjustment(Document):
 		seen = set()
 		for row in self.rows or []:
 			if not row.capital_goods_record:
-				continue
+				frappe.throw(_("Row #{0}: Select a capital goods record.").format(row.idx))
+			if not valid_taxable_use(row.actual_taxable_use_percent):
+				frappe.throw(_("Row #{0}: Enter actual taxable use from 0 to 100%.").format(row.idx))
 			if row.capital_goods_record in seen:
 				frappe.throw(
 					_("Row #{0}: capital goods record {1} is listed twice.").format(
@@ -37,9 +42,12 @@ class UAECapitalGoodsAdjustment(Document):
 					)
 				)
 			seen.add(row.capital_goods_record)
-			record = frappe.get_cached_doc("UAE Capital Goods Record", row.capital_goods_record)
+			record = frappe.get_doc("UAE Capital Goods Record", row.capital_goods_record, for_update=True)
+			record.check_permission("read")
 			if record.company != self.company:
-				frappe.throw(_("Row #{0}: record belongs to {1}.").format(row.idx, record.company))
+				frappe.throw(_("Select a capital goods record for this company."), frappe.PermissionError)
+			if not valid_taxable_use(record.intended_taxable_use_percent):
+				frappe.throw(_("Row #{0}: Correct the intended taxable use on the asset.").format(row.idx))
 			if record.below_threshold:
 				row.adjustment_amount = 0
 				row.adjustment_vat = 0
@@ -84,7 +92,7 @@ class UAECapitalGoodsAdjustment(Document):
 
 
 def _assert_one_active_period(doc) -> None:
-	existing = frappe.db.exists(
+	existing = frappe.db.get_value(
 		"UAE Capital Goods Adjustment",
 		{
 			"company": doc.company,
@@ -92,6 +100,8 @@ def _assert_one_active_period(doc) -> None:
 			"docstatus": ["<", 2],
 			"name": ["!=", doc.name or ""],
 		},
+		"name",
+		for_update=True,
 	)
 	if existing:
 		frappe.throw(

@@ -65,6 +65,8 @@ def member_windows(vat_group: str, period_start, period_end) -> list[tuple]:
 	"""Company names in a submitted (or draft) VAT group overlapping the period."""
 	import frappe
 
+	from taxmate.billing.entitlement import require_company_entitlement
+
 	if not vat_group or not frappe.db.exists("DocType", "UAE VAT Group"):
 		return []
 	rows = frappe.get_all(
@@ -77,6 +79,7 @@ def member_windows(vat_group: str, period_start, period_end) -> list[tuple]:
 		if date_windows_overlap(row.from_date, row.to_date, period_start, period_end):
 			if row.company:
 				frappe.has_permission("Company", "read", row.company, throw=True)
+				require_company_entitlement(row.company)
 				start = max(getdate(period_start), getdate(row.from_date))
 				end = min(getdate(period_end), getdate(row.to_date)) if row.to_date else getdate(period_end)
 				companies.append((row.company, start, end))

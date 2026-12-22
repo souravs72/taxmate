@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import csv
-import io
 
 import frappe
 from frappe import _
 from frappe.utils import get_url_to_form, now_datetime
-from frappe.utils.file_manager import save_file
+from frappe.utils.csvutils import UnicodeWriter
 
+from taxmate.uae.evidence import save_file
 from taxmate.uae_corporate_tax.constants import FTA_RETURN_NOTE
 from taxmate.uae_corporate_tax.utils.corporate_tax import list_related_party_invoices
 
@@ -25,10 +25,20 @@ def export_accountant_pack(doc) -> dict:
 
 	stamp = now_datetime().strftime("%Y%m%d%H%M%S")
 	save_file(
-		f"CT-worksheet-{doc.name}-{stamp}.csv", _worksheet_csv(doc), doc.doctype, doc.name, is_private=1
+		f"CT-worksheet-{doc.name}-{stamp}.csv",
+		_worksheet_csv(doc),
+		doc.doctype,
+		doc.name,
+		is_private=1,
+		df="taxmate_accountant_pack",
 	)
 	save_file(
-		f"CT-adjustments-{doc.name}-{stamp}.csv", _adjustments_csv(doc), doc.doctype, doc.name, is_private=1
+		f"CT-adjustments-{doc.name}-{stamp}.csv",
+		_adjustments_csv(doc),
+		doc.doctype,
+		doc.name,
+		is_private=1,
+		df="taxmate_accountant_pack",
 	)
 	save_file(
 		f"CT-related-parties-{doc.name}-{stamp}.csv",
@@ -36,6 +46,7 @@ def export_accountant_pack(doc) -> dict:
 		doc.doctype,
 		doc.name,
 		is_private=1,
+		df="taxmate_accountant_pack",
 	)
 	pdf_attached = _attach_worksheet_pdf(doc, stamp)
 	parts = [_("Accountant pack attached: worksheet CSV, adjustments, and related-party listing.")]
@@ -57,13 +68,19 @@ def _attach_worksheet_pdf(doc, stamp: str) -> bool:
 	except Exception:
 		frappe.log_error(title="CT worksheet PDF failed")
 		return False
-	save_file(f"CT-worksheet-{doc.name}-{stamp}.pdf", pdf, doc.doctype, doc.name, is_private=1)
+	save_file(
+		f"CT-worksheet-{doc.name}-{stamp}.pdf",
+		pdf,
+		doc.doctype,
+		doc.name,
+		is_private=1,
+		df="taxmate_accountant_pack",
+	)
 	return True
 
 
 def _worksheet_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(["Company", doc.company])
 	writer.writerow(["TRN", doc.get("company_trn") or ""])
 	writer.writerow(["Period Start", doc.period_start])
@@ -127,27 +144,25 @@ def _worksheet_csv(doc) -> str:
 				]
 			)
 	writer.writerow(["Note", FTA_RETURN_NOTE])
-	return buf.getvalue()
+	return writer.getvalue()
 
 
 def _adjustments_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(["Type", "Category", "Amount (AED)", "Notes"])
 	for row in doc.adjustments or []:
 		writer.writerow([row.adjustment_type, row.category, row.amount, row.notes or ""])
-	return buf.getvalue()
+	return writer.getvalue()
 
 
 def _related_party_csv(doc) -> str:
-	buf = io.StringIO()
-	writer = csv.writer(buf)
+	writer = UnicodeWriter(quoting=csv.QUOTE_MINIMAL)
 	writer.writerow(["DocType", "Name", "Date", "Party", "Amount (AED)"])
 	if doc.get("group_test"):
 		writer.writerow(
 			["Note", "Retain separate related-party schedules under each member's access controls."]
 		)
-		return buf.getvalue()
+		return writer.getvalue()
 	for row in list_related_party_invoices(doc.company, doc.period_start, doc.period_end):
 		writer.writerow([row.doctype, row.name, row.posting_date, row.party, row.amount])
 	writer.writerow([])
@@ -157,4 +172,4 @@ def _related_party_csv(doc) -> str:
 			"This is a related-party invoice listing for the documentation pack. TaxMate is not full transfer-pricing software.",
 		]
 	)
-	return buf.getvalue()
+	return writer.getvalue()

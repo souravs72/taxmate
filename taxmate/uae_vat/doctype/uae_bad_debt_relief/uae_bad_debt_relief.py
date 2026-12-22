@@ -14,11 +14,18 @@ from taxmate.uae_vat.utils.special_regimes import bad_debt_eligible
 
 
 class UAEBadDebtRelief(Document):
+	def before_insert(self):
+		if self.amended_from:
+			# Evidence on the cancelled claim remains bound to its original document.
+			self.evidence = None
+
 	def validate(self):
 		if frappe.db.get_value("Company", self.company, "country") != UAE_COUNTRY:
 			frappe.throw(_("Bad-debt relief is only for UAE companies."))
-		_assert_one_active_claim(self)
 		validate_period_lock(self, self.claim_date or self.write_off_date)
+		if not self.sales_invoice:
+			frappe.throw(_("Select a sales invoice."))
+		frappe.has_permission("Sales Invoice", "read", self.sales_invoice, throw=True)
 		invoice = frappe.db.get_value(
 			"Sales Invoice",
 			self.sales_invoice,
@@ -32,12 +39,13 @@ class UAEBadDebtRelief(Document):
 				"base_total_taxes_and_charges",
 			],
 			as_dict=True,
+			for_update=True,
 		)
-		frappe.has_permission("Sales Invoice", "read", self.sales_invoice, throw=True)
 		if not invoice:
 			frappe.throw(_("Sales Invoice {0} was not found.").format(self.sales_invoice))
 		if invoice.company != self.company:
 			frappe.throw(_("Invoice {0} belongs to {1}.").format(self.sales_invoice, invoice.company))
+		_assert_one_active_claim(self)
 		if invoice.docstatus != 1:
 			frappe.throw(_("Relief can only be claimed against a submitted Sales Invoice."))
 		if not self.due_date and invoice.due_date:
@@ -50,8 +58,8 @@ class UAEBadDebtRelief(Document):
 		if self._action == "submit":
 			if not (
 				self.notification_date
-				and self.notification_reference
-				and self.prior_vat_reference
+				and (self.notification_reference or "").strip()
+				and (self.prior_vat_reference or "").strip()
 				and self.supply_date
 				and self.claim_date
 			):
@@ -101,13 +109,15 @@ class UAEBadDebtRelief(Document):
 
 
 def _assert_one_active_claim(doc) -> None:
-	existing = frappe.db.exists(
+	existing = frappe.db.get_value(
 		"UAE Bad Debt Relief",
 		{
 			"sales_invoice": doc.sales_invoice,
 			"docstatus": ["<", 2],
 			"name": ["!=", doc.name or ""],
 		},
+		"name",
+		for_update=True,
 	)
 	if existing:
 		frappe.throw(

@@ -66,8 +66,17 @@ This run supersedes the pending lifecycle check above. Chromium used the local T
 
 The final checks passed 290 UAE unit tests and 142 access tests. All three frontend test files, TypeScript, Vite and Ruff passed. Vite reported the existing bundle size warning. The Frappe scan ran 47 rules on 40 files with zero findings.
 
-### Still open before release
+### Local filing and evidence verification on port 8001
 
-- Validate actual provider callbacks, concurrent dispatch and archived XML and PDF retrieval in the provider sandbox. No external invoice or tax filing was sent.
-- Obtain CA review of first registration periods, corrections and ledger reconciliations. Review historical cancelled notices and the 30 demo assignment exceptions before changing data or grants.
-- Complete the role-by-role mutation and export checks for complex ownership, mixed assets, locked periods, claim adjustments and cancellations. Extend keyboard, screen reader and translated layout checks across all menus. The targeted browser reruns after the last changes covered affected controls and permissions.
+- [x] Run both VAT and CT with the assigned accountant and owner alternating preparation and review. Check stale revisions, exports, private acknowledgements, confirmation, cancellation and amendment. The browser lifecycle tests used Frappe controllers inside rollback transactions. A separate VAT run used HTTP through approval and repeat download of three CSV files and a PDF.
+- [x] Keep generated workpapers out of the receipt picker and reject them during confirmation. Check formula-like CSV cells and signed amounts. Verify private file cleanup on rollback.
+- [x] Check expired subscriptions, revoked group access, foreign company records and staff access to filing actions and private downloads. Exercise Owner, assigned CA, unrelated CA, Administrator, Manager, Clerk and Viewer in Chromium. Exercise Operator and Guest denials over HTTP.
+- [x] Check mixed assets, locked periods, duplicate records, claim evidence, reversals, amendments, nominee ownership and dated change history. Verify the notice job against the local inventory. Four overdue records remained open and no cancelled source needed backfill.
+- [x] Exercise competing dispatches with two database sessions and simulated provider replies. Check timeout, retry, repeated callbacks and private XML and PDF archives. No external invoice or return was sent.
+- [x] Check main menu routes at desktop and phone widths, Arabic layout, reduced motion and keyboard focus. Check the four linked tax screens against the same route and role rules.
+
+### Release checks that local tests cannot establish
+
+- Confirm real sandbox delivery, callback authenticity and recovery after remote acceptance followed by a local transaction failure.
+- Have a UAE CA validate atypical registration periods, corrections and posting policies against actual client records. The demo inventory has 30 assignment exceptions outside UAE company rows. Do not infer grants from them.
+- Complete manual assistive technology testing and representative production volume tests.

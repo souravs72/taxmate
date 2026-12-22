@@ -72,3 +72,11 @@ test("Submission uses the saved revision. Cancellation and amendment bind the re
     assert.equal(actionRequest(action,doc.doctype,"",doc.modified),null);
   }
 });
+
+test("related tax reviews use the compliance guard for lists, creation and records", () => {
+  for (const path of ["/ct-settings", "/ct-exemptions", "/vat-registration", "/excise-filings"]) {
+    for (const suffix of ["", "/new", "/record"]) {
+      assert.equal(complianceRoute(path + suffix), path);
+    }
+  }
+});

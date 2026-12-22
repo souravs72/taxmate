@@ -209,6 +209,11 @@ def may_download(file, user):
 		return file.owner == user
 	if not dt or not name or dt in ("File", "Prepared Report", "Report", "Data Export"):
 		return False
+	if dt.startswith("UAE "):
+		from taxmate.billing.entitlement import company_may_access
+
+		if not company_may_access(company, user):
+			return False
 	if dt == "Company" and name != company:
 		return False
 	return bool(frappe.has_permission(dt, "read", doc=name, user=user))

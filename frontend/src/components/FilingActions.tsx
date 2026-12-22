@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import LifecycleAction from "../screens/compliance/LifecycleAction";
+import { useListViewSpec } from "../lib/listMeta";
 import DeskControl from "./DeskControl";
 import { useDocLayout } from "../lib/docLayout";
 import { useSave } from "../lib/resource";
@@ -33,21 +35,27 @@ export type FilingState = {
   authority_reference?: string;
   authority_date?: string;
   authority_receipt?: string;
+  correction_authorization?: string;
 };
 
 export function FilingActions({ doctype, doc, reload, dirty }: {
   doctype: string; doc: FilingState; reload: () => Promise<unknown>; dirty?: boolean;
 }) {
   const session = useSession();
+  const locked = useRef(false);
+  const [working, setWorking] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [exported, setExported] = useState(false);
+  const { spec, error: specError, mutate: retrySpec } = useListViewSpec(doctype);
   const act = useFrappePostCall("taxmate.uae.filing.act");
   const review = useFrappePostCall("taxmate.uae.filing.review");
   const [changes, setChanges] = useState<Record<string, unknown>>({});
   const { layout } = useDocLayout(doctype);
   const save = useSave();
-  const files = useFrappeGetCall<{message: {files: {file_name: string; file_url: string; is_private: number}[]}}>(
+  const files = useFrappeGetCall<{message: {files: {file_name: string; file_url: string; is_private: number; accountant_pack?: boolean}[]}}>(
     METHOD.attachments, { doctype, name: doc.name }, `attachments-${doctype}-${doc.name}`,
   );
-  if (doc.docstatus === 2) return null;
+  const receipts = files.data?.message.files.filter(file => file.is_private && !file.accountant_pack) ?? [];
   const draft = doc.docstatus === 0;
   const updated = Object.keys(changes).length > 0;
   const values = { ...doc, ...changes };
@@ -92,21 +100,52 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
       ...(key === "scope_confirmed" && !Number(value) ? { scope_reference: "", business_turnover: 0 } : {}),
     }));
   }
-  const busy = updated || save.loading || act.loading || review.loading || dirty || !doc.modified;
+  const pending = working || save.loading || act.loading || review.loading;
+  const busy = updated || pending || dirty || !doc.modified;
   const canApprove = canSubmitSales(session.roles);
-  const proof = doc.authority_reference && doc.authority_date && doc.authority_receipt;
+  const proof = doc.authority_reference && doc.authority_date && receipts.some(file => file.file_url === doc.authority_receipt);
   async function run(action: "generate" | "export" | "review" | "confirm") {
-    if (busy) return;
+    if (busy || locked.current) return;
     if (action === "confirm" && !window.confirm(t("filing.confirm"))) return;
     if (action === "generate" && (doc.reviewed_by || doc.authority_receipt) && !window.confirm(t("filing.reset"))) return;
     const args = { doctype, name: doc.name, modified: doc.modified };
     act.reset();
     review.reset();
-    const request = action === "review" ? review.call(args) : act.call({ ...args, action });
-    await request.then(() => { if (action === "export") void files.mutate(); return reload(); }).catch(() => undefined);
+    locked.current = true;
+    setWorking(true);
+    setFailure(null);
+    setExported(false);
+    try {
+      if (action === "review") await review.call(args);
+      else await act.call({ ...args, action });
+      if (action === "export") {
+        await files.mutate();
+        setExported(true);
+      }
+      await reload();
+    } catch (error) {
+      setFailure(error);
+    } finally {
+      locked.current = false;
+      setWorking(false);
+    }
   }
+
+  const correction = doc.docstatus === 1 || doc.docstatus === 2;
+  const needsReference = doc.docstatus === 1 && !doc.correction_authorization?.trim();
+  const actions = correction && <>
+    {specError ? <ErrorBox error={specError} onRetry={() => retrySpec()} /> : spec &&
+      <LifecycleAction doctype={doctype} name={doc.name} spec={spec} doc={doc} refresh={reload}
+        route={doctype === DT.ctFiling ? "/ct-filings" : "/vat-201"}
+        disabled={busy || needsReference} setBusy={setWorking} setError={setFailure} />}
+    {needsReference && <p className="sub">{t("filing.correctFirst")}</p>}
+  </>;
   return (
-    <section aria-live="polite">
+    <section aria-live="polite" aria-busy={pending}>
+      {actions}
+      {failure ? <ErrorBox error={failure} /> : null}
+      {exported && <p role="status">{t("filing.attached")}</p>}
+      {doc.docstatus !== 2 && <>
       {draft && <p className="sub">{doc.prepared_by ? <>
         {t("filing.by")} {doc.prepared_by} · {doc.reviewed_by
           ? <>{t("filing.reviewer")} {doc.reviewed_by} · {t("filing.receipt")}</>
@@ -115,17 +154,17 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
       <details className="card cbody">
         <summary style={{ minHeight: 44, lineHeight: "44px", cursor: "pointer" }}>{t("filing.details")}</summary>
         <div className="fg">
-          {controls?.map(field => <DeskControl key={field.fieldname} field={field} doc={values} onChange={change} disabled={save.loading} />)}
+          {controls?.map(field => <DeskControl key={field.fieldname} field={field} doc={values} onChange={change} disabled={pending} />)}
           {draft && <label>{t("filing.receipt")}
             <select className="ctl" value={String(values.authority_receipt ?? "")} onChange={e => change("authority_receipt", e.target.value)}>
               <option value="">—</option>
-              {files.data?.message?.files?.filter(f => f.is_private).map(f =>
+              {receipts.map(f =>
                 <option key={f.file_url} value={f.file_url}>{f.file_name}</option>)}
             </select>
           </label>}
         </div>
         {doctype === DT.ctFiling && (draft || sources.length > 0) && (
-          <fieldset disabled={save.loading} style={{ minWidth: 0, border: 0, padding: 0, marginBlock: 16 }}>
+          <fieldset disabled={pending} style={{ minWidth: 0, border: 0, padding: 0, marginBlock: 16 }}>
             <legend>{t("ftc.title")}</legend>
             {draft && <p className="sub">{t("ftc.help")}</p>}
             {sources.map((row, i) => (
@@ -151,9 +190,10 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
               onClick={() => change("credit_sources", [...sources, { claimed: 0 }])}>{t("ftc.add")}</button>}
           </fieldset>
         )}
-        <button type="button" className="btn" disabled={!updated || save.loading || dirty || !doc.modified}
+        <button type="button" className="btn" disabled={!updated || pending || dirty || !doc.modified}
           onClick={() => void save.updateDoc(doctype, doc.name, { ...changes, modified: doc.modified })
             .then(() => { setChanges({}); return reload(); }).catch(() => undefined)}>{t("common.save")}</button>
+        {files.error && <ErrorBox error={files.error} onRetry={() => files.mutate()} />}
         {save.error && <ErrorBox error={save.error} />}
       </details>
       {draft && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBlock: 12 }}>
@@ -165,7 +205,7 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
         {canApprove && doc.reviewed_by &&
           <button type="button" className="btn" disabled={busy || !proof} onClick={() => void run("confirm")}>{t("filing.record")}</button>}
       </div>}
-      {(act.error || review.error) && <ErrorBox error={act.error || review.error} />}
+      </>}
     </section>
   );
 }

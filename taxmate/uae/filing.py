@@ -202,6 +202,21 @@ def review(doctype: str, name: str, modified: str) -> str:
 	return doc.name
 
 
+def is_accountant_pack(file) -> bool:
+	"""Also detect worksheets attached before exports had a field marker."""
+	return file.attached_to_field == "taxmate_accountant_pack" or (file.file_name or "").startswith(
+		(
+			"VAT201-boxes-",
+			"VAT201-invoices-",
+			"VAT201-customs-",
+			"VAT201-worksheet-",
+			"CT-worksheet-",
+			"CT-adjustments-",
+			"CT-related-parties-",
+		)
+	)
+
+
 def confirm(doc):
 	check_filing_access(doc)
 	# Serialize overlapping submissions on this company, including two distinct draft names.
@@ -218,15 +233,17 @@ def confirm(doc):
 		or not getdate(doc.period_end) <= getdate(doc.authority_date) <= getdate(today())
 	):
 		frappe.throw(_("Record the EmaraTax acknowledgement reference and actual filing date."))
-	if not doc.authority_receipt or not frappe.db.exists(
+	receipts = doc.authority_receipt and frappe.get_all(
 		"File",
-		{
+		filters={
 			"file_url": doc.authority_receipt,
 			"is_private": 1,
 			"attached_to_doctype": doc.doctype,
 			"attached_to_name": doc.name,
 		},
-	):
+		fields=["file_name", "attached_to_field"],
+	)
+	if not receipts or any(is_accountant_pack(file) for file in receipts):
 		frappe.throw(_("Attach the private acknowledgement receipt to this filing."))
 	if frappe.db.get_value(
 		doc.doctype,

@@ -19,3 +19,19 @@ member access, a stale document and an unrelated return within a rollback.
 ### Evidence and register actions
 
 Check entitlement at each UAE attachment request. Keep provider log attachments read-only in the client and preserve the original files through Frappe retention hooks. A saved bad-debt claim may select evidence only from its own private files. Draft saving stays available before evidence is complete. Test consecutive workflow actions in one browser tab to catch stale RPC bindings.
+
+### Filing exports, evidence and historical access
+
+Use Frappe's formula-safe CSV writer and private filing attachments. Mark system exports separately and exclude them from acknowledgement selection and confirmation, including legacy filenames. Keep filing actions bound to one reviewed revision while requests run. A handover must also revoke access to historical CT member snapshots. Do not propose a VAT period before registration or infer a nonstandard first period. Reconcile previously open notices against cancelled sources without creating new reminders.
+
+### Adjustment and claim validation
+
+Use the source company and invoice locks to serialize competing entries. Reject missing or foreign capital records, duplicate assets and out-of-range use percentages. Keep zero use valid. Confirm positive and negative adjustments, cancellation and previously filed periods against a rollback ledger.
+
+### Ownership history
+
+Retain previously recorded owners and change events. Record cessation on the owner row. Reject future reviews, reversed ownership dates and notifications recorded before the change or after the site date. Preserve access to the reporting date for previously unreported changes.
+
+### Rollback-safe private files
+
+A failed export must leave no unattached private blobs. Use the Frappe File controller with inline content so the transaction owns its rollback callbacks. Reuse an identical private attachment on the same record. Keep changed evidence and filer acknowledgements separate.
