@@ -47,9 +47,9 @@ class TestLoginPage(unittest.TestCase):
 		self.assertEqual(_safe_redirect_path("https://evil.example/phish"), "")
 		self.assertEqual(_safe_redirect_path("//evil.example"), "")
 		self.assertEqual(_safe_redirect_path("///evil.example"), "")
-		self.assertEqual(_safe_redirect_path('/\t//evil.example'), "")
+		self.assertEqual(_safe_redirect_path("/\t//evil.example"), "")
 		self.assertEqual(_safe_redirect_path("/%09//evil.example"), "")
-		self.assertEqual(_safe_redirect_path('/\x0c//evil.example'), "")
+		self.assertEqual(_safe_redirect_path("/\x0c//evil.example"), "")
 		self.assertEqual(_safe_redirect_path(""), "")
 
 	def test_guest_context_fills_taxmate_copy(self):

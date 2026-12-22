@@ -61,11 +61,15 @@ class TestFrozenExtractUsedOnSave(unittest.TestCase):
 			patch.object(desk, "require_login"),
 			patch.object(desk, "_plan", return_value=planned),
 			patch.object(scan_mod, "assert_scan_access", return_value=scan_doc),
-			patch.object(scan_mod, "lock_scan", side_effect=lambda _id: MagicMock(
-				created_document=scan_doc.created_document,
-				created_doctype=scan_doc.created_doctype,
-				status=scan_doc.status,
-			)),
+			patch.object(
+				scan_mod,
+				"lock_scan",
+				side_effect=lambda _id: MagicMock(
+					created_document=scan_doc.created_document,
+					created_doctype=scan_doc.created_doctype,
+					status=scan_doc.status,
+				),
+			),
 			patch.object(scan_mod, "frozen_extracted", return_value=frozen),
 			patch.object(desk, "_read") as read_mock,
 			patch("taxmate.idp.masters.split_missing", return_value=([], [])),
@@ -93,9 +97,7 @@ class TestFrozenExtractUsedOnSave(unittest.TestCase):
 			patch("idp.tools.create_document.create_document") as create_mock,
 			patch.object(scan_mod, "mark_scan"),
 		):
-			create_mock.return_value = MagicMock(
-				success=True, data={"name": "PINV-1", "docstatus": 0}
-			)
+			create_mock.return_value = MagicMock(success=True, data={"name": "PINV-1", "docstatus": 0})
 			out = desk._save_create(
 				planned,
 				"/private/files/x.png",
@@ -200,9 +202,9 @@ class TestOcrAmountParsing(unittest.TestCase):
 		from taxmate.idp.masters import _money, _parse_ocr_amount
 
 		self.assertEqual(_parse_ocr_amount("15.00 إ.د"), 15.0)
-		self.assertEqual(_parse_ocr_amount("15.00 ا.د"), 15.0)
+		self.assertEqual(_parse_ocr_amount("15.00 ا.د"), 15.0)  # noqa: RUF001
 		self.assertEqual(_parse_ocr_amount("15.00."), 15.0)
-		self.assertEqual(_parse_ocr_amount("١٥.٠٠"), 15.0)
+		self.assertEqual(_parse_ocr_amount("١٥.٠٠"), 15.0)  # noqa: RUF001
 		self.assertEqual(_parse_ocr_amount("د.إ 1,194.37"), 1194.37)
 		self.assertEqual(_parse_ocr_amount("AED 15.00"), 15.0)
 		self.assertEqual(_money("15.00 إ.د"), 15.0)
@@ -362,11 +364,15 @@ class TestSaveCreateLinkedScan(unittest.TestCase):
 
 		with (
 			patch.object(scan_mod, "assert_scan_access", return_value=scan_doc),
-			patch.object(scan_mod, "lock_scan", side_effect=lambda _id: MagicMock(
-				created_document=scan_doc.created_document,
-				created_doctype=scan_doc.created_doctype,
-				status=scan_doc.status,
-			)),
+			patch.object(
+				scan_mod,
+				"lock_scan",
+				side_effect=lambda _id: MagicMock(
+					created_document=scan_doc.created_document,
+					created_doctype=scan_doc.created_doctype,
+					status=scan_doc.status,
+				),
+			),
 			patch.object(scan_mod, "mark_scan") as mark,
 			patch("idp.tools.create_document.create_document") as create_mock,
 		):

@@ -5,8 +5,8 @@ Returns grouped hits with routes under /taxmate only, never Desk /app/.
 
 from __future__ import annotations
 
-from functools import lru_cache
 import re
+from functools import lru_cache
 from typing import Any
 
 import frappe
@@ -269,14 +269,34 @@ _NAV_PAGES: tuple[dict[str, str], ...] = (
 	{"label": "Work Orders", "route": "/work-orders", "keywords": "work order manufacture production job"},
 	# Phase 21
 	{"label": "Leads", "route": "/leads", "keywords": "lead prospect crm potential customer sales inquiry"},
-	{"label": "Opportunities", "route": "/opportunities", "keywords": "opportunity crm enquiry lead customer"},
-	{"label": "Requests for Quotation", "route": "/request-for-quotations", "keywords": "request for quotation rfq supplier"},
+	{
+		"label": "Opportunities",
+		"route": "/opportunities",
+		"keywords": "opportunity crm enquiry lead customer",
+	},
+	{
+		"label": "Requests for Quotation",
+		"route": "/request-for-quotations",
+		"keywords": "request for quotation rfq supplier",
+	},
 	{"label": "Shipments", "route": "/shipments", "keywords": "shipment delivery dispatch parcel"},
-	{"label": "Installation Notes", "route": "/installation-notes", "keywords": "installation note install delivery"},
+	{
+		"label": "Installation Notes",
+		"route": "/installation-notes",
+		"keywords": "installation note install delivery",
+	},
 	{"label": "Delivery Trips", "route": "/delivery-trips", "keywords": "delivery trip driver vehicle route"},
 	{"label": "Payment Requests", "route": "/payment-requests", "keywords": "payment request collect pay"},
-	{"label": "Subcontracting Orders", "route": "/subcontracting-orders", "keywords": "subcontracting order job worker purchase"},
-	{"label": "Subcontracting Inward Orders", "route": "/subcontracting-inward-orders", "keywords": "subcontracting inward order customer sales"},
+	{
+		"label": "Subcontracting Orders",
+		"route": "/subcontracting-orders",
+		"keywords": "subcontracting order job worker purchase",
+	},
+	{
+		"label": "Subcontracting Inward Orders",
+		"route": "/subcontracting-inward-orders",
+		"keywords": "subcontracting inward order customer sales",
+	},
 	# Phase 22 — UAE compliance write screens
 	{
 		"label": "UAE Related Parties",

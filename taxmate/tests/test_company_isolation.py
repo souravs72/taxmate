@@ -18,7 +18,6 @@ from taxmate.setup.company_fields import (
 )
 from taxmate.utils.company import company_scoped, set_active_company, soft_company_scoped
 
-
 SIDEBAR_DOCTYPES = (
 	"Customer",
 	"Supplier",

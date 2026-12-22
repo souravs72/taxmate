@@ -201,9 +201,7 @@ def make_sales_invoice(source_name: str):
 
 	from taxmate.utils.erp_mapper import load_erp
 
-	erp_make_sales_invoice = load_erp(
-		"erpnext.selling.doctype.sales_order.sales_order", "make_sales_invoice"
-	)
+	erp_make_sales_invoice = load_erp("erpnext.selling.doctype.sales_order.sales_order", "make_sales_invoice")
 	from taxmate.utils.mapped_taxes import keep_source_tax
 
 	mapped = erp_make_sales_invoice(name, target_doc=None, ignore_permissions=False)
@@ -212,7 +210,7 @@ def make_sales_invoice(source_name: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def make_delivery_note(source_name: str, for_reserved_stock=1):
+def make_delivery_note(source_name: str, for_reserved_stock: int | bool | str = 1):
 	"""Map a submitted Sales Order to a draft Delivery Note.
 
 	``for_reserved_stock`` defaults to on, matching ERPNext's own Create ->
@@ -235,9 +233,7 @@ def make_delivery_note(source_name: str, for_reserved_stock=1):
 
 	from taxmate.utils.erp_mapper import load_erp
 
-	erp_make_delivery_note = load_erp(
-		"erpnext.selling.doctype.sales_order.sales_order", "make_delivery_note"
-	)
+	erp_make_delivery_note = load_erp("erpnext.selling.doctype.sales_order.sales_order", "make_delivery_note")
 
 	return _as_data(
 		erp_make_delivery_note(
@@ -426,7 +422,7 @@ def get_work_order_items(source_name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def make_work_orders(source_name: str, items) -> dict:
+def make_work_orders(source_name: str, items: str | list | dict) -> dict:
 	"""Insert work orders for the BOM and quantity the operator confirmed."""
 	require_login()
 	name, doc = _load_submitted(source_name)
@@ -441,7 +437,11 @@ def make_work_orders(source_name: str, items) -> dict:
 		frappe.throw(_("Please select atleast one item to continue"))
 	for row in items:
 		if not isinstance(row, dict) or not row.get("bom"):
-			frappe.throw(_("Please select BOM against item {0}").format(row.get("item_code") if isinstance(row, dict) else ""))
+			frappe.throw(
+				_("Please select BOM against item {0}").format(
+					row.get("item_code") if isinstance(row, dict) else ""
+				)
+			)
 		if not flt(row.get("pending_qty")):
 			frappe.throw(_("Please select Qty against item {0}").format(row.get("item_code")))
 	import json

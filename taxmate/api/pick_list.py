@@ -27,7 +27,9 @@ def make_pick_list_from_dn(source_name: str) -> dict[str, Any]:
 	# ERPNext Desk creates a Pick List from the Sales Order or Material Request.
 	# A Delivery Note pulls items from an existing Pick List; it does not create one.
 	frappe.throw(
-		_("Create the Pick List from the Sales Order or Material Request. A Delivery Note does not create a Pick List."),
+		_(
+			"Create the Pick List from the Sales Order or Material Request. A Delivery Note does not create a Pick List."
+		),
 		title=_("Not available"),
 	)
 

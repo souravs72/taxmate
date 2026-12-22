@@ -220,7 +220,9 @@ class TestTxnHelpers(FrappeTestCase):
 		)
 		if not company or not item or not tax:
 			self.skipTest("Need company, purchase item, purchase tax template")
-		if int(frappe.db.get_single_value("Accounts Settings", "add_taxes_from_taxes_and_charges_template") or 0):
+		if int(
+			frappe.db.get_single_value("Accounts Settings", "add_taxes_from_taxes_and_charges_template") or 0
+		):
 			self.skipTest("Accounts Settings already copies the template during validate")
 
 		today = frappe.utils.today()
@@ -285,22 +287,28 @@ class TestTxnHelpers(FrappeTestCase):
 			"items": [{"item_code": item, "qty": 2, "rate": 100}],
 		}
 		plain = preview_taxes_and_totals(base)
-		on_net = preview_taxes_and_totals({
-			**base,
-			"additional_discount_percentage": 10,
-			"apply_discount_on": "Net Total",
-		})
-		on_grand = preview_taxes_and_totals({
-			**base,
-			"additional_discount_percentage": 10,
-			"apply_discount_on": "Grand Total",
-		})
+		on_net = preview_taxes_and_totals(
+			{
+				**base,
+				"additional_discount_percentage": 10,
+				"apply_discount_on": "Net Total",
+			}
+		)
+		on_grand = preview_taxes_and_totals(
+			{
+				**base,
+				"additional_discount_percentage": 10,
+				"apply_discount_on": "Grand Total",
+			}
+		)
 
 		self.assertAlmostEqual(float(on_net.get("discount_amount") or 0), 20, places=2)
 		self.assertEqual(on_net.get("apply_discount_on"), "Net Total")
 		self.assertAlmostEqual(float(on_net.get("additional_discount_percentage") or 0), 10, places=2)
 		self.assertLess(float(on_net.get("grand_total") or 0), float(plain.get("grand_total") or 0))
-		self.assertGreater(float(on_grand.get("discount_amount") or 0), float(on_net.get("discount_amount") or 0))
+		self.assertGreater(
+			float(on_grand.get("discount_amount") or 0), float(on_net.get("discount_amount") or 0)
+		)
 		self.assertEqual(on_grand.get("apply_discount_on"), "Grand Total")
 		self.assertIn("total", on_net)
 
@@ -423,7 +431,9 @@ class TestJeAccountDetails(FrappeTestCase):
 				"links": [{"link_doctype": "Customer", "link_name": party_b}],
 			}
 		).insert()
-		self.addCleanup(lambda: frappe.delete_doc("Contact", contact.name, force=True, ignore_permissions=True))
+		self.addCleanup(
+			lambda: frappe.delete_doc("Contact", contact.name, force=True, ignore_permissions=True)
+		)
 
 		details = {
 			"customer_address": addr.name,

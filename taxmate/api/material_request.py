@@ -35,9 +35,7 @@ def make_purchase_order(source_name: str, supplier: str | None = None) -> dict[s
 		frappe.throw(_("Material Request {0} is {1}.").format(source_name, _(request.status or "")))
 	from taxmate.utils.erp_mapper import load_erp
 
-	_make = load_erp(
-		"erpnext.stock.doctype.material_request.material_request", "make_purchase_order"
-	)
+	_make = load_erp("erpnext.stock.doctype.material_request.material_request", "make_purchase_order")
 
 	args = {"supplier": supplier} if supplier else None
 	doc = _make(source_name, args=args)
@@ -53,9 +51,7 @@ def get_item_default_suppliers(source_name: str) -> list[dict[str, Any]]:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	from taxmate.utils.erp_mapper import load_erp
 
-	_get = load_erp(
-		"erpnext.stock.doctype.material_request.material_request", "get_item_default_suppliers"
-	)
+	_get = load_erp("erpnext.stock.doctype.material_request.material_request", "get_item_default_suppliers")
 
 	return _get(source_name)
 
@@ -130,9 +126,7 @@ def make_supplier_quotation(source_name: str) -> dict[str, Any]:
 		frappe.throw(_("Not permitted to create {0}").format(_("Supplier Quotation")), frappe.PermissionError)
 	from taxmate.utils.erp_mapper import load_erp
 
-	erp_make = load_erp(
-		"erpnext.stock.doctype.material_request.material_request", "make_supplier_quotation"
-	)
+	erp_make = load_erp("erpnext.stock.doctype.material_request.material_request", "make_supplier_quotation")
 
 	return erp_make(source_name).as_dict()
 
@@ -150,9 +144,7 @@ def make_pick_list(source_name: str) -> dict[str, Any]:
 	request.check_permission("read")
 	from frappe.utils import cint, flt
 
-	pending = any(
-		flt(row.stock_qty) > flt(row.picked_qty) for row in (request.items or [])
-	)
+	pending = any(flt(row.stock_qty) > flt(row.picked_qty) for row in (request.items or []))
 	if (
 		cint(request.docstatus) != 1
 		or request.material_request_type != "Material Transfer"
@@ -165,9 +157,7 @@ def make_pick_list(source_name: str) -> dict[str, Any]:
 		frappe.throw(_("Not permitted to create {0}").format(_("Pick List")), frappe.PermissionError)
 	from taxmate.utils.erp_mapper import load_erp
 
-	erp_make = load_erp(
-		"erpnext.stock.doctype.material_request.material_request", "create_pick_list"
-	)
+	erp_make = load_erp("erpnext.stock.doctype.material_request.material_request", "create_pick_list")
 
 	return erp_make(source_name).as_dict()
 

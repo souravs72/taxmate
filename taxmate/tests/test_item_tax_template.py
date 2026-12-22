@@ -101,9 +101,7 @@ class TestItemTaxTemplateVatCategory(unittest.TestCase):
 		doc.flags.ignore_validate = True
 		doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
 		self.addCleanup(
-			lambda: frappe.delete_doc(
-				"Item Tax Template", doc.name, force=True, ignore_permissions=True
-			)
+			lambda: frappe.delete_doc("Item Tax Template", doc.name, force=True, ignore_permissions=True)
 		)
 		self.assertEqual(doc.uae_vat_category, "Standard")
 		self.assertEqual(
@@ -131,9 +129,7 @@ class TestItemTaxTemplateVatCategory(unittest.TestCase):
 		)
 		doc.insert(ignore_permissions=True)
 		self.addCleanup(
-			lambda: frappe.delete_doc(
-				"Item Tax Template", doc.name, force=True, ignore_permissions=True
-			)
+			lambda: frappe.delete_doc("Item Tax Template", doc.name, force=True, ignore_permissions=True)
 		)
 		self.assertEqual(doc.uae_vat_category, "Standard")
 
@@ -160,8 +156,6 @@ class TestItemTaxTemplateVatCategory(unittest.TestCase):
 		if not doc:
 			self.skipTest("Template already existed")
 		self.addCleanup(
-			lambda: frappe.delete_doc(
-				"Item Tax Template", doc.name, force=True, ignore_permissions=True
-			)
+			lambda: frappe.delete_doc("Item Tax Template", doc.name, force=True, ignore_permissions=True)
 		)
 		self.assertEqual(doc.uae_vat_category, "Zero Rated")

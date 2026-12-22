@@ -72,7 +72,7 @@ def _link_filters(df) -> Any:
 		return raw
 	try:
 		parsed = frappe.parse_json(raw)
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		return None
 	return parsed or None
 

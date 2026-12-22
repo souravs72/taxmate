@@ -1138,7 +1138,9 @@ class TestPurchaseInvoiceLayouts(unittest.TestCase):
 			"ocr_text": text,
 			"extracted_data": {
 				"doctype": "Purchase Invoice",
-				"header": {"supplier": "Dubai Fresh Fruits & Vegetables Trading"} if "Dubai Fresh" in text else {},
+				"header": {"supplier": "Dubai Fresh Fruits & Vegetables Trading"}
+				if "Dubai Fresh" in text
+				else {},
 				"items": items
 				or [
 					{"item_name": "Tomatoes (Jordan) 40 Kg 4.25", "qty": 170, "rate": 8.5, "amount": 178.5},
@@ -1201,7 +1203,9 @@ class TestPurchaseInvoiceLayouts(unittest.TestCase):
 		self.assertNotEqual(header["tax_id"], "100274639100003")
 
 	def test_gold_invoice_reads_code_qty_rate_and_month_date(self):
-		header, items = self._read(GOLD, items=[{"item_name": "EGT/2026/0934", "qty": 1, "rate": 5600, "amount": 5600}])
+		header, items = self._read(
+			GOLD, items=[{"item_name": "EGT/2026/0934", "qty": 1, "rate": 5600, "amount": 5600}]
+		)
 		self.assertEqual(header["supplier"], "EMIRATES GOLD TRADING LLC")
 		self.assertEqual(header["tax_id"], "100234567800003")
 		self.assertEqual(header["bill_no"], "EGT/2026/0934")
@@ -1321,8 +1325,8 @@ class TestScanCreate(unittest.TestCase):
 			frappe.set_user("Administrator")
 
 	def test_a_blank_page_is_read_from_the_image(self):
-		from idp.extractors.extractor import PDFExtractor
 		from idp.extractors import llm_vision
+		from idp.extractors.extractor import PDFExtractor
 
 		extractor = PDFExtractor()
 		extractor._extract_text_pypdf = lambda path: ""
@@ -1336,8 +1340,8 @@ class TestScanCreate(unittest.TestCase):
 		self.assertIn("EMIRATES GOLD TRADING LLC", extraction.text)
 
 	def test_a_text_invoice_is_not_sent_to_the_model(self):
-		from idp.extractors.extractor import PDFExtractor
 		from idp.extractors import llm_vision
+		from idp.extractors.extractor import PDFExtractor
 
 		extractor = PDFExtractor()
 		extractor._extract_text_pypdf = lambda path: "TAX INVOICE " * 40

@@ -57,6 +57,7 @@ class TestModeOfPaymentCompanyRow(FrappeTestCase):
 	def test_preserve_accounts_unrestricted_without_scoped_flag(self):
 		"""Desk / Company.on_update saves Mode of Payment without taxmate_company_scoped_save."""
 		import frappe
+
 		from taxmate.utils.mode_of_payment import preserve_other_company_accounts
 
 		doc = frappe._dict(
@@ -81,6 +82,7 @@ class TestModeOfPaymentCompanyRow(FrappeTestCase):
 	def test_shared_mode_of_payment_clears_custom_company(self):
 		"""Adding a second company to a Mode of Payment clears custom_company."""
 		import frappe
+
 		from taxmate.uae.validation import assign_master_company
 
 		meta = frappe._dict()
@@ -108,6 +110,7 @@ class TestModeOfPaymentCompanyRow(FrappeTestCase):
 	def test_has_permission_allows_system_manager_on_untagged_strict_master(self):
 		"""System Manager must not be blocked from untagged Customer/Supplier rows."""
 		import frappe
+
 		from taxmate.uae.permissions import has_permission
 
 		doc = frappe._dict({"doctype": "Customer", "name": "Legacy Customer", "custom_company": None})

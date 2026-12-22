@@ -127,27 +127,21 @@ def _localized_todo(doctype: str | None, name: str | None) -> str | None:
 
 def _reminder_text(doctype: str, name: str) -> str | None:
 	if doctype == "UAE VAT 201 Filing Log":
-		row = frappe.db.get_value(
-			doctype, name, ["company", "period_end", "filing_due_date"], as_dict=True
-		)
+		row = frappe.db.get_value(doctype, name, ["company", "period_end", "filing_due_date"], as_dict=True)
 		if not row or not row.filing_due_date:
 			return None
 		from taxmate.uae_vat.notifications import vat_201_reminder_text
 
 		return vat_201_reminder_text(row.company, row.period_end, row.filing_due_date)
 	if doctype == "UAE CT Filing Log":
-		row = frappe.db.get_value(
-			doctype, name, ["company", "period_end", "filing_due_date"], as_dict=True
-		)
+		row = frappe.db.get_value(doctype, name, ["company", "period_end", "filing_due_date"], as_dict=True)
 		if not row or not row.filing_due_date:
 			return None
 		from taxmate.uae_corporate_tax.notifications import corporate_tax_reminder_text
 
 		return corporate_tax_reminder_text(row.company, row.period_end, row.filing_due_date)
 	if doctype == "UAE ESR Filing":
-		row = frappe.db.get_value(
-			doctype, name, ["company", "financial_year_end", "status"], as_dict=True
-		)
+		row = frappe.db.get_value(doctype, name, ["company", "financial_year_end", "status"], as_dict=True)
 		if not row:
 			return None
 		from taxmate.uae_compliance.notifications import esr_reminder_text
@@ -165,9 +159,7 @@ def _reminder_text(doctype: str, name: str) -> str | None:
 
 		return company_einvoice_reminder_text(name)
 	if doctype == "UAE E-Invoice Log":
-		row = frappe.db.get_value(
-			doctype, name, ["reference_name", "company", "sla_due"], as_dict=True
-		)
+		row = frappe.db.get_value(doctype, name, ["reference_name", "company", "sla_due"], as_dict=True)
 		if not row:
 			return None
 		from taxmate.uae_e_invoicing.notifications import e_invoice_sla_reminder_text

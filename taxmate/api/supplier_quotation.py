@@ -31,9 +31,7 @@ def make_purchase_order(source_name: str) -> dict:
 
 	from taxmate.utils.erp_mapper import load_erp
 
-	_make_po = load_erp(
-		"erpnext.buying.doctype.supplier_quotation.supplier_quotation", "make_purchase_order"
-	)
+	_make_po = load_erp("erpnext.buying.doctype.supplier_quotation.supplier_quotation", "make_purchase_order")
 
 	po = _make_po(source_name)
 	return po.as_dict()

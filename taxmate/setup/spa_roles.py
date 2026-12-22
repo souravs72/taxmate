@@ -127,12 +127,14 @@ _SPA_BOOKS: tuple[str, ...] = (
 MANAGED_ROLES: frozenset[str] = frozenset(
 	(*MARKER.values(), *_LEGACY_MARKER_RENAMES.keys(), *LEGACY_DESK_ROLES)
 )
-READ_ONLY_DOCTYPES: frozenset[str] = frozenset({
-	"GL Entry",
-	"Fiscal Year",
-	"IDP Extraction Template",
-	"IDP Extraction Correction",
-})
+READ_ONLY_DOCTYPES: frozenset[str] = frozenset(
+	{
+		"GL Entry",
+		"Fiscal Year",
+		"IDP Extraction Template",
+		"IDP Extraction Correction",
+	}
+)
 SETTINGS_DOCTYPES: frozenset[str] = frozenset(
 	{
 		"Company",
@@ -410,12 +412,7 @@ def apply_spa_roles(
 
 	doc = frappe.get_doc("User", user, for_update=True)
 	addon_set = frozenset(ADDON_ROLES)
-	required_standard = {
-		name
-		for spa in normalized
-		for name in (STANDARD_ROLE_FOR_SPA.get(spa),)
-		if name
-	}
+	required_standard = {name for spa in normalized for name in (STANDARD_ROLE_FOR_SPA.get(spa),) if name}
 	keep = []
 	for row in doc.roles:
 		role = row.role
@@ -444,9 +441,7 @@ def apply_spa_roles(
 	markers = [MARKER[spa] for spa in normalized]
 	# The frontend role is incomplete without its standard Frappe role.
 	standard = [
-		role
-		for role in (STANDARD_ROLE_FOR_SPA.get(spa) for spa in normalized)
-		if role and role not in keep
+		role for role in (STANDARD_ROLE_FOR_SPA.get(spa) for spa in normalized) if role and role not in keep
 	]
 	wanted = tuple(dict.fromkeys([*keep, *markers, *standard, *extras]))
 	current = tuple(row.role for row in doc.roles)
@@ -624,9 +619,7 @@ def _ensure_books_perms() -> None:
 					needs_update = (
 						refresh_flags
 						or doctype in READ_ONLY_DOCTYPES
-						or not cint(
-							frappe.db.get_value("Custom DocPerm", existing, "read")
-						)
+						or not cint(frappe.db.get_value("Custom DocPerm", existing, "read"))
 					)
 					if needs_update:
 						frappe.db.set_value("Custom DocPerm", existing, flags, update_modified=False)
@@ -657,9 +650,14 @@ def _ensure_books_perms() -> None:
 			)
 			if _role_can_read(doctype, role):
 				# For core masters, desk accounting roles still need create/write permissions so scanning and book actions work.
-				if doctype in ("Supplier", "Customer", "Item", "UOM") and (flags.get("create") or flags.get("write")):
+				if doctype in ("Supplier", "Customer", "Item", "UOM") and (
+					flags.get("create") or flags.get("write")
+				):
 					if existing:
-						cur = frappe.db.get_value("Custom DocPerm", existing, ["create", "write"], as_dict=True) or {}
+						cur = (
+							frappe.db.get_value("Custom DocPerm", existing, ["create", "write"], as_dict=True)
+							or {}
+						)
 						if not cur.get("create") or not cur.get("write"):
 							frappe.db.set_value(
 								"Custom DocPerm",

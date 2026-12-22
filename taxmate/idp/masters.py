@@ -612,11 +612,7 @@ def _parse_code_amount_lines(body: str) -> list[dict[str, Any]]:
 		index += 1
 		while index < len(lines):
 			nxt = lines[index]
-			if (
-				not nxt.strip()
-				or _CODE_AMOUNT.match(nxt)
-				or _TABLE_STOP.search(nxt)
-			):
+			if not nxt.strip() or _CODE_AMOUNT.match(nxt) or _TABLE_STOP.search(nxt):
 				break
 			parts.append(nxt.strip())
 			index += 1
@@ -1180,9 +1176,7 @@ def bind_parties_by_trn(extracted: dict[str, Any]) -> None:
 		if link_readable(doctype, raw):
 			continue
 		matched = (
-			party_by_trn(doctype, trn)
-			or party_by_trn(doctype, raw)
-			or _usable_party_by_name(doctype, raw)
+			party_by_trn(doctype, trn) or party_by_trn(doctype, raw) or _usable_party_by_name(doctype, raw)
 		)
 		if matched:
 			header[field] = matched
@@ -1391,13 +1385,13 @@ def build_proposals(extracted: dict[str, Any]) -> list[dict[str, Any]]:
 		seen.add(proposal["key"])
 		proposals.append(proposal)
 	_append_printed_party(extracted, proposals, seen)
-	proposals.sort(key=lambda card: {"UOM": 0, "Supplier": 1, "Customer": 2, "Item": 3}.get(card["doctype"], 9))
+	proposals.sort(
+		key=lambda card: {"UOM": 0, "Supplier": 1, "Customer": 2, "Item": 3}.get(card["doctype"], 9)
+	)
 	return proposals
 
 
-def _append_printed_party(
-	extracted: dict[str, Any], proposals: list[dict[str, Any]], seen: set[str]
-) -> None:
+def _append_printed_party(extracted: dict[str, Any], proposals: list[dict[str, Any]], seen: set[str]) -> None:
 	"""Propose a party when the only match belongs to another company.
 
 	Schema then reports a missing field, not a missing master, so the card
@@ -1665,9 +1659,7 @@ def release_address_links(extracted: dict[str, Any]) -> None:
 	if not isinstance(rows, list):
 		return
 	validation["missing_masters"] = [
-		row
-		for row in rows
-		if not (isinstance(row, dict) and str(row.get("doctype") or "") == "Address")
+		row for row in rows if not (isinstance(row, dict) and str(row.get("doctype") or "") == "Address")
 	]
 
 
@@ -1697,7 +1689,9 @@ def release_currency_company(extracted: dict[str, Any], valid_company: str | Non
 	"""Move currency codes or invalid tenant names off company so they cannot block the draft."""
 	data = extracted.get("extracted_data")
 	header = data.get("header") if isinstance(data, dict) else None
-	target_doctype = (data.get("doctype") if isinstance(data, dict) else None) or extracted.get("target_doctype")
+	target_doctype = (data.get("doctype") if isinstance(data, dict) else None) or extracted.get(
+		"target_doctype"
+	)
 	if isinstance(header, dict):
 		_release_currency_company(header, valid_company=valid_company)
 		_scrub_tax_template_link(header, target_doctype)
@@ -1714,8 +1708,12 @@ def release_currency_company(extracted: dict[str, Any], valid_company: str | Non
 			isinstance(row, dict)
 			and (
 				row.get("doctype") == "Company"
-				or row.get("doctype") in ("Purchase Taxes and Charges Template", "Sales Taxes and Charges Template")
-				or (str(row.get("name") or "").strip().upper() in _CURRENCY_CODES and row.get("doctype") == "Company")
+				or row.get("doctype")
+				in ("Purchase Taxes and Charges Template", "Sales Taxes and Charges Template")
+				or (
+					str(row.get("name") or "").strip().upper() in _CURRENCY_CODES
+					and row.get("doctype") == "Company"
+				)
 			)
 		)
 	]
@@ -1854,7 +1852,7 @@ def _parse_ocr_amount(value: Any) -> float | None:
 		.replace("\u200e", "")
 		.replace("\u200f", "")
 		.translate(_ARABIC_DIGITS)
-		.replace("٫", ".")
+		.replace("٫", ".")  # noqa: RUF001
 		.strip()
 	)
 	if text in {"", "-", "—"}:
@@ -2003,7 +2001,10 @@ def _clean_item_label(label: str) -> str:
 # Item Group is the tree. "Consulting Services" is not a dairy item.
 _ITEM_GROUP_HINTS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
 	(("ice cream", "icecream", "frozen"), ("frozen",)),
-	(("milk", "laban", "labneh", "yoghurt", "yogurt", "cheese", "butter", "cream", "ghee", "egg"), ("dairy",)),
+	(
+		("milk", "laban", "labneh", "yoghurt", "yogurt", "cheese", "butter", "cream", "ghee", "egg"),
+		("dairy",),
+	),
 	(("juice", "soda", "coffee", "tea", "cola", "beverage"), ("beverage", "drink")),
 	(("bread", "bakery", "cake", "bun"), ("bakery",)),
 	(("chicken", "mutton", "beef", "meat", "poultry"), ("meat", "poultry")),
@@ -2029,9 +2030,7 @@ def leaf_item_groups() -> list[str]:
 	try:
 		import frappe
 
-		return frappe.get_all(
-			"Item Group", filters={"is_group": 0}, pluck="name", order_by="name asc"
-		)
+		return frappe.get_all("Item Group", filters={"is_group": 0}, pluck="name", order_by="name asc")
 	except Exception:
 		return []
 
@@ -2044,9 +2043,7 @@ def _generic_item_group() -> str:
 		group = frappe.db.get_single_value("Stock Settings", "item_group")
 		if group:
 			return str(group)
-		return str(
-			frappe.db.get_value("Item Group", {"is_group": 0}, "name", order_by="creation asc") or ""
-		)
+		return str(frappe.db.get_value("Item Group", {"is_group": 0}, "name", order_by="creation asc") or "")
 	except Exception:
 		return ""
 
@@ -2214,7 +2211,9 @@ def create_confirmed(
 	# Units first, then the party, then items that stock in those units.
 	ordered = sorted(
 		proposals,
-		key=lambda row: {"UOM": 0, "Supplier": 1, "Customer": 2, "Item": 3}.get(str(row.get("doctype") or ""), 9),
+		key=lambda row: {"UOM": 0, "Supplier": 1, "Customer": 2, "Item": 3}.get(
+			str(row.get("doctype") or ""), 9
+		),
 	)
 	for row in ordered:
 		if not row.get("confirmed"):
