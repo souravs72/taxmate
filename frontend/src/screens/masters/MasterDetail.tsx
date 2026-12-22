@@ -22,7 +22,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   const nav = useNavigate();
   const declaration = useFrappePostCall("taxmate.uae_corporate_tax.doctype.uae_ct_exemption_review.uae_ct_exemption_review.confirm");
   const session = useSession();
-  const { spec } = useListViewSpec(doctype);
+  const { spec, error: specError, mutate: reloadSpec } = useListViewSpec(doctype);
 
   const { isNew, existing, values, seed, setValues, setField, save, busy, saveError } = useDeskForm(doctype, name);
   const [params] = useSearchParams();
@@ -41,10 +41,17 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     && !Number(values.docstatus);
   const editing = writable && (isNew || isEditing);
 
+  if (isNew && doctype.startsWith("UAE ")) {
+    if (specError) return <ErrorBox error={specError} onRetry={() => reloadSpec()} />;
+    if (!spec) return <Loading />;
+    if (!writable) return <PageHead title={t("filing.unavailable")} />;
+  }
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
-  const singular = doctype;
+  const singular = doctype === "UAE CT Filing Log" ? t("nav.ct")
+    : doctype === "UAE ESR Filing" ? t("nav.esr")
+    : doctype === "UAE UBO Register" ? t("nav.ubo") : doctype;
   const displayTitle = (
     values.employee_name ||
     values.title ||
@@ -60,7 +67,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   async function onSave() {
     if (!editing || busy) return;
     try {
-      const doc = await save();
+      const doc = await save(!isNew && doctype.startsWith("UAE ") ? { modified: values.modified } : {});
       setIsEditing(false);
       nav(`${doctype === "Item Price" ? "/item-prices" : routeBase}/${encodeURIComponent(String(doc.name))}`);
     } catch {
@@ -77,7 +84,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       <PageHead
         eyebrow={
           <button type="button" className="btn quiet" onClick={() => nav(routeBase)}>
-            {title}
+            {doctype.startsWith("UAE ") ? singular : title}
           </button>
         }
         title={isNew ? `${t("list.new")} ${singular}` : displayTitle}

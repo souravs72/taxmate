@@ -47,6 +47,10 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 	"""Resolved list columns, fetch fields, standard filters, and default sort."""
 	require_login()
 	assert_allowed_doctype(doctype)
+	from taxmate.setup.access import client_role
+	from taxmate.setup.access_rules import permits
+
+	role = client_role(frappe.session.user) if doctype.startswith("UAE ") else None
 	if not frappe.has_permission(doctype, "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -185,9 +189,12 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		)
 	]
 	permissions = {}
-	for action in ("create", "write", "delete", "print", "export"):
+	actions = ["create", "write", "delete", "print", "export"]
+	if doctype.startswith("UAE ") and meta.is_submittable:
+		actions.extend(["submit", "cancel", "amend"])
+	for action in actions:
 		allowed = frappe.has_permission(doctype, action)
-		permissions[action] = bool(allowed)
+		permissions[action] = bool(allowed and (not role or permits(role, doctype, action)))
 	customer_tools = {}
 	if doctype == "Customer":
 		from taxmate.api.customer import BATCH_FIELDS

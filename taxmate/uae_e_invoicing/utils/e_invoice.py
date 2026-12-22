@@ -38,6 +38,13 @@ def map_asp_status(asp_status: str | None) -> str | None:
 	return ASP_STATUS_MAP.get(key.lower())
 
 
+def _check_selected_company(company):
+	if frappe.session.user != "Administrator":
+		from taxmate.api.resource import assert_company_read
+
+		assert_company_read(company)
+
+
 def get_api():
 	"""Complyance is the only ASP. Payloads stay PINT-AE, the UAE specification."""
 	from taxmate.uae_e_invoicing.api_classes.complyance import ComplyanceAPI
@@ -102,6 +109,7 @@ def generate_e_invoice(docname: str, doctype: str = "Sales Invoice", throw: bool
 		frappe.throw(_("E-invoicing is only supported for Sales Invoice and Purchase Invoice."))
 	doc = frappe.get_doc(doctype, docname)
 	doc.check_permission("submit")
+	_check_selected_company(doc.company)
 
 	if not is_e_invoice_applicable(doc):
 		if doc.doctype == "Sales Invoice" and _excluded(doc):
@@ -142,13 +150,17 @@ def generate_and_submit(doc) -> str:
 			or current.uae_e_invoice_status in ("Generated", "Submitted", "Accepted", "Rejected", "Cancelled")
 		):
 			frappe.throw(_("This invoice is no longer eligible for transmission."))
-		existing = frappe.db.get_value(
+		matches = frappe.db.get_values(
 			"UAE E-Invoice Log",
 			{"reference_doctype": doc.doctype, "reference_name": doc.name},
-			["name", "uuid", "status", "asp_document_id", "absence_reference"],
+			["name", "company", "uuid", "status", "asp_document_id", "absence_reference"],
+			limit=2,
 			as_dict=True,
 			for_update=True,
 		)
+		if len(matches) > 1 or (matches and matches[0].company != doc.company):
+			frappe.throw(_("Reconcile the transmission logs for this invoice before continuing."))
+		existing = matches[0] if matches else None
 		if current.uae_e_invoice_log and (not existing or current.uae_e_invoice_log != existing.name):
 			frappe.throw(_("Reconcile the linked e-invoice log before continuing."))
 		if existing and not retry_authorized(existing):
@@ -222,13 +234,14 @@ def sync_status_from_asp(log_name: str) -> str | None:
 	# Scheduler runs as Administrator; Desk calls need read on the log
 	if frappe.session.user != "Administrator":
 		log.check_permission("read")
+		_check_selected_company(log.company)
 	if (
 		log.reference_doctype not in ("Sales Invoice", "Purchase Invoice")
 		or not log.company
 		or frappe.db.get_value(log.reference_doctype, log.reference_name, "company") != log.company
 	):
 		raise frappe.PermissionError
-	if not log.asp_document_id:
+	if not log.asp_document_id or log.status in ("Cancelled", "Rejected", "Accepted"):
 		return None
 
 	api = get_api()
@@ -246,8 +259,8 @@ def sync_status_from_asp(log_name: str) -> str | None:
 	if not mapped:
 		return None
 
-	apply_status_update(log.asp_document_id, mapped, response=result)
-	return mapped
+	applied = apply_status_update(log.asp_document_id, mapped, response=result, expected=log)
+	return mapped if applied == log.name else None
 
 
 def _valid_reference(log):
@@ -260,7 +273,12 @@ def _valid_reference(log):
 
 
 def apply_status_update(
-	asp_document_id: str, asp_status: str, response: dict | None = None, *, verified_callback=False
+	asp_document_id: str,
+	asp_status: str,
+	response: dict | None = None,
+	*,
+	verified_callback=False,
+	expected=None,
 ) -> str | None:
 	"""Resolve exactly one provider ID. Never select an arbitrary tenant on a collision."""
 	if not asp_document_id:
@@ -281,14 +299,21 @@ def apply_status_update(
 		return None
 
 	log = frappe.get_doc("UAE E-Invoice Log", log_name, for_update=True)
+	if expected is not None and any(
+		log.get(field) != expected.get(field)
+		for field in ("name", "company", "reference_doctype", "reference_name", "uuid", "asp_document_id")
+	):
+		return None
 	if not _valid_reference(log):
 		return None
 	if log.status == status:
 		return log_name
 
-	# Do not weaken a terminal Accepted status via webhook replay
-	if log.status == "Accepted" and status in ("Rejected", "Failed", "Submitted", "Queued"):
-		return log_name
+	# A poll may complete after a terminal callback or cancellation.
+	if log.status in ("Accepted", "Rejected", "Cancelled") or (
+		log.status == "Submitted" and status == "Queued"
+	):
+		return None
 
 	updates = {"status": status}
 	if response:
@@ -331,6 +356,7 @@ def fetch_asp_documents(log_name: str):
 	if frappe.session.user == "Guest":
 		frappe.only_for("System Manager")
 	log.check_permission("read")
+	_check_selected_company(log.company)
 	return _fetch_documents(log)
 
 
@@ -396,6 +422,7 @@ def bulk_generate_e_invoices(docnames: str | list, doctype: str = "Sales Invoice
 		if not frappe.has_permission(doctype, "submit", doc):
 			skipped.append(docname)
 			continue
+		_check_selected_company(doc.company)
 		if (
 			doc.docstatus != 1
 			or not is_e_invoice_applicable(doc)

@@ -2,40 +2,52 @@ import { validPeriod } from "../compliance/registerRules";
 /**
  * New VAT 201 filing. Catalog get_or_create_vat_201.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useFrappePostCall } from "frappe-react-sdk";
+import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
 import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useInsert } from "../../lib/resource";
 import { DT, METHOD } from "../../lib/frappe";
 import { useSession } from "../../lib/session";
-import { toIsoDate } from "../../lib/format";
+import { useListViewSpec } from "../../lib/listMeta";
 import { t } from "../../i18n/strings";
-import { Card, ErrorBox, Field, PageHead } from "../../components/ui";
+import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { FormLayout } from "../../components/form";
 
-function previousQuarter(): { start: string; end: string } {
-  const now = new Date();
-  const q = Math.floor(now.getMonth() / 3);
-  const end = new Date(now.getFullYear(), q * 3, 0);
-  const start = new Date(end.getFullYear(), end.getMonth() - 2, 1);
-  return { start: toIsoDate(start), end: toIsoDate(end) };
-}
+type Period = { start: string; end: string };
+type Schedule = { company: string; vat_period?: Period };
 
 export default function Vat201Form() {
+  const { company, user, today } = useSession();
+  const { spec, error, mutate } = useListViewSpec(DT.vat201);
+  const query = useFrappeGetCall<{ message: Schedule }>(
+    "taxmate.uae.readiness.get_uae_readiness_checklist",
+    { company, include_vat_period: true },
+    company ? JSON.stringify(["vat-schedule", user, company, today]) : null,
+  );
+  if (query.error) return <ErrorBox error={query.error} onRetry={() => query.mutate()} />;
+  if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
+  if (!spec) return <Loading />;
+  if (!company || !spec.permissions?.create) return <PageHead title={t("filing.unavailable")} />;
+  if (query.data?.message.company !== company) return <Loading />;
+  return <PeriodForm key={company} defaults={query.data.message.vat_period} />;
+}
+
+function PeriodForm({ defaults }: { defaults?: Period }) {
   const nav = useNavigate();
   const session = useSession();
   const extra = useExtraFields();
   const draft = useInsert();
-  const defaults = previousQuarter();
+  const saving = useRef(false);
   const create = useFrappePostCall<{ message: string }>(METHOD.getOrCreateVat201);
-  const [periodStart, setPeriodStart] = useState(defaults.start);
-  const [periodEnd, setPeriodEnd] = useState(defaults.end);
+  const [periodStart, setPeriodStart] = useState(defaults?.start ?? "");
+  const [periodEnd, setPeriodEnd] = useState(defaults?.end ?? "");
   const [busy, setBusy] = useState(false);
 
   async function prepare() {
-    if (busy || !session.company || !validPeriod(periodStart, periodEnd)) return;
+    if (saving.current || !session.company || !validPeriod(periodStart, periodEnd)) return;
+    saving.current = true;
     setBusy(true);
     try {
       const period = {
@@ -52,6 +64,7 @@ export default function Vat201Form() {
     } catch {
       // Each request exposes its error below.
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -82,18 +95,18 @@ export default function Vat201Form() {
         doc={{ company: session.company, period_start: periodStart, period_end: periodEnd, status: "Draft" }}
         managed={["company", "period_start", "period_end", "status"]}>
       <FormLayout>
-        <Card>
-          <Field label={t("coa.company")} required>
-            <input className="ctl" value={session.company || ""} readOnly />
-          </Field>
-          <Field label={t("v201.periodStart")} required>
-            <input className="ctl" type="date" value={periodStart}
+        <Card title={session.company}>
+          <p className="filing-instruction">{t(defaults ? "filing.schedule" : "filing.manual")}</p>
+          <div className="filing-period">
+          <Field htmlFor="vatStart" label={t("v201.periodStart")} required>
+            <input id="vatStart" className="ctl" type="date" required disabled={busy} value={periodStart}
               onChange={(e) => setPeriodStart(e.target.value)} />
           </Field>
-          <Field label={t("v201.periodEnd")} required>
-            <input className="ctl" type="date" value={periodEnd}
+          <Field htmlFor="vatEnd" label={t("v201.periodEnd")} required>
+            <input id="vatEnd" className="ctl" type="date" required disabled={busy} value={periodEnd}
               onChange={(e) => setPeriodEnd(e.target.value)} />
           </Field>
+          </div>
         </Card>
       </FormLayout>
       </TransactionTabs>

@@ -1,3 +1,4 @@
+import LifecycleAction from "../compliance/LifecycleAction";
 /**
  * UaeBadDebtForm — Phase 22. Create/edit UAE Bad Debt Relief.
  * Callers: App.tsx /uae-bad-debt-relief/new, /:name/edit, /:name
@@ -21,7 +22,7 @@ export default function UaeBadDebtForm() {
 }
 
 function Register({ name }: { name: string }) {
-  const { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
+  const { lifecycle, persistDraft, session, nav, spec, specError, retrySpec, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
     useRegister(DT.uaeBadDebt, name, "/uae-bad-debt-relief");
   const extra = useExtraFields();
   const [form, setForm] = useState({ company: session.company || "", sales_invoice: "", due_date: "", write_off_date: "", taxable_amount: "", vat_amount: "", notes: "" });
@@ -36,12 +37,23 @@ function Register({ name }: { name: string }) {
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const ready = editable && form.company === session.company && !!form.sales_invoice && !!form.due_date && !!form.write_off_date && !!form.taxable_amount && !!form.vat_amount;
 
+  if (specError) return <ErrorBox error={specError} onRetry={() => retrySpec()} />;
+  if (!spec) return <Loading />;
+  if (isNew && !editable) return <PageHead title={t("filing.unavailable")} />;
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
+  const action = !isNew && existing.data && <LifecycleAction {...lifecycle} spec={spec}
+    disabled={busy || (!Number(existing.data.docstatus) && !ready)}
+    saveDraft={editable ? () => persistDraft({ ...extra.payload, ...form }) : undefined} />;
+
   return (
     <>
-      <PageHead eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-bad-debt-relief")}>{t("ubd.title")}</button>} title={isNew ? t("ubd.new") : name} />
+      <PageHead actions={editable ? (
+        <FormActions extra={action} busy={busy} ready={ready}
+          onSave={() => void save(ready, { ...extra.payload, ...form })}
+          onDiscard={() => nav(isNew ? "/uae-bad-debt-relief" : `/uae-bad-debt-relief/${encodeURIComponent(name)}`)} />
+      ) : action} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-bad-debt-relief")}>{t("ubd.title")}</button>} title={isNew ? t("ubd.new") : name} />
       {saveError ? <ErrorBox error={saveError} /> : null}
       <TransactionTabs
         doctype={DT.uaeBadDebt}
@@ -56,7 +68,7 @@ function Register({ name }: { name: string }) {
         <Card>
           <div className="fg">
             <Field htmlFor="register-company" label={t("ubd.col.company")} required><input id="register-company" className="ctl" value={form.company} readOnly /></Field>
-            <Field htmlFor="register-sales_invoice" label={t("ubd.col.invoice")} required><LinkField id="register-sales_invoice" doctype="Sales Invoice" filters={{ company: session.company }} value={form.sales_invoice} onChange={(v) => set("sales_invoice", v)} /></Field>
+            <Field htmlFor="register-sales_invoice" label={t("ubd.col.invoice")} required><LinkField id="register-sales_invoice" doctype="Sales Invoice" filters={{ company: session.company, docstatus: 1 }} value={form.sales_invoice} onChange={(v) => set("sales_invoice", v)} /></Field>
             <Field htmlFor="register-due_date" label={t("ubd.col.dueDate")} required><input id="register-due_date" className="ctl" type="date" value={form.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
             <Field htmlFor="register-write_off_date" label={t("ubd.col.writeOffDate")} required><input id="register-write_off_date" className="ctl" type="date" value={form.write_off_date} onChange={(e) => set("write_off_date", e.target.value)} /></Field>
             <Field htmlFor="register-taxable_amount" label={t("ubd.col.taxable")} required><input id="register-taxable_amount" className="ctl" type="number" value={form.taxable_amount} onChange={(e) => set("taxable_amount", e.target.value)} /></Field>
@@ -64,7 +76,6 @@ function Register({ name }: { name: string }) {
             <Field htmlFor="register-notes" label={t("ubd.col.notes")}><textarea id="register-notes" className="ctl" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></Field>
           </div>
         </Card>
-        {editable && <FormActions onSave={() => void save(ready, { ...extra.payload, ...form })} onDiscard={() => nav(isNew ? "/uae-bad-debt-relief" : `/uae-bad-debt-relief/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />}
       </FormLayout>
       </fieldset>
       </TransactionTabs>

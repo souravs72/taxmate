@@ -11,11 +11,15 @@ from taxmate.uae.validation import is_valid_uae_trn, setting_enabled
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def get_uae_readiness_checklist(company: str) -> dict:
+def get_uae_readiness_checklist(company: str, include_vat_period: bool = False) -> dict:
 	"""Return a checklist of UAE VAT readiness items for a company."""
 	if not company:
 		frappe.throw(_("Company is required"))
 
+	if include_vat_period:
+		from taxmate.api.resource import assert_company_read
+
+		assert_company_read(company)
 	if not frappe.has_permission("Company", "read", company):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -127,6 +131,7 @@ def get_uae_readiness_checklist(company: str) -> dict:
 	ready = all(i["ok"] for i in items)
 	return {
 		"applicable": True,
+		"vat_period": _suggested_period(company) if include_vat_period else None,
 		"company": company,
 		"country": country,
 		"items": items,
@@ -139,6 +144,21 @@ def get_uae_readiness_checklist(company: str) -> dict:
 		# this just tells them which cohort/deadlines apply when they are.
 		"e_invoice_mandate": _e_invoice_mandate_status(company),
 	}
+
+
+def _suggested_period(company: str) -> dict | None:
+	"""Use the same schedule as the CA dashboard. An unset schedule needs manual dates."""
+	from frappe.utils import getdate, today
+
+	from taxmate.utils.client_status import current_vat_period
+
+	frequency, first = frappe.db.get_value(
+		"Company", company, ["taxmate_vat_filing_frequency", "taxmate_vat_first_period_start"]
+	)
+	period = current_vat_period(frequency, getdate(first) if first else None, getdate(today()))
+	if period is None:
+		return None
+	return {"start": str(period.start), "end": str(period.end)}
 
 
 def _e_invoice_mandate_status(company: str) -> dict | None:

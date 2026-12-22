@@ -24,7 +24,7 @@ export default function UaeRelatedPartyForm() {
 }
 
 function Register({ name }: { name: string }) {
-  const { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
+  const { session, nav, spec, specError, retrySpec, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
     useRegister(DT.uaeRelatedParty, name, "/uae-related-parties");
   const extra = useExtraFields();
   const [form, setForm] = useState({ company: session.company || "", party_type: "Customer", party: "", relationship: "Other Related Party", documentation_complete: 0 });
@@ -39,6 +39,9 @@ function Register({ name }: { name: string }) {
   const set = (k: keyof typeof form, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
   const ready = editable && form.company === session.company && !!form.party && PARTY_TYPES.includes(form.party_type);
 
+  if (specError) return <ErrorBox error={specError} onRetry={() => retrySpec()} />;
+  if (!spec) return <Loading />;
+  if (isNew && !editable) return <PageHead title={t("filing.unavailable")} />;
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 

@@ -1,3 +1,4 @@
+import LifecycleAction from "../compliance/LifecycleAction";
 /**
  * UaeCustomsForm — Phase 22. Create/edit UAE Customs Declaration.
  * Callers: App.tsx /uae-customs-declarations/new, /:name/edit, /:name
@@ -21,7 +22,7 @@ export default function UaeCustomsForm() {
 }
 
 function Register({ name }: { name: string }) {
-  const { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
+  const { lifecycle, persistDraft, session, nav, spec, specError, retrySpec, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
     useRegister(DT.uaeCustoms, name, "/uae-customs-declarations");
   const extra = useExtraFields();
   const [form, setForm] = useState({ company: session.company || "", posting_date: "", declaration_number: "", supplier: "", purchase_invoice: "", taxable_amount: "", vat_amount: "", notes: "", is_adjustment: 0 as 0 | 1, landed_cost_voucher: "" });
@@ -36,12 +37,23 @@ function Register({ name }: { name: string }) {
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const ready = editable && form.company === session.company && !!form.posting_date && !!form.declaration_number.trim() && !!form.taxable_amount && !!form.vat_amount;
 
+  if (specError) return <ErrorBox error={specError} onRetry={() => retrySpec()} />;
+  if (!spec) return <Loading />;
+  if (isNew && !editable) return <PageHead title={t("filing.unavailable")} />;
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
+  const action = !isNew && existing.data && <LifecycleAction {...lifecycle} spec={spec}
+    disabled={busy || (!Number(existing.data.docstatus) && !ready)}
+    saveDraft={editable ? () => persistDraft({ ...extra.payload, ...form }) : undefined} />;
+
   return (
     <>
-      <PageHead eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-customs-declarations")}>{t("ucd.title")}</button>} title={isNew ? t("ucd.new") : name} />
+      <PageHead actions={editable ? (
+        <FormActions extra={action} busy={busy} ready={ready}
+          onSave={() => void save(ready, { ...extra.payload, ...form })}
+          onDiscard={() => nav(isNew ? "/uae-customs-declarations" : `/uae-customs-declarations/${encodeURIComponent(name)}`)} />
+      ) : action} eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-customs-declarations")}>{t("ucd.title")}</button>} title={isNew ? t("ucd.new") : name} />
       {saveError ? <ErrorBox error={saveError} /> : null}
       <TransactionTabs
         doctype={DT.uaeCustoms}
@@ -69,7 +81,6 @@ function Register({ name }: { name: string }) {
             </Field>
           </div>
         </Card>
-        {editable && <FormActions onSave={() => void save(ready, { ...extra.payload, ...form })} onDiscard={() => nav(isNew ? "/uae-customs-declarations" : `/uae-customs-declarations/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />}
       </FormLayout>
       </fieldset>
       </TransactionTabs>

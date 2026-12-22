@@ -1893,3 +1893,11 @@ th.sortable[aria-sort="descending"] .sort-ind{opacity:1}
   .group-actions{display:flex;flex-wrap:wrap;justify-content:space-between}
   .group-actions p{max-width:64ch}
 }
+.filing-instruction{margin:0 0 18px;max-width:65ch;color:var(--muted);font-size:14px;line-height:1.55}
+.filing-period{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;max-width:640px}
+.filing-period .ctl{min-height:44px;min-width:0}
+.filing-facts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px;line-height:1.5;color:var(--muted);margin-block-start:8px}
+.filing-facts b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.tm-bill-banner{padding:5px 14px;gap:8px;flex-wrap:nowrap}
+.tm-bill-banner-copy{min-width:0;flex-direction:row;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.tm-bill-banner a.btn{min-height:44px;text-decoration:none}

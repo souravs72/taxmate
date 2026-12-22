@@ -8,7 +8,7 @@ import { useSession } from "../../lib/session";
 export function useRegister(doctype: string, name: string, route: string) {
   const session = useSession();
   const nav = useNavigate();
-  const { spec } = useListViewSpec(doctype);
+  const { spec, error: specError, mutate: retrySpec } = useListViewSpec(doctype);
   const isNew = name === "new";
   const existing = useDoc<Record<string, unknown>>(doctype, isNew ? undefined : name);
   const create = useInsert();
@@ -21,6 +21,22 @@ export function useRegister(doctype: string, name: string, route: string) {
   const editable = canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
     && (isNew || (loaded && !Number(existing.data?.docstatus))) && !!session.company;
 
+  async function persistDraft(payload: Record<string, unknown>) {
+    // Preserve the reviewed revision across revalidation and a failed submission.
+    const saved = await update.updateDoc(doctype, name, { ...payload, modified: revision.current });
+    revision.current = saved.modified;
+    await existing.mutate({ message: saved }, { revalidate: false });
+    return saved;
+  }
+
+  const lifecycle = {
+    doctype, name, route, doc: existing.data, setBusy, setError: setSaveError,
+    refresh: async () => {
+      await existing.mutate();
+      setLoaded(false);
+    },
+  };
+
   async function save(ready: boolean, payload: Record<string, unknown>) {
     if (!editable || !ready || saving.current) return;
     saving.current = true;
@@ -31,9 +47,7 @@ export function useRegister(doctype: string, name: string, route: string) {
         const doc = await create.createDoc(doctype, payload);
         nav(route + "/" + encodeURIComponent(String(doc.name)));
       } else {
-        // Keep the version that was displayed, even if the cache revalidated during editing.
-        await update.updateDoc(doctype, name, { ...payload, modified: revision.current });
-        await existing.mutate();
+        await persistDraft(payload);
         nav(route + "/" + encodeURIComponent(name));
       }
     } catch (err) {
@@ -44,5 +58,5 @@ export function useRegister(doctype: string, name: string, route: string) {
     }
   }
 
-  return { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError };
+  return { lifecycle, persistDraft, session, nav, spec, specError, retrySpec, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError };
 }

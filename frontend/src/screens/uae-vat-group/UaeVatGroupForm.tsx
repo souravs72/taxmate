@@ -1,3 +1,5 @@
+import LifecycleAction from "../compliance/LifecycleAction";
+import { useGroupCompanies } from "./useGroupCompanies";
 /**
  * UaeVatGroupForm — Phase 22. Create/edit UAE VAT Group.
  * Callers: App.tsx /uae-vat-groups/new, /:name/edit, /:name
@@ -7,7 +9,7 @@ import { useRegister } from "../compliance/useRegister";
 import { validMembers } from "../compliance/registerRules";
 import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
@@ -23,11 +25,20 @@ export default function UaeVatGroupForm() {
   const { name = "new" } = useParams();
   const session = useSession();
   const { key } = useLocation();
+  const { request, canCreate } = useGroupCompanies();
+  if (name === "new") {
+    if (request.error) return <ErrorBox error={request.error} onRetry={() => request.mutate()} />;
+    if (!request.data) return <Loading />;
+    if (!canCreate) return <Card title={t("uvg.title")}>
+      <p>{t("uvg.scope")}</p>
+      <Link className="btn ghost" to="/uae-vat-groups">{t("common.back")}</Link>
+    </Card>;
+  }
   return <Register key={JSON.stringify([session.company, name, key])} name={name} />;
 }
 
 function Register({ name }: { name: string }) {
-  const { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
+  const { lifecycle, persistDraft, session, nav, spec, specError, retrySpec, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
     useRegister(DT.uaeVatGroup, name, "/uae-vat-groups");
   const extra = useExtraFields();
   const [form, setForm] = useState({ representative_company: session.company || "", group_trn: "", election_date: "", notes: "" });
@@ -50,12 +61,23 @@ function Register({ name }: { name: string }) {
     members: members.map(({ _key: _drop, ...m }) => m),
   };
 
+  if (specError) return <ErrorBox error={specError} onRetry={() => retrySpec()} />;
+  if (!spec) return <Loading />;
+  if (isNew && !editable) return <PageHead title={t("filing.unavailable")} />;
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
+  const action = !isNew && existing.data && <LifecycleAction {...lifecycle} spec={spec}
+    disabled={busy || (!Number(existing.data.docstatus) && !ready)}
+    saveDraft={editable ? () => persistDraft(payload) : undefined} />;
+
   return (
     <>
-      <PageHead
+      <PageHead actions={editable ? (
+        <FormActions extra={action} busy={busy} ready={ready}
+          onSave={() => void save(ready, payload)}
+          onDiscard={() => nav(isNew ? "/uae-vat-groups" : `/uae-vat-groups/${encodeURIComponent(name)}`)} />
+      ) : action}
         eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/uae-vat-groups")}>{t("uvg.title")}</button>}
         title={isNew ? t("uvg.new") : (form.representative_company || name)}
       />
@@ -102,7 +124,6 @@ function Register({ name }: { name: string }) {
             </div>
           </div>
         </Card>
-        {editable && <FormActions onSave={() => void save(ready, payload)} onDiscard={() => nav(isNew ? "/uae-vat-groups" : `/uae-vat-groups/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />}
       </FormLayout>
       </fieldset>
       </TransactionTabs>

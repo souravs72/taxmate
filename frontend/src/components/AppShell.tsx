@@ -5,7 +5,8 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import { useLang } from "../lib/i18n";
 import { useSession } from "../lib/session";
 import { canEditTaxSettings, canOpenPosNext, canViewCompany, canViewTeam } from "../lib/roles";
-import { buildNav, groupedNav, groupForPath, FeatureFlags, type NavLinkItem } from "../lib/nav";
+import { Card, ErrorBox, Loading } from "./ui";
+import { buildNav, complianceRoute, groupedNav, groupForPath, FeatureFlags, type NavLinkItem } from "../lib/nav";
 import { t } from "../i18n/strings";
 import GlobalSearch from "./GlobalSearch";
 import Notifications from "./Notifications";
@@ -102,15 +103,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(loadOpen);
   const location = useLocation();
   const session = useSession();
-  const { data: flagData } = useFrappeGetCall<{ message: FeatureFlags }>(
+  const { data: flagData, error: flagError, mutate: retryFlags } = useFrappeGetCall<{ message: FeatureFlags }>(
     "taxmate.api.settings.get_feature_flags",
     {},
-    session.user ? `feature-flags:${session.user}` : null,
+    session.user ? `feature-flags:${session.user}:${session.company}` : null,
     { revalidateOnFocus: false }
   );
   const flags: FeatureFlags = flagData?.message ?? {};
+  const route = complianceRoute(location.pathname);
+  const guarded = route && route !== "/tax-settings";
+  const content = !guarded ? children
+    : flagError ? <ErrorBox error={flagError} onRetry={() => retryFlags()} />
+    : !flagData ? <Loading />
+    : flags.sidebar_access?.[route] ? children
+    : <Card title={t("nav.compliance")}>
+        <p>{t("filing.unavailable")}</p>
+        <Link className="btn ghost" to="/">{t("nav.dashboard")}</Link>
+      </Card>;
   const baseNav = buildNav(flags).filter((n) => {
     if (n.key === "nav.taxSettings") return canEditTaxSettings(session);
+    if (n.type === "link" && complianceRoute(n.to)) return !!flags.sidebar_access?.[n.to];
     if (n.key === "nav.posNext") return canOpenPosNext(session);
     return true;
   });
@@ -284,22 +296,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           && !location.pathname.startsWith("/billing") ? (
           <div className={`tm-bill-banner${session.billing.can_access === false ? " warn" : ""}`} role="status">
             <div className="tm-bill-banner-copy">
-              <strong>{session.billing.can_access === false ? "Trial ended" : "Trial"}</strong>
-              <span>
-                {session.billing.can_access === false
-                  ? `Subscribe to restore access for ${session.company || "this company"}.`
-                  : session.billing.days_left === 1
-                    ? "Last day. Subscribe to keep access."
-                    : `${session.billing.days_left ?? 0} days left. Subscribe before it ends.`}
-              </span>
+              <strong>{t(session.billing.can_access === false ? "trial.expired" : "trial.active")}</strong>
+              <span>{session.billing.can_access === false ? t("trial.restore")
+                : session.billing.days_left == null ? t("trial.plans")
+                : session.billing.days_left <= 0 ? t("trial.today")
+                : session.billing.days_left === 1 ? t("trial.tomorrow")
+                : t("trial.remaining").replace("{n}", String(session.billing.days_left))}</span>
             </div>
-            <Link to="/billing" className="btn sm">
-              Plans
-            </Link>
+            <Link to="/billing" className="btn sm">{t("trial.plans")}</Link>
           </div>
         ) : null}
 
-        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={lang}>{children}</div>
+        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={guarded ? JSON.stringify([lang, session.company, location.pathname]) : lang}>{content}</div>
       </div>
 
       {mobile && <MobileNav top={top} groups={groups} />}

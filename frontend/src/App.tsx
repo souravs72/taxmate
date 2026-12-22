@@ -97,6 +97,7 @@ import EsrFilingDetail from "./screens/esr/EsrFilingDetail";
 import UboRegisterList from "./screens/ubo/UboRegisterList";
 import UboRegisterDetail from "./screens/ubo/UboRegisterDetail";
 import LateFilingList from "./screens/late-filing/LateFilingList";
+import LateFilingForm from "./screens/late-filing/LateFilingForm";
 import LateFilingDetail from "./screens/late-filing/LateFilingDetail";
 import TeamList from "./screens/team/TeamList";
 import TeamInvite from "./screens/team/TeamInvite";
@@ -357,7 +358,7 @@ export default function App() {
           <Route path="/ubo/new" element={<MasterDetail key="/ubo/new" doctype={DT.uboRegister} routeBase="/ubo" title="UAE UBO Register" />} />
           <Route path="/ubo/:name" element={<UboRegisterDetail />} />
           <Route path="/late-filings" element={<LateFilingList />} />
-          <Route path="/late-filings/new" element={<MasterDetail key="/late-filings/new" doctype={DT.lateFiling} routeBase="/late-filings" title="UAE Late Filing Notice" />} />
+          <Route path="/late-filings/new" element={<LateFilingForm />} />
           <Route path="/late-filings/:name" element={<LateFilingDetail />} />
           <Route path="/e-invoice-log" element={<EInvoiceLog />} />
           <Route path="/e-invoice-log/new" element={<Navigate to="/e-invoice-log" replace />} />

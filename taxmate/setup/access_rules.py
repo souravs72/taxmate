@@ -75,6 +75,8 @@ SENSITIVE = frozenset(
 		"Salary Component",
 		"Additional Salary",
 		"UAE FTA Audit Pack",
+		"UAE E-Invoice Log",
+		"UAE Late Filing Notice",
 		"UAE Related Party",
 		"UAE Excise Filing Log",
 		"Payroll Entry",

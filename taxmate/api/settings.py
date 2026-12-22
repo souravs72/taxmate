@@ -16,10 +16,12 @@ from taxmate.api.spa_routes import SPA_DOC_ROUTES, spa_list_path
 from taxmate.setup.spa_roles import available_addon_roles
 
 
-def _sidebar_access() -> dict[str, bool]:
+def _sidebar_access(*, compliance_only: bool = False) -> dict[str, bool]:
 	"""A shared list (tax templates) remains available with access to either type."""
 	paths = {}
 	for dt in SPA_DOC_ROUTES:
+		if compliance_only and not dt.startswith("UAE "):
+			continue
 		path = spa_list_path(dt)
 		if not path:
 			continue
@@ -37,10 +39,11 @@ def _sidebar_access() -> dict[str, bool]:
 	if not is_app_provider():
 		paths["/tax-settings"] = False
 		paths["/workflows"] = False
+	paths["/uae-readiness"] = is_app_provider() or role in ("owner", "accountant")
 	if role:
 		for dt in SPA_DOC_ROUTES:
 			path = spa_list_path(dt)
-			if path and not permits(role, dt, "read"):
+			if path in paths and not permits(role, dt, "read"):
 				paths[path] = False
 	return paths
 

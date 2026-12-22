@@ -56,9 +56,16 @@ def _assert_can_cancel() -> None:
 		frappe.throw(_("Only an Owner or Accountant can cancel"), frappe.PermissionError)
 
 
+def _reviewed_document(doctype, name, modified):
+	doc = frappe.get_doc(doctype, name, for_update=True)
+	if modified and str(doc.modified) != str(modified):
+		frappe.throw(_("This record changed. Reload and review the latest version."), frappe.TimestampMismatchError)
+	return doc
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
 def submit(doc: str | dict):
-	"""Submit by name. Reloads so clients need not send `modified`."""
+	"""Submit by name, checking the reviewed revision when provided."""
 	require_login()
 	require_company_entitlement()
 	_assert_can_submit()
@@ -67,30 +74,32 @@ def submit(doc: str | dict):
 	if not name:
 		frappe.throw(_("name is required"))
 	_refuse_outside_active_company(doc["doctype"], name)
-	loaded = frappe.get_doc(doc["doctype"], name)
+	loaded = _reviewed_document(doc["doctype"], name, doc.get("modified"))
 	loaded.check_permission("submit")
 	loaded.submit()
 	return loaded.as_dict()
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def cancel(doctype: str, name: str):
+def cancel(doctype: str, name: str, modified: str | None = None):
 	require_login()
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
 	_refuse_outside_active_company(doctype, name)
+	if modified:
+		_reviewed_document(doctype, name, modified)
 	return client_cancel(doctype, name)
 
 
 @frappe.whitelist(methods=["POST"])
-def amend(doctype: str, name: str):
+def amend(doctype: str, name: str, modified: str | None = None):
 	require_login()
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
 	_refuse_outside_active_company(doctype, name)
-	source = frappe.get_doc(doctype, name)
+	source = _reviewed_document(doctype, name, modified)
 	source.check_permission("amend")
 	if source.docstatus != 2:
 		frappe.throw(_("Only cancelled documents can be amended"))

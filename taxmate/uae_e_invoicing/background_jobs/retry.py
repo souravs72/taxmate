@@ -6,9 +6,7 @@ import frappe
 
 MAX_RETRIES = 5
 BATCH_SIZE = 25
-
-# ASP already has the document — sync locally; do not re-POST
-SKIP_RESUBMIT_STATUSES = {"Accepted", "Submitted", "Rejected", "Queued", "Generated"}
+SKIP_RESUBMIT_STATUSES = frozenset({"Accepted", "Submitted", "Rejected", "Queued", "Generated", "Cancelled"})
 
 
 def retry_failed_e_invoices():
@@ -35,6 +33,7 @@ def retry_failed_e_invoices():
 		},
 		fields=[
 			"name",
+			"company",
 			"reference_doctype",
 			"reference_name",
 			"retry_count",
@@ -49,34 +48,27 @@ def retry_failed_e_invoices():
 	)
 
 	for row in pending:
-		if not frappe.db.exists(row.reference_doctype, row.reference_name):
-			continue
-
-		doc = frappe.get_doc(row.reference_doctype, row.reference_name)
-		if doc.docstatus != 1 or not is_e_invoice_applicable(doc):
-			continue
-
-		# Prefer status sync over blind re-POST when ASP already has an ID
-		if row.asp_document_id:
-			mapped = sync_status_from_asp(row.name)
-			if mapped and mapped in SKIP_RESUBMIT_STATUSES:
-				# Commit per row so one failure does not roll back the batch
-				frappe.db.commit()  # nosemgrep
-				continue
-			continue
-		if not retry_authorized(row):
-			continue
-
-		frappe.db.set_value(
-			"UAE E-Invoice Log",
-			row.name,
-			"retry_count",
-			(row.retry_count or 0) + 1,
-			update_modified=False,
-		)
-
 		try:
-			generate_and_submit(doc)
+			if row.reference_doctype not in ("Sales Invoice", "Purchase Invoice"):
+				continue
+			if not row.company or not frappe.db.exists(row.reference_doctype, row.reference_name):
+				continue
+			doc = frappe.get_doc(row.reference_doctype, row.reference_name)
+			if doc.company != row.company or doc.docstatus != 1 or not is_e_invoice_applicable(doc):
+				continue
+			if row.asp_document_id:
+				sync_status_from_asp(row.name)
+			elif doc.get("uae_e_invoice_status") not in SKIP_RESUBMIT_STATUSES and retry_authorized(row):
+				frappe.db.set_value(
+					"UAE E-Invoice Log",
+					row.name,
+					"retry_count",
+					(row.retry_count or 0) + 1,
+					update_modified=False,
+				)
+				generate_and_submit(doc)
+			else:
+				continue
 			# Commit per row so one failure does not roll back the batch
 			frappe.db.commit()  # nosemgrep
 		except Exception:

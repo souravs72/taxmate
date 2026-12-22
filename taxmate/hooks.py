@@ -164,7 +164,7 @@ doc_events = {
 		"before_submit": "taxmate.api.delegation.before_submit",
 	},
 	"Flow Session": {"after_insert": "taxmate.api.client_support.bind_support_session"},
-	"User Permission":{"validate":"taxmate.setup.access.check_grant"},
+	"User Permission": {"validate": "taxmate.setup.access.check_grant"},
 	"File": {
 		"on_trash": "taxmate.uae.retention.protect_filing_evidence",
 		"validate": "taxmate.uae.retention.protect_filing_evidence",
@@ -174,7 +174,7 @@ doc_events = {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},
 	"Company": {
-		"validate": ["taxmate.uae.company.validate","taxmate.setup.access.protect_company"],
+		"validate": ["taxmate.uae.company.validate", "taxmate.setup.access.protect_company"],
 		"after_insert": [
 			"taxmate.uae.company.after_insert",
 			"taxmate.uae_compliance.company.after_insert",
@@ -315,6 +315,10 @@ for _retained in (
 ):
 	doc_events.setdefault(_retained, {})
 	doc_events[_retained]["on_trash"] = "taxmate.uae.retention.on_trash"
+
+for _filing in ("UAE VAT 201 Filing Log", "UAE CT Filing Log", "UAE ESR Filing"):
+	for _event in ("on_update", "on_cancel", "on_update_after_submit"):
+		doc_events[_filing][_event] = "taxmate.uae_vat.utils.late_filing.refresh_source_notices"
 
 # Scheduled Tasks
 # ---------------

@@ -552,8 +552,17 @@ def awesome(text: str = "", limit: int = 20) -> dict[str, Any]:
 	if not text:
 		return {"query": text, "groups": []}
 
-	pages = _nav_results(text, limit=8)
-	lists = _doctype_list_results(text, limit=8)
+	from taxmate.api.settings import _sidebar_access
+
+	access = _sidebar_access(compliance_only=True)
+	pages = [item for item in _nav_results(text, limit=len(_NAV_PAGES)) if access.get(item["route"], True)][
+		:8
+	]
+	lists = [
+		item
+		for item in _doctype_list_results(text, limit=len(_SPA_DOCTYPES))
+		if access.get(item["route"], True)
+	][:8]
 	exact = _exact_name_hits(text, limit=5)
 	# Over-fetch: hits from other companies are dropped after the limit.
 	documents = _global_results(text, limit=limit * 3)
