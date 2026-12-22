@@ -24,6 +24,11 @@ from taxmate.uae_compliance.constants import (
 Date = datetime.date
 
 
+def esr_reporting_ended(year_end: Date) -> bool:
+	"""Cabinet Decision 98 of 2024 removed reporting after FY 2022."""
+	return year_end > Date(2022, 12, 31)
+
+
 def add_days(base: Date, days: int) -> Date:
 	return base + datetime.timedelta(days=days)
 

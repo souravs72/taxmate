@@ -66,7 +66,8 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
     || field.fieldtype === "Long Text" || field.fieldtype === "Text Editor"
     || field.fieldtype === "HTML Editor" || field.fieldtype === "Code"
     || field.fieldtype === "Markdown Editor";
-  const locked = disabled || (!!field.read_only_depends_on && fieldVisible(field.read_only_depends_on, doc)) || !!Number(field.read_only) || !!Number(field.is_virtual);
+  const boundCompany = doc.__taxmateScope === field.fieldname && !!raw;
+  const locked = boundCompany || disabled || (!!field.read_only_depends_on && fieldVisible(field.read_only_depends_on, doc)) || !!Number(field.read_only) || !!Number(field.is_virtual);
   const editable = !!onChange && !locked;
 
   if (!editable) {

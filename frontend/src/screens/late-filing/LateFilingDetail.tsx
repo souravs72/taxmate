@@ -1,7 +1,8 @@
 /**
  * Late filing notice detail.
  */
-import { useNavigate, useParams } from "react-router-dom";
+import { getLang } from "../../lib/i18n";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc } from "../../lib/resource";
@@ -29,15 +30,19 @@ export default function LateFilingDetail() {
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={() => mutate()} />;
   if (!data) return null;
+  const routes = new Map([[DT.ctFiling,"/ct-filings/"], [DT.vat201,"/vat-201/"], [DT.esrFiling,"/esr/"]] as [string,string][]);
+  const target = routes.get(data.source_doctype || "");
   return (
     <>
       <PageHead
         eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/late-filings")}>{t("nav.lateFilings")}</button>}
-        title={data.name}
-        actions={<DocHistory doctype={DT.lateFiling} name={name} />}
+        title={data.obligation ? tStatus(data.obligation) : data.name}
+        actions={<><DocHistory doctype={DT.lateFiling} name={name} />
+          {target && data.source_name && <Link className="btn" to={target+encodeURIComponent(data.source_name)}>
+            {getLang()==="ar"?"فتح الإقرار":"Open filing"}</Link>}</>}
       >
         <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-          <Pill cls={latePill(data.status)}>{tStatus(data.status)}</Pill>
+          <span className="ordno">{data.name}</span><Pill cls={latePill(data.status)}>{tStatus(data.status)}</Pill>
         </p>
       </PageHead>
 

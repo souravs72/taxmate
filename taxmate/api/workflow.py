@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+
 import frappe
 from frappe import _
 from frappe.client import cancel as client_cancel
@@ -50,7 +51,7 @@ def _assert_can_cancel() -> None:
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def submit(doc):
+def submit(doc: str | dict):
 	"""Submit by name. Reloads so clients need not send `modified`."""
 	require_login()
 	require_company_entitlement()
@@ -61,12 +62,14 @@ def submit(doc):
 		frappe.throw(_("name is required"))
 	loaded = frappe.get_doc(doc["doctype"], name)
 	loaded.check_permission("submit")
+	if doc["doctype"].startswith("UAE ") and doc.get("modified") and str(loaded.modified) != doc["modified"]:
+		frappe.throw(_("This record changed. Reload and review the latest version before submitting."))
 	loaded.submit()
 	return loaded.as_dict()
 
 
 @frappe.whitelist(methods=["POST", "PUT"])
-def cancel(doctype, name):
+def cancel(doctype: str, name: str):
 	require_login()
 	require_company_entitlement()
 	_assert_can_cancel()

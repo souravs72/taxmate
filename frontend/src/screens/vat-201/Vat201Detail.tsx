@@ -7,6 +7,7 @@ import { useFrappePostCall } from "frappe-react-sdk";
 import { DT, METHOD } from "../../lib/frappe";
 import { useDeleteDraftAction } from "../../lib/useDraftDelete";
 import { useDoc } from "../../lib/resource";
+import { getLang } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { canCancelSales, canSubmitSales } from "../../lib/roles";
 import { confirmCancel } from "../../lib/workflow";
@@ -96,7 +97,7 @@ export default function Vat201Detail() {
             {t("nav.vat201")}
           </button>
         }
-        title={data.name}
+        title={data.period_start && data.period_end ? t("nav.vat201") + " · " + date(data.period_start) + " – " + date(data.period_end) : data.name}
         actions={
           <>
             <DocHistory doctype={DT.vat201} name={name} />
@@ -116,11 +117,14 @@ export default function Vat201Detail() {
             )}
             {draft && canSubmit && (
               <button type="button" className="btn" disabled={submitCall.loading || generate.loading}
-                onClick={() => void generate.call({ name })
+                onClick={() => {
+                  if (!window.confirm(getLang()==="ar" ? "هل قدمت الإقرار في إمارات تاكس؟ سيُسجل كمقدم في تاكس ميت فقط." :
+                    "Already filed in EmaraTax? This action regenerates the worksheet and marks it filed in TaxMate only.")) return;
+                  void generate.call({ name })
                   .then(() => submitCall.call({ doc: { doctype: DT.vat201, name } }))
                   .then(() => mutate())
-                  .catch(() => undefined)}>
-                {t("inv.submit")}
+                  .catch(() => undefined); }}>
+                {getLang()==="ar"?"تسجيل التقديم":"Mark as filed"}
               </button>
             )}
             {data.docstatus === 1 && canCancel && (
@@ -147,6 +151,7 @@ export default function Vat201Detail() {
       >
         <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
           <Pill cls={statusPill(data.status)}>{data.status ? t(`v201.status.${data.status}`) : "—"}</Pill>
+          <span className="ordno">{data.name}</span>
           <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>
         </p>
       </PageHead>

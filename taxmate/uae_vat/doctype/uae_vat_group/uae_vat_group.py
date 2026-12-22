@@ -20,7 +20,7 @@ class UAEVATGroup(Document):
 			frappe.throw(_("VAT groups are only for UAE companies."))
 		trn = frappe.db.get_value("Company", self.representative_company, "tax_id")
 		self.group_trn = vat_group_tin(trn) or ""
-		if not self.members:
+		if len(self.members or []) < 2:
 			frappe.throw(_("Add at least two member companies, including the representative."))
 		seen = set()
 		rep_rows = 0

@@ -6,6 +6,8 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc, useSave } from "../../lib/resource";
+import { useListViewSpec } from "../../lib/listMeta";
+import { canWrite } from "../../lib/roles";
 import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
@@ -38,6 +40,8 @@ export default function CtFilingDetail() {
   const session = useSession();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.ctFiling, name);
   const update = useSave();
+  const {spec}=useListViewSpec(DT.ctFiling);
+  const editable = data?.docstatus===0 && canWrite(session) && !!spec?.permissions?.write;
   const [sbr, setSbr] = useState<0 | 1 | null>(null);
   const [qfzp, setQfzp] = useState<0 | 1 | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -50,22 +54,23 @@ export default function CtFilingDetail() {
     <>
       <PageHead
         eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/ct-filings")}>{t("nav.ct")}</button>}
-        title={data.name}
+        title={data.period_start && data.period_end ? t("nav.ct") + " · " + date(data.period_start) + " – " + date(data.period_end) : data.name}
         actions={
           <>
             <DocHistory doctype={DT.ctFiling} name={name} />
             <PrintLangButtons doctype={DT.ctFiling} name={name} format="UAE CT Worksheet" />
-            <button type="button" className="btn" disabled={update.loading} onClick={() => {
+            {editable && <button type="button" className="btn" disabled={update.loading || (sbr===null && qfzp===null)} onClick={() => {
             setSaveError(null);
             void update.updateDoc(DT.ctFiling, name, {
               elect_small_business_relief: sbr ?? (data.elect_small_business_relief ? 1 : 0),
               elect_qfzp: qfzp ?? (data.elect_qfzp ? 1 : 0),
-            }).then(() => mutate()).catch(setSaveError);
-          }}>{t("common.save")}</button>
+            }).then(async () => { await mutate(); setSbr(null); setQfzp(null); }).catch(setSaveError);
+          }}>{t("common.save")}</button>}
           </>
         }
       >
         <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
+          <span className="ordno">{data.name}</span>
           <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>
         </p>
       </PageHead>
@@ -88,8 +93,8 @@ export default function CtFilingDetail() {
             <ReadRow k={t("ct.revenue")} v={money(data.revenue)} />
             <ReadRow k={t("ct.expenses")} v={money(data.expenses)} />
             <ReadRow k={t("ct.accounting")} v={money(data.accounting_profit)} />
-            <CheckField label={t("ct.sbr")} checked={!!(sbr ?? data.elect_small_business_relief)} onChange={(on) => setSbr(on ? 1 : 0)} />
-            <CheckField label={t("ct.qfzp")} checked={!!(qfzp ?? data.elect_qfzp)} onChange={(on) => setQfzp(on ? 1 : 0)} />
+            <CheckField disabled={!editable || update.loading} label={t("ct.sbr")} checked={!!(sbr ?? data.elect_small_business_relief)} onChange={(on) => setSbr(on ? 1 : 0)} />
+            <CheckField disabled={!editable || update.loading} label={t("ct.qfzp")} checked={!!(qfzp ?? data.elect_qfzp)} onChange={(on) => setQfzp(on ? 1 : 0)} />
           </div>
         </Card>
         {rows.length > 0 ? (

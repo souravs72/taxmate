@@ -1,6 +1,11 @@
+import { useFrappePostCall } from "frappe-react-sdk";
+import { useUaeSetup } from "../../components/UaeWorkspace";
+import { DT, METHOD } from "../../lib/frappe";
+import { getLang } from "../../lib/i18n";
 import { useListViewSpec } from "../../lib/listMeta";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useDocList } from "../../lib/resource";
 import { useDeskForm } from "../../lib/deskForm";
 import { useSession } from "../../lib/session";
 import { canWrite } from "../../lib/roles";
@@ -29,15 +34,44 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       seed({ item_code: params.get("item_code"), uom: params.get("uom") });
     }
   }, [doctype, isNew, params, seed]);
-  const [isEditing, setIsEditing] = useState(false);
-  const writable = canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
+  const uae = doctype.startsWith("UAE ");
+  const setup = useUaeSetup();
+  const submit = useFrappePostCall(METHOD.submit);
+  const [isEditing, setIsEditing] = useState(() => uae && window.location.pathname.endsWith("/edit"));
+  const invoice = isNew && doctype===DT.uaeBadDebt ? String(values.sales_invoice || "") : "";
+  const source = useDocList<{name:string; due_date?:string}>(DT.salesInvoice,{
+    fields:["name","due_date"],filters:[["company","=",session.company || ""],["name","=",invoice],["docstatus","=",1]],limit:1
+  }, invoice && session.company ? undefined : null);
+  const due = source.data?.[0];
+  useEffect(() => {
+    if (invoice && due?.name===invoice) seed({due_date:due.due_date});
+  },[invoice,due,seed]);
+  const group = doctype === DT.uaeVatGroup;
+  const scope = group ? "representative_company" : "company";
+  const authority = setup?.uae_licence_authority;
+  useEffect(() => {
+    if (!uae || !isNew || !session.company) return;
+    const patch: Record<string,unknown> = {[scope]:session.company};
+    if (group) patch.members = [{company:session.company, is_representative:1}];
+    if (doctype===DT.uaeRelatedParty) patch.party_type="Customer";
+    if (authority && (doctype===DT.esrFiling || doctype===DT.uboRegister)
+      && ["DED (Dubai)","ADGM","DIFC","RAKEZ","DMCC","JAFZA","Ministry of Economy","Other"].includes(authority))
+      patch.licence_authority = authority;
+    seed(patch);
+  }, [uae,isNew,scope,session.company,group,authority,doctype,seed]);
+  const writable = doctype !== DT.eInvoiceLog && canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
     && !Number(values.docstatus);
   const editing = writable && (isNew || isEditing);
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
 
-  const singular = doctype;
+  const singular = uae && getLang()==="ar" ? title : ({
+    [DT.ctFiling]:"Corporate Tax return", [DT.esrFiling]:"historical ESR filing",
+    [DT.uaeRelatedParty]:"related party", [DT.uaeVatGroup]:"VAT group",
+    [DT.uaeCustoms]:"customs declaration", [DT.uaeBadDebt]:"bad debt claim",
+    [DT.uaeCapitalGoods]:"capital goods adjustment",
+  } as Record<string,string>)[doctype] || (uae ? title : doctype);
   const displayTitle = (
     values.employee_name ||
     values.title ||
@@ -54,6 +88,10 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
     if (!editing || busy) return;
     try {
       const doc = await save();
+      if (uae && !isNew) {
+        setValues(doc);
+        await existing.mutate({message: doc}, false);
+      }
       setIsEditing(false);
       nav(`${doctype === "Item Price" ? "/item-prices" : routeBase}/${encodeURIComponent(String(doc.name))}`);
     } catch {
@@ -77,6 +115,16 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         actions={
           <>
             {!isNew && <DocHistory doctype={doctype} name={name} />}
+            {uae && !isNew && !editing && writable && !!spec?.is_submittable && spec.permissions?.submit && (
+              <button type="button" className="btn" disabled={submit.loading} onClick={async () => {
+                if (!window.confirm(getLang()==="ar" ? "تأكيد اعتماد السجل داخلياً؟ لن يُرسل إلى الهيئة." :
+                  "Submit this record in TaxMate? This locks the draft and does not send it to the authority.")) return;
+                try {
+                  await submit.call({doc:{doctype,name,modified:values.modified}});
+                  await existing.mutate();
+                } catch { /* The request error is displayed below. */ }
+              }}>{t("inv.submit")}</button>
+            )}
             {editing ? (
               <>
                 <button
@@ -92,7 +140,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
                 <button
                   type="button"
                   className="btn"
-                  disabled={busy}
+                  disabled={busy || (uae && !values[scope])}
                   onClick={() => void onSave()}
                 >
                   {busy ? t("soc.saving") : t("form.save")}
@@ -112,7 +160,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       >
         {!isNew && (
           <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-            <span className="ordno">{name}</span>
+            {(!uae || displayTitle!==name) && <span className="ordno">{name}</span>}
             {status && <Pill cls={statusClass(status)}>{status}</Pill>}
             {isActive && (
               <Pill cls={isActive === "Yes" ? "p-done" : "p-cxl"}>
@@ -124,7 +172,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
                 {isDisabled ? t("common.disabled") || "Disabled" : t("mop.enabled") || "Enabled"}
               </Pill>
             )}
-            {values.company ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
+            {values.company && (!uae || values.company!==displayTitle) ? <Pill cls="p-flat">{String(values.company)}</Pill> : null}
           </p>
         )}
       </PageHead>
@@ -132,10 +180,19 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       <DocTabShell
         doctype={doctype}
         name={isNew ? "" : name}
-        doc={values}
+        doc={uae ? {...values,__taxmateScope:scope} : values}
         disabled={busy || !editing}
-        onChange={editing ? setField : undefined}
+        onChange={editing ? (field,value) => {
+          if (uae && field===scope) return;
+          if (doctype===DT.uaeBadDebt && field==="sales_invoice" && value!==values.sales_invoice)
+            setField("due_date","");
+          if (doctype===DT.uaeRelatedParty && field==="party_type" && value!==values.party_type) setField("party","");
+          setField(field,value);
+        } : undefined}
       >
+        {doctype===DT.esrFiling && <p className="uae-note">{getLang()==="ar"?"للسنوات المنتهية في 31 ديسمبر 2022 أو قبل ذلك.":"For financial years ending on or before 31 December 2022."}</p>}
+        {source.error ? <ErrorBox error={source.error} /> : null}
+        {submit.error ? <ErrorBox error={submit.error} /> : null}
         {saveError ? <ErrorBox error={saveError} /> : null}
       </DocTabShell>
     </>

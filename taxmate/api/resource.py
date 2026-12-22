@@ -569,11 +569,17 @@ def _ensure_desk_price_list(doc: dict) -> dict:
 	return doc
 
 
+def _check_register_write(doctype: str) -> None:
+	if doctype in ("UAE Late Filing Notice", "UAE E-Invoice Log"):
+		frappe.throw(_("This register is maintained by the source workflow."), frappe.PermissionError)
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
 def insert(doc: str | dict | None = None):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_check_register_write(doc["doctype"])
 	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment":
@@ -588,6 +594,7 @@ def save(doc: str | dict):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_check_register_write(doc["doctype"])
 	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
@@ -623,6 +630,7 @@ def _assert_deletable(doctype: str, name: str) -> None:
 
 
 def _delete_one(doctype: str, name: str) -> None:
+	_check_register_write(doctype)
 	assert_allowed_doctype(doctype)
 	if not name:
 		frappe.throw(_("name is required"))
@@ -650,6 +658,7 @@ def bulk_delete(doctype: str, names: str | list | tuple | None = None):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
+	_check_register_write(doctype)
 	names = _parse(names) or []
 	if isinstance(names, str):
 		names = [names]

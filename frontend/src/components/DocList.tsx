@@ -52,6 +52,9 @@ export function statusClass(status?: string): string {
       "active",
       "paid",
       "completed",
+      "filed",
+      "cleared",
+      "compliant",
       "closed",
       "submitted",
       "approved",
@@ -104,6 +107,7 @@ function formatCell(col: ListColumn, row: Row): ReactNode {
   const raw = row[col.fieldname];
   if (raw == null || raw === "") return "—";
   if (
+    col.fieldname === "deadline_status" ||
     col.fieldname === "status" ||
     (col.fieldtype === "Select" && col.fieldname.toLowerCase().includes("status"))
   ) {
@@ -167,6 +171,8 @@ export function DocList({
   } = useListViewSpec(doctype);
 
   const customer = doctype === "Customer";
+  const scope = doctype === "UAE VAT Group" ? "representative_company" : doctype.startsWith("UAE ") ? "company" : "";
+  const company = scope ? session.company : "";
   const prefKey = JSON.stringify(["taxmate.quick.Customer", session.user, session.company]);
   const [savedQuick, setSavedQuick] = useState<{ key: string; fields: string[] }>();
   const allFields = useMemo(() => (spec ? [...spec.columns, ...(spec.extra_columns ?? [])] : []), [spec]);
@@ -182,8 +188,8 @@ export function DocList({
     }
   }, [spec, customer, prefKey, savedQuick]);
   const quickFields = useMemo(
-    () => (customer ? allFields.filter((f) => quick.includes(f.fieldname)) : spec?.standard_filters ?? []),
-    [customer, quick, allFields, spec]
+    () => (customer ? allFields.filter((f) => quick.includes(f.fieldname)) : (spec?.standard_filters ?? []).filter(f => !company || f.fieldname !== scope)),
+    [customer, quick, allFields, spec, company, scope]
   );
   const advanced = customer
     ? conditions(
@@ -205,6 +211,7 @@ export function DocList({
   const filtersStable = useMemo(() => {
     const f: FilterTuple[] = [];
     if (!spec) return f;
+    if (company) f.push([scope,"=",company]);
     if (orderedItem) {
       f.push(["docstatus", "=", 1], ["Sales Order Item", "item_code", "=", orderedItem]);
     }
@@ -245,7 +252,7 @@ export function DocList({
     }
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec, filterKey]);
+  }, [spec, filterKey, scope, company]);
 
   const orFilters = useMemo(() => (spec ? searchOrFilters(spec, q) : []), [spec, q]);
 
@@ -286,7 +293,7 @@ export function DocList({
   const draftDelete = useDraftDelete({
     doctype,
     onDone: refreshList,
-    enabled: customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable && !!spec?.permissions?.delete,
+    enabled: doctype === "UAE Late Filing Notice" ? false : customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable && !!spec?.permissions?.delete,
     mode,
     clearDeps: [q, page, filterKey, sortField, sortOrder],
   });

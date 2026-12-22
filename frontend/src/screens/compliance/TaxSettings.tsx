@@ -181,25 +181,20 @@ export default function TaxSettings() {
         }
       />
 
-      <p className="od-note" style={{ marginBottom: 16 }}>
-        {t("tax.siteWide")}
-      </p>
+      <p className="uae-asp-scope">{t("tax.siteWide")}</p>
 
       <Card title={t("tax.elsewhere")} bodyClass="cbody">
-        <ul className="od-note" style={{ margin: 0, paddingInlineStart: "1.2rem" }}>
+        <ul className="uae-asp-links">
           <li>
-            <Link to="/company">{t("tax.link.company")}</Link>
-            {" — "}
+            <Link to="/company?tab=uae">{t("tax.link.company")}</Link>
             {t("tax.link.companyHint")}
           </li>
           <li>
             <Link to="/item-tax-templates">{t("tax.link.itemTax")}</Link>
-            {" — "}
             {t("tax.link.itemTaxHint")}
           </li>
           <li>
             <Link to="/vat-201">{t("tax.link.vat201")}</Link>
-            {" — "}
             {t("tax.link.vat201Hint")}
           </li>
         </ul>

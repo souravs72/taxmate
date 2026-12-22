@@ -185,7 +185,10 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		)
 	]
 	permissions = {}
-	for action in ("create", "write", "delete", "print", "export"):
+	actions = ["create", "write", "delete", "print", "export"]
+	if doctype.startswith("UAE ") and meta.is_submittable:
+		actions.append("submit")
+	for action in actions:
 		allowed = frappe.has_permission(doctype, action)
 		permissions[action] = bool(allowed)
 	customer_tools = {}
