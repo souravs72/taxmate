@@ -129,6 +129,7 @@ class UAECTFilingLog(Document):
 		self.accounting_profit = result["accounting_profit"]
 		self.taxable_profit = result["taxable_profit"]
 		self.tax_payable = result["tax_payable"]
+		self.interest_addback = result["interest_addback"]
 		self.foreign_tax_paid = result["foreign_tax_paid"]
 		self.source_credit_cap = result["source_credit_cap"]
 		for row, limit in zip(self.credit_sources or [], result["credit_limits"], strict=True):

@@ -159,8 +159,11 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
-	"File": {"on_trash":"taxmate.uae.retention.protect_filing_evidence","validate":"taxmate.uae.retention.protect_filing_evidence"},
-	"GL Entry":{"before_insert":"taxmate.uae.filing.check_ct_period"},
+	"File": {
+		"on_trash": "taxmate.uae.retention.protect_filing_evidence",
+		"validate": "taxmate.uae.retention.protect_filing_evidence",
+	},
+	"GL Entry": {"before_insert": "taxmate.uae.filing.check_ct_period"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},
@@ -219,7 +222,6 @@ doc_events = {
 	"Mode of Payment": {
 		"validate": "taxmate.uae.validation.assign_master_company",
 	},
-
 	"Item": {
 		"before_validate": "taxmate.uae_vat.overrides.item.before_validate",
 		"validate": "taxmate.uae_vat.overrides.item.validate",
@@ -253,7 +255,10 @@ doc_events = {
 			"taxmate.uae_e_invoicing.overrides.sales_invoice.validate",
 			"taxmate.uae_corporate_tax.overrides.sales_invoice.validate",
 		],
-		"before_submit": "taxmate.uae_e_invoicing.overrides.sales_invoice.before_submit",
+		"before_submit": [
+			"taxmate.uae_vat.overrides.domestic_rcm.before_submit",
+			"taxmate.uae_e_invoicing.overrides.sales_invoice.before_submit",
+		],
 		"on_submit": "taxmate.uae_e_invoicing.overrides.sales_invoice.on_submit",
 		"before_cancel": [
 			"taxmate.uae_vat.overrides.sales_invoice.before_cancel",
@@ -267,7 +272,10 @@ doc_events = {
 			"taxmate.uae_e_invoicing.overrides.purchase_invoice.validate",
 			"taxmate.uae_corporate_tax.overrides.purchase_invoice.validate",
 		],
-		"before_submit": "taxmate.uae_e_invoicing.overrides.purchase_invoice.before_submit",
+		"before_submit": [
+			"taxmate.uae_vat.overrides.domestic_rcm.before_submit",
+			"taxmate.uae_e_invoicing.overrides.purchase_invoice.before_submit",
+		],
 		"on_submit": "taxmate.uae_e_invoicing.overrides.purchase_invoice.on_submit",
 		"before_cancel": [
 			"taxmate.uae_vat.overrides.purchase_invoice.before_cancel",

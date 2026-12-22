@@ -27,6 +27,7 @@ from taxmate.uae_corporate_tax.utils.eligibility import (
 	relief_period,
 	requires_top_up_review,
 )
+from taxmate.uae_corporate_tax.utils.specialist import NATURAL, check_scope, interest_addback
 
 
 def r2(value) -> float:
@@ -184,7 +185,36 @@ def compute_ct(
 	split = _absorb_unclassified_gl_income(split, revenue)
 	taxable = taxable_profit(profit, adjustments)
 
-	regime = "Standard"
+	scope = settings.get("ct_scope")
+	addback = 0.0
+	try:
+		check_scope(scope, getdate(period_start), getdate(period_end), revenue, review, elect_sbr, elect_qfzp)
+		if scope != NATURAL and review.get("business_turnover"):
+			raise ValueError("Only natural persons can use the personal business turnover schedule.")
+		if review.get("interest_test"):
+			if flt(review.get("net_interest")) > max(0, gl["expenses"]):
+				raise ValueError("Reconcile net interest to the period expenses before claiming a deduction.")
+			if (
+				scope != "Resident"
+				or elect_sbr
+				or elect_qfzp
+				or not (review.get("eligibility_reference") or "").strip()
+			):
+				raise ValueError(
+					"Use the general interest schedule only for reviewed standard resident companies."
+				)
+			addback = interest_addback(
+				getdate(period_start),
+				getdate(period_end),
+				flt(review.get("net_interest")),
+				flt(review.get("adjusted_ebitda")),
+			)
+		elif review.get("net_interest") or review.get("adjusted_ebitda"):
+			raise ValueError("Apply the interest test or clear the unused schedule amounts.")
+	except ValueError as exc:
+		frappe.throw(str(exc))
+	taxable = r2(taxable + addback)
+	regime = scope if scope and scope != "Resident" else "Standard"
 	tax = 0.0
 	sbr_ok = False
 	de_minimis_passed = de_minimis_ok(
@@ -237,7 +267,7 @@ def compute_ct(
 	else:
 		if elect_sbr:
 			sbr_ok = (
-				settings.get("ct_scope") == "Resident"
+				scope in ("Resident", NATURAL)
 				and not settings.get("large_mne")
 				and sbr_available(revenue, prior, period_end, threshold=sbr_threshold)
 			)
@@ -271,6 +301,7 @@ def compute_ct(
 		"accounting_profit": r2(profit),
 		"taxable_profit": r2(taxable),
 		"tax_payable": r2(tax),
+		"interest_addback": addback,
 		"foreign_tax_paid": paid,
 		"credit_limits": limits,
 		"source_credit_cap": r2(sum(limits)),

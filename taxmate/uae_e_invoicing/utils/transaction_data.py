@@ -507,7 +507,9 @@ class UAETransactionData:
 			gtin = self._gtin_by_item().get(row.item_code) if row.item_code else None
 			# N (margin scheme): VAT is due on the margin and must not be
 			# disclosed per line to the buyer
-			if category_code in ("Z", "E", "O", "AE", "N"):
+			if category_code == "AE":
+				tax_rate, tax_amount = Decimal("5"), Decimal("0")
+			elif category_code in ("Z", "E", "O", "N"):
 				tax_rate, tax_amount = Decimal("0"), Decimal("0")
 
 			lines.append(
@@ -1001,7 +1003,9 @@ class UAETransactionData:
 						)
 					)
 				rcm_type = template.get("uae_rcm_nature")
-				if category == "Reverse Charge" and not rcm_type:
+				if rcm_type and category != "Reverse Charge":
+					self.errors.append(_("Remove the reverse charge type from non-reverse-charge items."))
+				elif category == "Reverse Charge" and not rcm_type:
 					self.errors.append(
 						_("Row #{0}: Reverse charge type is required on Item Tax Template {1}.").format(
 							row.idx, row.item_tax_template

@@ -33,6 +33,13 @@
   "multinational",
   "dmtt_years",
   "ct_analysis",
+  "scope_confirmed",
+  "scope_reference",
+  "business_turnover",
+  "interest_test",
+  "net_interest",
+  "adjusted_ebitda",
+  "interest_addback",
   "specialist_required",
   "loss_relief",
   "tax_credit",
@@ -509,6 +516,65 @@
    "fieldtype": "Table",
    "options": "UAE CT Credit Source",
    "no_copy": 1
+  },
+  {
+   "fieldname": "scope_confirmed",
+   "label": "Separate tax ledger reconciled for natural person, UAE PE or direct property nexus",
+   "fieldtype": "Check",
+   "no_copy": 1,
+   "description": "Natural persons must consolidate all business activities and exclude wages, personal investments and qualifying real estate investment income. For non-resident entities include only income and expenses attributable to the selected UAE basis."
+  },
+  {
+   "fieldname": "scope_reference",
+   "label": "Attribution and business turnover workpaper reference",
+   "fieldtype": "Data",
+   "no_copy": 1,
+   "depends_on": "eval:doc.scope_confirmed"
+  },
+  {
+   "fieldname": "interest_test",
+   "label": "Apply general interest limit for ordinary resident company, no prior balances",
+   "fieldtype": "Check",
+   "no_copy": 1,
+   "description": "Exclude ineligible interest first. Do not enter the resulting disallowance again as a manual adjustment."
+  },
+  {
+   "fieldname": "net_interest",
+   "label": "Current eligible net interest before limitation (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "options": "AED",
+   "precision": "2",
+   "depends_on": "eval:doc.interest_test"
+  },
+  {
+   "fieldname": "adjusted_ebitda",
+   "label": "Adjusted tax EBITDA per reviewed schedule (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "options": "AED",
+   "precision": "2",
+   "depends_on": "eval:doc.interest_test"
+  },
+  {
+   "fieldname": "interest_addback",
+   "label": "Interest disallowed and carried forward (AED)",
+   "fieldtype": "Currency",
+   "no_copy": 1,
+   "options": "AED",
+   "precision": "2",
+   "depends_on": "eval:doc.interest_test",
+   "read_only": 1
+  },
+  {
+   "fieldname": "business_turnover",
+   "label": "Natural person total business turnover across all activities (AED)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "no_copy": 1,
+   "depends_on": "eval:doc.scope_confirmed",
+   "description": "Reconcile gross business turnover to the complete calendar-year ledger. Exclude wages and qualifying personal and real estate investments."
   }
  ],
  "index_web_pages_for_search": 0,

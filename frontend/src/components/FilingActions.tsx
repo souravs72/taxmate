@@ -23,6 +23,8 @@ export type FilingState = {
   include_group_members?: number;
   annual_method?: string;
   multinational?: number;
+  scope_confirmed?: number;
+  interest_test?: number;
   prepared_by?: string;
   reviewed_by?: string;
   authority_reference?: string;
@@ -51,6 +53,8 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
     if (key === "correction_authorization") return !draft;
     if (key === "correction_reason") return !!doc.amended_from;
     if (key === "elimination_reference") return !!doc.include_group_members;
+    if (key === "scope_reference" || key === "business_turnover") return !!Number(values.scope_confirmed);
+    if (key === "net_interest" || key === "adjusted_ebitda") return !!Number(values.interest_test);
     if (key === "dmtt_years") return !!Number(values.multinational);
     if (key.startsWith("qfzp_")) return !!doc.elect_qfzp;
     if (key.startsWith("annual_") && key !== "annual_method") {
@@ -64,13 +68,18 @@ export function FilingActions({ doctype, doc, reload, dirty }: {
     .filter(field => (draft || field.allow_on_submit) && relevant(field.fieldname) && [
       "eligibility_reference", "history_verified", "prior_revenue", "qfzp_review", "qfzp_total",
       "loss_available", "multinational", "dmtt_years",
+      "scope_confirmed", "scope_reference", "business_turnover", "interest_test", "net_interest", "adjusted_ebitda",
       "ct_analysis", "specialist_required", "qfzp_nonqualifying", "qfzp_taxable", "loss_relief", "tax_credit", "elimination_reference",
       "input_review", "input_confirmed", "annual_method", "annual_end", "annual_eligible", "annual_ineligible",
       "annual_residual", "annual_claimed", "annual_actual", "annual_special", "annual_adjustment",
       "correction_reason", "correction_authorization", "authority_reference", "authority_date", "settlement_date", "settlement_reference",
     ].includes(field.fieldname));
   function change(key: string, value: unknown) {
-    setChanges(previous => ({ ...previous, [key]: value }));
+    setChanges(previous => ({
+      ...previous, [key]: value,
+      ...(key === "interest_test" && !Number(value) ? { net_interest: 0, adjusted_ebitda: 0 } : {}),
+      ...(key === "scope_confirmed" && !Number(value) ? { scope_reference: "", business_turnover: 0 } : {}),
+    }));
   }
   const busy = updated || save.loading || act.loading || review.loading || dirty || !doc.modified;
   const canApprove = canSubmitSales(session.roles);

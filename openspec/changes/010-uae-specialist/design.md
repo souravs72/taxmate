@@ -1,0 +1,1 @@
+Use pure date and amount rules, Frappe document validation and snapshots. Support full calendar year natural persons and ring-fenced nonresident juridical person books. Keep unsupported classifications and incomplete schedules out of ordinary computation. Bind domestic VAT rules to item templates on both invoice types.

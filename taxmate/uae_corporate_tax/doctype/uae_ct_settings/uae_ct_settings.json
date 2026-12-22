@@ -163,8 +163,8 @@
    "fieldname": "ct_scope",
    "fieldtype": "Select",
    "label": "Taxpayer classification",
-   "options": "\nResident\nNon-resident\nSpecialist review required",
-   "description": "Select specialist review for groups, exemptions, natural persons or special regimes outside the standard worksheet."
+   "options": "\nResident\nNon-resident\nSpecialist review required\nResident natural person\nNon-resident juridical person - UAE PE\nNon-resident juridical person - UAE property nexus",
+   "description": "Use separate reconciled books for each supported specialist case. Generic non-resident, groups, exemptions and investment fund interests require separate review."
   },
   {
    "fieldname": "large_mne",

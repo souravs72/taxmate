@@ -70,6 +70,8 @@ def _worksheet_csv(doc) -> str:
 	writer.writerow(["Period End", doc.period_end])
 	writer.writerow(["Due Date", doc.filing_due_date])
 	writer.writerow(["Regime", doc.regime])
+	if doc.get("scope_reference"):
+		writer.writerow(["Attribution workpaper", "Ref " + doc.scope_reference])
 	writer.writerow(["Prepared by", doc.prepared_by])
 	writer.writerow(["Reviewed by", doc.reviewed_by])
 	writer.writerow(["Reviewed on", doc.reviewed_on])
@@ -79,6 +81,10 @@ def _worksheet_csv(doc) -> str:
 		("Revenue", "revenue"),
 		("Expenses", "expenses"),
 		("Accounting profit", "accounting_profit"),
+		("Natural person business turnover", "business_turnover"),
+		("Net interest expenditure", "net_interest"),
+		("Adjusted EBITDA", "adjusted_ebitda"),
+		("Interest disallowed", "interest_addback"),
 		("Taxable profit", "taxable_profit"),
 		("Verified available losses", "loss_available"),
 		("Creditable foreign tax paid", "foreign_tax_paid"),

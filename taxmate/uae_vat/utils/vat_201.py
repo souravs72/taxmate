@@ -669,7 +669,7 @@ def _reverse_charge_output(filters: dict) -> dict[str, float]:
 	amount = (
 		frappe.db.sql(
 			"""
-			select sum(base_total)
+			select sum(base_net_total)
 			from `tabPurchase Invoice`
 			where docstatus = 1 and reverse_charge = 'Y' and name not in %(outside_purchases)s
 				and company = %(company)s
@@ -682,7 +682,7 @@ def _reverse_charge_output(filters: dict) -> dict[str, float]:
 	vat_amount = (
 		frappe.db.sql(
 			"""
-			select sum(gl.debit)
+			select sum(case when p.is_return=1 then -abs(gl.debit) else gl.debit end)
 			from `tabPurchase Invoice` p
 			inner join `tabGL Entry` gl on gl.voucher_no = p.name
 			where
@@ -705,7 +705,7 @@ def _reverse_charge_recoverable_input(filters: dict) -> dict[str, float]:
 	amount = (
 		frappe.db.sql(
 			"""
-			select sum(base_total)
+			select sum(base_net_total)
 			from `tabPurchase Invoice`
 			where docstatus = 1 and reverse_charge = 'Y' and name not in %(outside_purchases)s
 				and recoverable_reverse_charge > 0
@@ -719,7 +719,7 @@ def _reverse_charge_recoverable_input(filters: dict) -> dict[str, float]:
 	vat_amount = (
 		frappe.db.sql(
 			"""
-			select sum(gl.debit * p.recoverable_reverse_charge / 100)
+			select sum((case when p.is_return=1 then -abs(gl.debit) else gl.debit end) * p.recoverable_reverse_charge / 100)
 			from `tabPurchase Invoice` p
 			inner join `tabGL Entry` gl on gl.voucher_no = p.name
 			where
