@@ -159,6 +159,7 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"Flow Session": {"after_insert": "taxmate.api.client_support.bind_support_session"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},
@@ -331,6 +332,7 @@ scheduler_events = {
 # ERPNext's UAE regional ledger sees this invoice's company when it
 # chooses the VAT credit. Setting the flag earlier is cleared before then.
 extend_doctype_class = {
+	"Flow Session": "taxmate.api.client_support.TaxMateFlowSession",
 	"Purchase Invoice": "taxmate.uae_vat.overrides.purchase_invoice.PurchaseInvoiceReverseCharge",
 	"Sales Invoice": "taxmate.uae_vat.overrides.sales_invoice.SalesInvoiceMappedTaxes",
 }
@@ -419,3 +421,5 @@ on_session_creation = ["taxmate.utils.company.restore_active_company"]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
+flow_agents = ["taxmate.api.client_support.agents"]

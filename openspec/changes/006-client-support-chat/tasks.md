@@ -1,0 +1,4 @@
+- Restore the dashboard and remove the close-only action.
+- Add an embedded chat launcher across the app and keep the current form mounted.
+- Connect screen and attachment reading, company search, invoice evidence and close checks.
+- Verify live chat, navigation, form continuity, record figures and company isolation.

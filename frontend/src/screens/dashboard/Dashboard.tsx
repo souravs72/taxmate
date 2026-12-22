@@ -1,5 +1,7 @@
+import { useState } from "react";
+import DashboardLoading from "./DashboardLoading";
 /**
- * Owner dashboard — design approved 21 Sep 2026 (claude/dashboard-scope.md).
+ * Owner dashboard for the active company.
  *
  * One server call (taxmate.api.owner_dashboard.get_owner_dashboard) carries
  * every figure. This screen only presents: the three views (Growth / Report /
@@ -11,8 +13,8 @@
  * never drawn as zero, because a zero on a dashboard reads as a real figure.
  */
 
-import { useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowUpRight, Plus } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { METHOD } from "../../lib/frappe";
@@ -20,18 +22,25 @@ import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { getLocale } from "../../lib/i18n";
 import { t } from "../../i18n/strings";
-import { Card, Empty, ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
-import { SplitBar, TrendChart, whole } from "../../components/charts";
+import { Card, Empty, ErrorBox, PageHead, Pill } from "../../components/ui";
+import { SplitBar, whole } from "../../components/charts";
 import AccountantDashboard from "./AccountantDashboard";
 import ClientsDashboard from "./ClientsDashboard";
 import { DashSwitch, useDashMode } from "./DashSwitch";
 import "./dashboard.css";
+import "./financial.css";
+import "./owner.css";
+import Performance from "./Performance";
+import { cashAfterBills, closingBalances, margin, orderedAccounts } from "./financial";
+import { canWrite } from "../../lib/roles";
 
 /* ── Payload ─────────────────────────────────────────────────────────── */
 
 type Flow = { value: number; count: number; prev: number; prev_count: number; by_month: number[] };
-type Ageing = { total: number; overdue: number; buckets: number[] };
+type Ageing = { total: number; overdue: number; due_soon?: number; buckets: number[] };
 type Filing = {
+  filed?: boolean;
+  currency?: string | null;
   name: string; kind?: "vat" | "ct"; period_start?: string | null; period_end?: string | null;
   due_date: string; days: number | null; status?: string; amount: number;
 };
@@ -49,8 +58,7 @@ type Payload = {
     revenue_by_month: number[]; expenses_by_month: number[];
   };
   flows: { invoiced: Flow | null; bills: Flow | null; received: Flow | null; paid: Flow | null };
-  bank: null | { total: number; accounts: { name: string; label: string; balance: number }[]; company_wide: boolean };
-  vat: null | (Filing & { company_wide: boolean });
+  bank: null | { total: number; movement?: number[]; accounts: { name: string; label: string; balance: number; type?: "Bank" | "Cash" }[]; company_wide: boolean };
   ageing: { receivable: Ageing | null; payable: Ageing | null };
   budget: null | { rows: { account: string; label: string; budget: number; actual: number }[]; total_budget: number; total_actual: number };
   top_customers: { name: string; label: string; value: number }[];
@@ -58,23 +66,22 @@ type Payload = {
   overdue_invoices: { name: string; party: string; amount: number; currency?: string; due_date: string; days: number }[];
   bills_due: { name: string; party: string; amount: number; currency?: string; due_date: string; days: number }[];
   deadlines: Filing[];
-  readiness: null | { done: number; total: number; missing: string[] };
 };
 
 type Period = "month" | "quarter" | "year";
 type View = "growth" | "report" | "margin";
 const PERIODS: Period[] = ["month", "quarter", "year"];
+const DEFAULT_PERIOD: Period = "month";
 const VIEWS: View[] = ["growth", "report", "margin"];
 
 /* ── Colours (tokens; see dashboard.css) ─────────────────────────────── */
 
 const C = {
-  rev: "var(--c-confirmed)",      /* brand blue — invoiced/revenue */
-  exp: "var(--c-draft)",          /* amber — bills/expenses */
-  profit: "var(--c-billed)",      /* green — net profit */
-  cashIn: "var(--c-delivered)",   /* teal — cash received */
-  opex: "var(--c-draft)",         /* amber (same family as expenses) */
-  age: ["var(--od-age-0)", "var(--od-age-1)", "var(--od-age-2)", "var(--od-age-3)", "var(--od-age-4)"],
+  rev: "var(--fin-revenue)",
+  exp: "var(--fin-expense)",
+  profit: "var(--fin-line)",
+  cashIn: "var(--fin-income)",
+  age: [0, 1, 2, 3, 4].map(i => `var(--ca-age-${i})`),
 };
 
 /* ── Small helpers ───────────────────────────────────────────────────── */
@@ -94,11 +101,6 @@ function pctText(n: number): string {
 function deltaText(d: number | null): string {
   if (d == null) return "—";
   return `${d >= 0 ? "↑" : "↓"} ${pctText(Math.abs(d))}`;
-}
-
-function monthLabel(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString(getLocale(), { month: "short" });
 }
 
 function periodLabel(p: Payload["period"]): string {
@@ -125,28 +127,13 @@ function daysText(days: number | null): string {
   return t("dash.dueIn").replace("{n}", String(days));
 }
 
-/** One line the owner can act on. Uses only figures already on the payload. */
-function ownerFinding(d: Payload, cur: string): string | null {
-  const vat = d.vat;
-  if (vat && vat.days != null && vat.days <= 14) {
-    if (vat.days < 0) return fill(t("dash.daysOverdue"), { n: -vat.days });
-    if (vat.days === 0) return t("dash.dueToday");
-    return fill(t("od.exec.vat"), { n: vat.days });
-  }
-  const overdue = d.ageing.receivable?.overdue ?? 0;
-  if (overdue > 0) return `${cur} ${whole(overdue)} · ${t("od.overdue")}`;
-  if (d.bills_due.length > 0) return t("od.billsDue");
-  return null;
-}
-
-/* ── Screen ──────────────────────────────────────────────────────────── */
-
 /** Home screen: the owner, the accountant, or the all-clients view (see DashSwitch). */
 export default function Dashboard() {
   const mode = useDashMode();
-  if (!mode) return <Loading />;
+  const session = useSession();
+  if (!mode) return <div className="odash"><DashboardLoading /></div>;
   if (mode === "clients") return <ClientsDashboard />;
-  return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard />;
+  return mode === "accountant" ? <AccountantDashboard key={JSON.stringify([session.user, session.company])} /> : <OwnerDashboard key={JSON.stringify([session.user, session.company])} />;
 }
 
 function OwnerDashboard() {
@@ -154,7 +141,7 @@ function OwnerDashboard() {
   const session = useSession();
   const [params, setParams] = useSearchParams();
 
-  const period = (PERIODS.includes(params.get("period") as Period) ? params.get("period") : "month") as Period;
+  const period = PERIODS.find(key => key === params.get("period")) ?? DEFAULT_PERIOD;
   const view = (VIEWS.includes(params.get("view") as View) ? params.get("view") : "growth") as View;
   const costCenter = params.get("cc") ?? "";
 
@@ -168,360 +155,283 @@ function OwnerDashboard() {
   const res = useFrappeGetCall<{ message: Payload }>(
     METHOD.ownerDashboard,
     { period, cost_center: costCenter || undefined },
-    session.user ? `owner-dashboard-${period}-${costCenter}` : null,
+    session.user ? JSON.stringify(["owner-dashboard", session.user, session.company, period, costCenter]) : null,
     { keepPreviousData: true },
   );
   const d = res.data?.message;
   const cur = d?.currency || session.currency || "";
   const headTitle = d?.company || session.company || t("nav.dashboard");
-  const headSub = d
-    ? (ownerFinding(d, cur) || periodLabel(d.period))
-    : "\u00a0";
+  const pending = !!d && (d.period.key !== period || (d.cost_center ?? "") !== costCenter);
+  const sections = ["overview", "cash", "openItems", "rankings"] as const;
+  const section = sections.find(key => key === params.get("section")) ?? "overview";
+  const showPeriod = section === "overview" || section === "rankings";
+  const chooseSection = (value: string) => setParam("section", value, "overview");
 
   return (
-    <div className="odash">
-      <PageHead
-        title={headTitle}
-        sub={headSub}
-        /* The role switch changes what you are looking at, not what you are
-           doing: on a phone it stays under the title instead of taking a whole
-           row of the action bar. Unchanged on a desktop. */
-        viewControls={<DashSwitch />}
-        actions={
-          <>
-            <span className="dash-acts-sec">
-              <button type="button" className="btn ghost" onClick={() => nav("/payments/new")}>{t("hub.receive")}</button>
-              <button type="button" className="btn ghost" onClick={() => nav("/purchase-invoices/new")}>{t("od.newBill")}</button>
-            </span>
-            <span className="dash-acts-pri">
-              <button type="button" className="btn" onClick={() => nav("/invoices/new")}>{t("hub.newSale")}</button>
-            </span>
-          </>
-        }
+    <div className="odash odash-owner">
+      <PageHead title={t("owner.overview")} sub={headTitle} viewControls={<DashSwitch />}
+        actions={canWrite(session) && <>
+          <button type="button" className="btn ghost" onClick={() => nav("/payments/new")}>{t("hub.receive")}</button>
+          <button type="button" className="btn ghost" onClick={() => nav("/purchase-invoices/new")}>{t("od.newBill")}</button>
+          <button type="button" className="btn ca-primary" onClick={() => nav("/invoices/new")}><Plus size={16} aria-hidden />{t("hub.newSale")}</button>
+        </>}
       />
-
-      <div className="card od-filters">
-        <div className="od-fgroup">
-          <span className="od-flabel">{t("od.period")}</span>
-          <div className="seg" role="group" aria-label={t("od.period")}>
-            {PERIODS.map((p) => (
-              <button key={p} type="button" aria-pressed={period === p} onClick={() => setParam("period", p, "month")}>
-                {t(`od.p.${p}`)}
-              </button>
-            ))}
-          </div>
-          {d && <span className="od-plabel">{periodLabel(d.period)}</span>}
-        </div>
-        {(d?.cost_centers.length ?? 0) > 0 && (
-          <div className="od-fgroup">
-            <label className="od-flabel" htmlFor="od-cc">{t("od.costCenter")}</label>
-            <select id="od-cc" className="ctl" value={costCenter} onChange={(e) => setParam("cc", e.target.value, "")}>
-              <option value="">{t("od.allCc")}</option>
-              {d!.cost_centers.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
+      <div className="ca-workspace" aria-busy={res.isValidating}>
+        <nav className="ca-nav" aria-label={t("owner.overview")}>
+          {sections.map(key => (
+            <button type="button" key={key} aria-current={section === key ? "page" : undefined}
+              onClick={() => chooseSection(key)}>{t(`owner.tab.${key}`)}</button>
+          ))}
+          <select className="ca-view-select" aria-label={t("owner.overview")} value={section}
+            onChange={event => chooseSection(event.target.value)}>
+            {sections.map(key => <option key={key} value={key}>{t(`owner.tab.${key}`)}</option>)}
+          </select>
+          {showPeriod ? <div className="owner-filters">
+            {d && d.cost_centers.length > 0 && (
+              <select id="od-cc" aria-label={t("od.costCenter")} value={costCenter} onChange={e => setParam("cc", e.target.value, "")}>
+                <option value="">{t("od.allCc")}</option>
+                {d.cost_centers.map(c => <option key={c.name} value={c.name}>{c.label}</option>)}
+              </select>
+            )}
+            <select aria-label={t("od.period")} value={period} onChange={e => setParam("period", e.target.value, DEFAULT_PERIOD)}>
+              {PERIODS.map(p => <option key={p} value={p}>{t(`od.p.${p}`)}</option>)}
             </select>
-          </div>
-        )}
-        <div className="od-fgroup od-push">
-          <span className="od-flabel">{t("od.view")}</span>
-          <div className="seg" role="group" aria-label={t("od.view")}>
-            {VIEWS.map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setParam("view", v, "growth")}>
-                {t(`od.v.${v}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
-      {!d && res.isLoading && <Loading />}
-      {d && <Body d={d} view={view} cur={cur} busy={res.isValidating} />}
-    </div>
-  );
-}
-
-/* ── Body ────────────────────────────────────────────────────────────── */
-
-function Body({ d, view, cur, busy }: { d: Payload; view: View; cur: string; busy: boolean }) {
-  const nav = useNavigate();
-  const months = d.months.map(monthLabel);
-  const nMonths = d.period.key === "month" ? 1 : d.period.key === "quarter" ? monthsInQuarterToDate(d.period) : 12;
-  const highlight = d.period.key === "year" ? [] : Array.from({ length: nMonths }, (_, i) => 11 - (nMonths - 1) + i);
-  const scoped = !!d.cost_center;
-
-  return (
-    <div className={`od-body${busy ? " od-busy" : ""}`}>
-      <div className="od-hero">
-        <ProfitCard d={d} view={view} cur={cur} />
-        <BankCard d={d} cur={cur} scoped={scoped} />
-        <VatCard d={d} cur={cur} scoped={scoped} />
-      </div>
-
-      <FlowTiles d={d} view={view} cur={cur} />
-
-      <div className="od-row od-row-2-1">
-        <PnlCard d={d} view={view} cur={cur} months={months} highlight={highlight} />
-        <CashCard d={d} cur={cur} months={months} highlight={highlight} />
-      </div>
-
-      <div className="od-row od-row-1-1">
-        <AgeCard title={t("od.ar")} data={d.ageing.receivable} cur={cur} link={t("od.viewAr")} onLink={() => nav("/receivables")} />
-        <AgeCard title={t("od.ap")} data={d.ageing.payable} cur={cur} link={t("od.viewAp")} onLink={() => nav("/payables")} />
-      </div>
-
-      <div className={`od-row ${d.budget ? "od-row-3" : "od-row-1-1"}`}>
-        {d.budget && <BudgetCard budget={d.budget} cur={cur} />}
-        <ShareCard
-          title={t("od.topCust")}
-          rows={d.top_customers.map((r) => ({ key: r.name, label: r.label, value: r.value }))}
-          total={d.pnl?.revenue ?? d.flows.invoiced?.value ?? 0}
-          of={t("od.ofRevenue")} colour={C.rev} cur={cur}
-        />
-        <ShareCard
-          title={t("od.topExp")}
-          rows={d.top_expenses.map((r) => ({ key: r.account, label: r.label, value: r.value }))}
-          total={d.pnl?.expenses ?? 0}
-          of={t("od.ofExpenses")} colour={C.exp} cur={cur}
-        />
-      </div>
-
-      <div className="od-row od-row-1-1">
-        <Card title={t("od.overdueInv")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/receivables")}>{t("dash.viewAll")}</button>}>
-          {d.overdue_invoices.length === 0 ? <Empty label={t("od.noOverdue")} /> : d.overdue_invoices.map((r) => (
-            <button type="button" key={r.name} className="qrow" onClick={() => nav(`/invoices/${encodeURIComponent(r.name)}`)}>
-              <span>
-                <span className="qtitle">{r.name}</span>
-                <span className="qsub">{r.party}</span>
-              </span>
-              <span className="qmeta">
-                <Pill cls={r.days > 60 ? "p-overdue" : r.days > 30 ? "p-warn" : "p-open"}>{r.days === 1 ? t("od.dayLate") : fill(t("od.daysLate"), { n: r.days })}</Pill>
-                <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
-              </span>
-            </button>
-          ))}
-        </Card>
-        <Card title={t("od.billsDue")} hint={<button type="button" className="btn quiet sm" onClick={() => nav("/payables")}>{t("dash.viewAll")}</button>}>
-          {d.bills_due.length === 0 ? <Empty label={t("od.noBills")} /> : d.bills_due.map((r) => (
-            <button type="button" key={r.name} className="qrow" onClick={() => nav(`/purchase-invoices/${encodeURIComponent(r.name)}`)}>
-              <span>
-                <span className="qtitle">{r.name}</span>
-                <span className="qsub">{r.party}</span>
-              </span>
-              <span className="qmeta">
-                <Pill cls={r.days <= 1 ? "p-warn" : "p-open"}>{daysText(r.days)}</Pill>
-                <span className="qamt">{r.currency && r.currency !== cur ? `${r.currency} ` : ""}{money(r.amount)}</span>
-              </span>
-            </button>
-          ))}
-        </Card>
-      </div>
-
-      <ComplianceStrip d={d} cur={cur} />
-    </div>
-  );
-}
-
-/** Months of the current quarter that have started (1–3). */
-function monthsInQuarterToDate(p: Payload["period"]): number {
-  const s = new Date(`${p.start}T00:00:00`), e = new Date(`${p.end}T00:00:00`);
-  return (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth() + 1;
-}
-
-/* ── Hero row ────────────────────────────────────────────────────────── */
-
-function ProfitCard({ d, view, cur }: { d: Payload; view: View; cur: string }) {
-  const p = d.pnl;
-  if (!p) {
-    return (
-      <section className="card od-pad">
-        <span className="od-k">{t("od.np")}</span>
-        <p className="od-note">{t("od.noLedger")}</p>
-      </section>
-    );
-  }
-  const np = p.revenue - p.expenses;
-  const npPrev = p.prev.revenue - p.prev.expenses;
-  const nm = p.revenue ? (np / p.revenue) * 100 : 0;
-  const nmPrev = p.prev.revenue ? (npPrev / p.prev.revenue) * 100 : 0;
-  const gm = p.revenue ? ((p.revenue - p.cogs) / p.revenue) * 100 : 0;
-  const dNp = change(np, npPrev);
-  const pts = nm - nmPrev;
-
-  return (
-    <section className="card od-pad od-profit">
-      <div className="od-profit-top">
-        <div>
-          <span className="od-k">{t("od.np")}</span>
-          <div className="od-big"><span className="cur">{cur}</span>{whole(np)}</div>
-        </div>
-        {view === "growth" && (
-          <div className="od-side">
-            <div className="od-chips">
-              <span className={`od-chip ${dNp == null ? "" : dNp >= 0 ? "up" : "down"}`}>{deltaText(dNp)}</span>
-              {p.revenue > 0 && <span className="od-chip">{pctText(nm)} {t("od.netMargin")}</span>}
-            </div>
-            <span className="od-muted">{fill(t("od.vsPrev"), { v: `${cur} ${whole(npPrev)}` })}</span>
-          </div>
-        )}
-        {view === "margin" && (
-          <div className="od-side">
-            <span className="od-big2">{pctText(nm)}</span>
-            <span className="od-muted">{t("od.netMargin")} · {pts >= 0 ? "+" : "−"}{fill(t("od.pts"), { n: pctText(Math.abs(pts)).replace("%", "") })}</span>
-            <span className="od-muted">{t("od.grossMargin")} {pctText(gm)}</span>
-          </div>
-        )}
-        {view === "report" && (
-          <div className="od-side">
-            <span className="od-muted">{t("od.revenue")} <b>{cur} {whole(p.revenue)}</b></span>
-            <span className="od-muted">{t("od.expenses")} <b>{cur} {whole(p.expenses)}</b></span>
-          </div>
-        )}
-      </div>
-      {p.revenue > 0 && (() => {
-        const cogsAmt = Math.abs(p.cogs);
-        const opexAmt = Math.max(0, Math.abs(p.expenses) - cogsAmt);
-        const profitAmt = Math.max(0, np);
-        const parts: [string, number, string][] = [
-          [t("od.cogs"), cogsAmt, C.exp],
-          [t("od.opex"), opexAmt, C.opex],
-          [t("od.np"), profitAmt, C.profit],
-        ];
-        return (
-          <div className="od-split">
-            <span className="od-k">{t("od.split")}</span>
-            <SplitBar
-              ariaLabel={t("od.split")}
-              segments={parts.map(([label, value, colour]) => ({ label, value, colour }))}
-            />
-            <div className="od-legend3">
-              {parts.map(([label, v, colour]) => (
-                <div key={label}>
-                  <i className="sw" style={{ background: colour }} />
-                  <span>
-                    <span className="od-muted">{label}</span>
-                    <b className="num">{pctText((v / p.revenue) * 100)} · {whole(v)}</b>
-                  </span>
+          </div> : d && <time dateTime={d.today}>{date(d.today)}</time>}
+        </nav>
+        {pending && <div className="owner-live" role="status">{t(res.error ? "owner.previousSelection" : "owner.updating")}</div>}
+        {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
+        {!d && res.isLoading && <DashboardLoading />}
+        {d && section === "overview" && (
+          <div className="owner-overview">
+            <section className="owner-panel owner-statement">
+              <div className="owner-panel-header">
+                <div>
+                  <h2>{t("owner.performance")} <small>· {cur}</small></h2>
+                  <p>{periodLabel(d.period)}{d.cost_center && ` · ${d.cost_centers.find(c => c.name === d.cost_center)?.label ?? d.cost_center}`}</p>
                 </div>
-              ))}
-            </div>
+                <div className="owner-views" role="group" aria-label={t("od.view")}>
+                  {VIEWS.map(v => (
+                    <button key={v} type="button" aria-pressed={v === view} onClick={() => setParam("view", v, "growth")}>{t(`od.v.${v}`)}</button>
+                  ))}
+                </div>
+              </div>
+              <ProfitCard d={d} />
+              <PnlCard d={d} view={view} cur={cur} />
+            </section>
+            <LiquidityPanel d={d} cur={cur} onOpen={() => chooseSection("cash")} />
+            <OpenDocuments d={d} cur={cur} />
+            <FilingPanel d={d} cur={cur} />
           </div>
-        );
-      })()}
+        )}
+        {d && section === "cash" && <div className="owner-overview">
+          <CashCard d={d} cur={cur} />
+          <BankCard d={d} cur={cur} scoped={!!d.cost_center} />
+        </div>}
+        {d && section === "openItems" && <div className="od-row od-row-1-1">
+          <AgeCard title={t("ar.title")} data={d.ageing.receivable} cur={cur} link={t("od.viewAr")} onLink={() => nav("/receivables")} />
+          <AgeCard title={t("ap.title")} data={d.ageing.payable} cur={cur} link={t("od.viewAp")} onLink={() => nav("/payables")} />
+          <OpenDocuments d={d} cur={cur} />
+          <OpenDocuments d={d} cur={cur} bills />
+        </div>}
+        {d && section === "rankings" && <>
+          <div className="od-row od-row-1-1">
+            <RankingPanel
+              title={t("od.topCust")}
+              rows={d.top_customers.map(r => ({ key: r.name, label: r.label, value: r.value }))}
+              colour={C.rev} cur={cur} period={periodLabel(d.period)} base="/customers"
+            />
+            <RankingPanel
+              title={t("od.topExp")}
+              rows={d.top_expenses.map(r => ({ key: r.account, label: r.label, value: r.value }))}
+              colour={C.exp} cur={cur} period={periodLabel(d.period)} base="/accounts"
+            />
+          </div>
+          {d.budget && <BudgetCard budget={d.budget} cur={cur} />}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+function OpenDocuments({ d, cur, bills = false }: { d: Payload; cur: string; bills?: boolean }) {
+  const items = bills ? d.bills_due : d.overdue_invoices;
+  const ageing = bills ? d.ageing.payable : d.ageing.receivable;
+  const amount = bills ? ageing?.due_soon : ageing?.overdue;
+  return (
+    <section className="owner-panel owner-documents">
+      <div className="owner-panel-header">
+        <div>
+          <h2>{t(bills ? "fin.dueNext7" : "fin.oldestInvoices")}</h2>
+          {amount != null && <p>{t(bills ? "od.total" : "cd.col.receivables")} · {cur} {money(amount)}</p>}
+        </div>
+        <Link className="ca-link" to={bills ? "/payables" : "/receivables"}>{t("dash.viewAll")} <ArrowUpRight size={15} aria-hidden /></Link>
+      </div>
+      {!ageing ? <Empty label={t("fin.ageUnavailable")} /> : !items.length ? <Empty label={t(bills ? "od.noBills" : "od.noOverdue")} /> : (
+        <ul className="owner-records">
+          {items.map(r => (
+            <li key={r.name}>
+              <Link to={`${bills ? "/purchase-invoices" : "/invoices"}/${encodeURIComponent(r.name)}`}>
+                <span>{r.party}<small>{r.name} · {date(r.due_date)}</small></span>
+                <span className="owner-record-value">
+                  <bdi dir="ltr">{r.currency || cur} {money(r.amount)}</bdi>
+                  <small className={bills ? undefined : "owner-negative"}>{bills ? daysText(r.days) : r.days === 1 ? t("od.dayLate") : fill(t("od.daysLate"), { n: r.days })}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+function CashHistory({ cash, movement, months }: { cash: number; movement: number[]; months: string[] }) {
+  const [index, setIndex] = useState<number | null>(null);
+  const balances = closingBalances(cash, movement);
+  const selected = index ?? balances.length - 1;
+  const low = Math.min(0, ...balances);
+  const high = Math.max(0, ...balances);
+  const points = balances.map((value, i) => [
+    (i * 360) / (balances.length - 1),
+    96 - ((value - low) * 88) / (high - low || 1),
+  ]);
+  const path = points.map(([x,y]) => `${x},${y}`).join(" ");
+  const label = (key: string) => new Date(key + "-01T00:00:00").toLocaleDateString(getLocale(), { month: "short", year: "numeric" });
+  const reading = label(months[selected]) + " · " + money(balances[selected]);
+  return (
+    <figure className="owner-history">
+      <div className="owner-plot" dir="ltr" onMouseLeave={() => setIndex(null)}>
+        <svg viewBox="0 0 360 104" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="owner-cash-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="var(--fin-mint)" stopOpacity=".32" />
+              <stop offset="1" stopColor="var(--fin-mint)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points={`0,104 ${path} 360,104`} fill="url(#owner-cash-fill)" />
+          <polyline points={path} fill="none" stroke="var(--fin-mint)" strokeWidth="2.5" strokeLinejoin="round" />
+          {points.map(([x,y], i) => <circle key={months[i]} cx={x} cy={y} r={i === selected ? 5 : 3} fill={i === selected ? "var(--fin-gold)" : "var(--fin-mint)"} stroke="var(--fin-panel)" />)}
+        </svg>
+        <input type="range" min={0} max={balances.length - 1} value={selected}
+          aria-label={t("owner.monthlyCash")} aria-valuetext={reading}
+          onMouseMove={event => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            setIndex(Math.round(fraction * (balances.length - 1)));
+          }}
+          onChange={event => setIndex(event.target.valueAsNumber)} />
+      </div>
+      <figcaption dir="ltr"><span>{label(months[0])}</span><span>{index == null ? t("owner.monthlyCash") : reading}</span><span>{label(months[months.length - 1])}</span></figcaption>
+    </figure>
+  );
+}
+
+function LiquidityPanel({ d, cur, onOpen }: { d: Payload; cur: string; onOpen: () => void }) {
+  const cash = d.bank?.accounts.length ? d.bank.total : undefined;
+  const bills = d.ageing.payable;
+  const remaining = cashAfterBills(cash, bills?.overdue, bills?.due_soon);
+  const rows = [
+    { label: t("fin.payables"), value: bills?.overdue },
+    { label: t("fin.dueNext7"), value: bills?.due_soon },
+  ];
+  return (
+    <section className="owner-panel owner-liquidity">
+      <div className="owner-panel-header">
+        <h2>{t("od.bank")} <small>· {cur}</small></h2>
+        <button type="button" className="ca-link" onClick={onOpen}>{t("owner.accounts")} <ArrowUpRight size={16} aria-hidden /></button>
+      </div>
+      <div className="owner-balance">
+        <strong className={cash != null && cash < 0 ? "owner-negative" : undefined}><bdi dir="ltr">{cash == null ? "—" : money(cash)}</bdi></strong>
+        <small>{cash == null ? t(d.bank ? "od.noBank" : "od.noAccess") : `${date(d.today)} · ${t("owner.companyWide")}`}</small>
+      </div>
+      {cash != null && d.bank?.movement && d.bank.movement.length > 1 && (
+        <CashHistory cash={cash} movement={d.bank.movement} months={d.months} />
+      )}
+      <dl className="owner-obligations">
+        {rows.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{value == null ? label : <Link to="/payables">{label}<ArrowUpRight size={14} aria-hidden /></Link>}</dt>
+            <dd>{value == null ? t("owner.unavailable") : <bdi dir="ltr">{money(value)}</bdi>}</dd>
+          </div>
+        ))}
+        {remaining != null && <div className="owner-residual">
+          <dt>{t("owner.afterBills")}</dt>
+          <dd className={remaining < 0 ? "owner-negative" : undefined}><bdi dir="ltr">{money(remaining)}</bdi></dd>
+        </div>}
+      </dl>
+    </section>
+  );
+}
+
+function ProfitCard({ d }: { d: Payload }) {
+  const p = d.pnl;
+  const profit = p && p.revenue - p.expenses;
+  const previous = p && p.prev.revenue - p.prev.expenses;
+  const netMargin = p && margin(p.revenue - p.expenses, p.revenue);
+  const metrics = [
+    { label: t("od.np"), value: profit, prev: previous },
+    { label: t("od.revenue"), value: p?.revenue, prev: p?.prev.revenue },
+    { label: t("od.expenses"), value: p?.expenses, prev: p?.prev.expenses },
+  ];
+  return (
+    <dl className="owner-metrics">
+      {metrics.map(({ label, value, prev }, i) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className={value != null && value < 0 ? "owner-negative" : undefined}>
+            <bdi dir="ltr">{value == null ? "—" : money(value)}</bdi>
+          </dd>
+          <small>{value == null || prev == null ? t("od.noLedger")
+            : i === 0 ? `${t("od.netMargin")} ${netMargin == null ? "—" : pctText(netMargin)}`
+            : `${prev ? deltaText(change(value, prev)) + " · " : ""}${fill(t("od.vsPrev"), { v: money(prev) })}`}</small>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 function BankCard({ d, cur, scoped }: { d: Payload; cur: string; scoped: boolean }) {
-  const b = d.bank;
+  const bank = d.bank;
   return (
-    <section className="card od-pad od-mini">
-      <span className="od-k">{t("od.bank")} <span className="od-muted">· {t("od.today")}</span></span>
-      {!b ? <p className="od-note">{t("od.noAccess")}</p> : b.accounts.length === 0 ? <p className="od-note">{t("od.noBank")}</p> : (
+    <section className="owner-panel owner-ledger">
+      <div className="owner-panel-header">
+        <div><h2>{t("od.bank")}</h2><p>{date(d.today)}{scoped && ` · ${t("owner.companyWide")}`}</p></div>
+      </div>
+      {!bank || bank.accounts.length === 0 ? <Empty label={t(bank ? "od.noBank" : "od.noAccess")} /> : (
         <>
-          <div className="od-big3"><span className="cur">{cur}</span>{whole(b.total)}</div>
-          <div className="od-lines">
-            {b.accounts.slice(0, 4).map((a) => (
-              <div key={a.name}><span>{a.label}</span><b className="num">{whole(a.balance)}</b></div>
+          <div className="owner-ledger-total">
+            <span>{t("owner.netBalance")}</span>
+            <strong className={bank.total < 0 ? "owner-negative" : undefined}>{cur} <bdi dir="ltr">{money(bank.total)}</bdi></strong>
+          </div>
+          <ul className="owner-records">
+            {orderedAccounts(bank.accounts).map(account => (
+              <li key={account.name}>
+                <Link to={`/accounts/${encodeURIComponent(account.name)}`}>
+                  <span>{account.label}{account.type && <small>{t(account.type === "Bank" ? "owner.bankAccount" : "owner.cashAccount")}</small>}</span>
+                  <bdi dir="ltr" className={account.balance < 0 ? "owner-negative" : undefined}>{money(account.balance)}</bdi>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </>
       )}
-      {scoped && b && <p className="od-note">{t("od.companyWide")}</p>}
     </section>
   );
 }
 
-function VatCard({ d, cur, scoped }: { d: Payload; cur: string; scoped: boolean }) {
-  const nav = useNavigate();
-  const v = d.vat;
-  const refund = !!v && v.amount < 0;
-  return (
-    <section className="card od-pad od-mini">
-      <span className="od-k">{t("od.vat")}{v?.period_start ? ` · ${monthLabel(v.period_start.slice(0, 7))} ${v.period_start.slice(0, 4)}` : ""}</span>
-      {!v ? <p className="od-note">{t("od.noVat")}</p> : (
-        <>
-          <div className="od-big3">
-            <span className="cur">{cur}</span>{money(Math.abs(v.amount))}
-            <Pill cls={refund ? "p-done" : "p-warn"}>{refund ? t("od.vatRefund") : t("od.vatPayable")}</Pill>
-          </div>
-          <p className="od-muted">{v.due_date ? `${date(v.due_date)} · ${daysText(v.days)}` : "—"}</p>
-          <button type="button" className="btn quiet sm od-start" onClick={() => nav(`/vat-201/${encodeURIComponent(v.name)}`)}>{t("od.open")}</button>
-        </>
-      )}
-      {scoped && v && <p className="od-note">{t("od.companyWide")}</p>}
-    </section>
-  );
-}
-
-/* ── Money tiles ─────────────────────────────────────────────────────── */
-
-function FlowTiles({ d, view, cur }: { d: Payload; view: View; cur: string }) {
-  const nav = useNavigate();
-  const f = d.flows;
-  const rev = f.invoiced?.value ?? 0;
-  const gm = d.pnl && d.pnl.revenue ? ((d.pnl.revenue - d.pnl.cogs) / d.pnl.revenue) * 100 : null;
-  const tiles: {
-    key: keyof Payload["flows"]; colour: string; upGood: boolean; to: string; ratio: number | null;
-  }[] = [
-    { key: "invoiced", colour: C.rev,    upGood: true,  to: "/invoices",             ratio: gm },
-    { key: "bills",    colour: C.exp,    upGood: false, to: "/purchase-invoices",     ratio: f.bills && rev ? (f.bills.value / rev) * 100 : null },
-    { key: "received", colour: C.cashIn, upGood: true,  to: "/payments?type=Receive", ratio: f.received && rev ? (f.received.value / rev) * 100 : null },
-    { key: "paid",     colour: C.opex,   upGood: false, to: "/payments?type=Pay",     ratio: f.paid && f.bills?.value ? (f.paid.value / f.bills.value) * 100 : null },
-  ];
-
-  return (
-    <div className="od-kpis">
-      {tiles.map((tl) => {
-        const flow = f[tl.key];
-        const dlt = flow ? change(flow.value, flow.prev) : null;
-        return (
-          <button key={tl.key} type="button" className="od-kpi" onClick={() => nav(tl.to)}>
-            <span className="od-k">{t(`od.${tl.key}`)}</span>
-            <span className="od-kpi-v"><span className="cur">{cur}</span>{flow ? whole(flow.value) : "—"}</span>
-            <span className="od-kpi-f">
-              {!flow ? t("od.noAccess")
-                : view === "growth" ? (
-                  flow.prev > 0
-                    ? <>
-                        {dlt != null && (
-                          <span className={`delta ${(dlt >= 0) === tl.upGood ? "up" : "down"}`}>{deltaText(dlt)}</span>
-                        )}
-                        {" "}{fill(t("od.vsPrev"), { v: `${cur} ${whole(flow.prev)}` })}
-                      </>
-                    : t("od.noPrior")
-                ) : view === "report" ? (
-                  <>{fill(t(`od.cnt.${tl.key}`), { n: flow.count })} · {fill(t("od.prevWas"), { v: `${cur} ${whole(flow.prev)}` })}</>
-                ) : (
-                  <span className="od-ratio">
-                    <span>{t(`od.r.${tl.key}`)} <b>{tl.ratio == null ? "—" : pctText(tl.ratio)}</b></span>
-                    <span className="od-meter"><i style={{ width: `${Math.max(0, Math.min(100, tl.ratio ?? 0))}%`, background: tl.colour }} /></span>
-                  </span>
-                )}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ── Charts row ──────────────────────────────────────────────────────── */
-
-function PnlCard({ d, view, cur, months, highlight }: {
-  d: Payload; view: View; cur: string; months: string[]; highlight: number[];
-}) {
+function PnlCard({ d, view, cur }: { d: Payload; view: View; cur: string }) {
   const p = d.pnl;
   const title = t(`od.chart.${view}`);
   if (!p) {
     return <Card title={title}><p className="od-note">{t("od.noLedger")}</p></Card>;
   }
   const profit = p.revenue_by_month.map((r, i) => r - p.expenses_by_month[i]);
-  const margin = p.revenue_by_month.map((r, i) => (r ? (profit[i] / r) * 100 : 0));
+  const margins = p.revenue_by_month.map((r, i) => margin(profit[i], r));
 
   if (view === "report") {
     const np = p.revenue - p.expenses, npPrev = p.prev.revenue - p.prev.expenses;
     const gp = p.revenue - p.cogs, gpPrev = p.prev.revenue - p.prev.cogs;
-    const nm = p.revenue ? (np / p.revenue) * 100 : 0, nmPrev = p.prev.revenue ? (npPrev / p.prev.revenue) * 100 : 0;
+    const nm = margin(np, p.revenue), nmPrev = margin(npPrev, p.prev.revenue);
     const rows: [string, number, number, boolean][] = [
       [t("od.revenue"), p.revenue, p.prev.revenue, false],
       [t("od.cogs"), p.cogs, p.prev.cogs, false],
@@ -530,90 +440,46 @@ function PnlCard({ d, view, cur, months, highlight }: {
       [t("od.np"), np, npPrev, true],
     ];
     return (
-      <Card title={title} hint={<span className="od-muted">{date(d.period.start)} – {date(d.period.end)} · {date(d.period.prev_start)} – {date(d.period.prev_end)}</span>}>
+      <Card title={title}>
+        <p className="owner-comparison">{t("od.pl.prev")} · {date(d.period.prev_start)} – {date(d.period.prev_end)}</p>
         <div className="od-pl">
           <div className="od-pl-h"><span>{t("od.pl.line")}</span><span>{t("od.pl.this")}</span><span>{t("od.pl.prev")}</span><span>{t("od.pl.change")}</span></div>
           {rows.map(([label, a, b, bold]) => (
             <div key={label} className={`od-pl-r${bold ? " b" : ""}`}>
               <span>{label}</span>
-              <span className="num">{cur} {whole(a)}</span>
-              <span className="num od-muted">{cur} {whole(b)}</span>
+              <span className="num">{cur} {money(a)}</span>
+              <span className="num od-muted">{cur} {money(b)}</span>
               <span className="num od-muted">{deltaText(change(a, b))}</span>
             </div>
           ))}
           <div className="od-pl-r">
             <span>{t("od.netMargin")}</span>
-            <span className="num">{pctText(nm)}</span>
-            <span className="num od-muted">{pctText(nmPrev)}</span>
-            <span className="num od-muted">{nm - nmPrev >= 0 ? "+" : "−"}{fill(t("od.pts"), { n: pctText(Math.abs(nm - nmPrev)).replace("%", "") })}</span>
+            <span className="num">{nm == null ? "—" : pctText(nm)}</span>
+            <span className="num od-muted">{nmPrev == null ? "—" : pctText(nmPrev)}</span>
+            <span className="num od-muted">{nm == null || nmPrev == null ? "—" : (nm >= nmPrev ? "+" : "−") + fill(t("od.pts"), { n: pctText(Math.abs(nm - nmPrev)).replace("%", "") })}</span>
           </div>
         </div>
       </Card>
     );
   }
 
-  const isMargin = view === "margin";
-  return (
-    <Card
-      title={title}
-      hint={
-        <span className="od-legend">
-          <span><i className="sw" style={{ background: C.rev }} />{t("od.revenue")}</span>
-          <span><i className="sw" style={{ background: C.exp }} />{t("od.expenses")}</span>
-          <span><i className="od-lsw" style={{ background: C.profit }} />{isMargin ? t("od.netMargin") : t("od.np")}</span>
-        </span>
-      }
-    >
-      <TrendChart
-        ariaLabel={title}
-        height={168}
-        categories={months}
-        highlight={highlight}
-        bars={[
-          { label: t("od.revenue"), colour: C.rev, values: p.revenue_by_month },
-          { label: t("od.expenses"), colour: C.exp, values: p.expenses_by_month },
-        ]}
-        line={isMargin
-          ? { label: t("od.netMargin"), colour: C.profit, values: margin, percent: true, format: pctText }
-          : { label: t("od.np"), colour: C.profit, values: profit }}
-      />
-    </Card>
-  );
+  return <Performance embedded title={view === "margin" ? t("od.netMargin") : title}
+    months={d.months} unit={view === "margin" ? "%" : cur} end={d.today}
+    series={view === "margin" ? [
+      {label: t("od.netMargin"), values:margins, colour:C.profit},
+    ] : [
+      {label:t("od.revenue"), values:p.revenue_by_month, colour:C.rev},
+      {label:t("od.expenses"), values:p.expenses_by_month, colour:C.exp},
+      {label:t("od.np"), values:profit, colour:C.profit},
+    ]} />;
 }
 
-function CashCard({ d, cur, months, highlight }: { d: Payload; cur: string; months: string[]; highlight: number[] }) {
-  const inF = d.flows.received, outF = d.flows.paid;
-  if (!inF || !outF) {
-    return <Card title={t("od.cash")}><p className="od-note">{t("od.noAccess")}</p></Card>;
+function CashCard({ d, cur }: { d: Payload; cur: string }) {
+  if (!d.bank?.movement) {
+    return <Card title={t("fin.cashMovement")}><p className="od-note">{t(!d.bank ? "od.noLedger" : d.bank.accounts.length ? "owner.unavailable" : "od.noBank")}</p></Card>;
   }
-  const last6 = <T,>(xs: T[]): T[] => xs.slice(-6);
-  const net = inF.value - outF.value;
-  return (
-    <Card
-      title={t("od.cash")}
-      hint={
-        <span className="od-legend">
-          <span><i className="sw" style={{ background: C.cashIn }} />{t("od.in")}</span>
-          <span><i className="sw" style={{ background: C.exp }} />{t("od.out")}</span>
-        </span>
-      }
-    >
-      <TrendChart
-        ariaLabel={t("od.cash")}
-        height={136}
-        categories={last6(months)}
-        highlight={highlight.map((i) => i - 6).filter((i) => i >= 0)}
-        bars={[
-          { label: t("od.in"), colour: C.cashIn, values: last6(inF.by_month) },
-          { label: t("od.out"), colour: C.exp, values: last6(outF.by_month) },
-        ]}
-      />
-      <div className="od-net">
-        <span className="od-muted">{t("od.net")}</span>
-        <b className={`num ${net >= 0 ? "od-good" : "od-bad"}`}>{net >= 0 ? "+" : "−"} {cur} {whole(Math.abs(net))}</b>
-      </div>
-    </Card>
-  );
+  return <Performance title={t("fin.cashMovement")} months={d.months} end={d.today} unit={cur}
+    series={[{ label: t("fin.netCashMovement"), values: d.bank.movement, colour: C.cashIn }]} />;
 }
 
 /* ── Ageing, budget, shares ──────────────────────────────────────────── */
@@ -624,13 +490,13 @@ function AgeCard({ title, data, cur, link, onLink }: {
   const labels = [0, 1, 2, 3, 4].map((i) => t(`od.age.${i}`));
   return (
     <Card title={title} hint={<button type="button" className="btn quiet sm" onClick={onLink}>{link}</button>}>
-      {!data ? <p className="od-note">{t("od.noAccess")}</p> : data.total === 0 ? <Empty label={t("od.none")} /> : (
+      {!data ? <p className="od-note">{t("fin.ageUnavailable")}</p> : data.total === 0 ? <Empty label={t("od.none")} /> : (
         <div className="od-age">
           <div className="od-age-top">
-            <div><span className="od-k">{t("od.total")}</span><b className="od-val num">{cur} {whole(data.total)}</b></div>
+            <div><span className="od-k">{t("od.total")}</span><b className="od-val num">{cur} {money(data.total)}</b></div>
             <div>
               <span className="od-k">{t("od.overdue")}</span>
-              <b className="od-val num od-bad">{cur} {whole(data.overdue)}</b>
+              <b className="od-val num od-bad">{cur} {money(data.overdue)}</b>
               <span className="od-muted"> ({pctText((data.overdue / data.total) * 100)})</span>
             </div>
           </div>
@@ -639,7 +505,7 @@ function AgeCard({ title, data, cur, link, onLink }: {
             {data.buckets.map((v, i) => (
               <div key={i}>
                 <span className="od-muted"><i className="sw" style={{ background: C.age[i] }} />{labels[i]}</span>
-                <b className="num">{whole(v)}</b>
+                <b className="num">{money(v)}</b>
                 <span className="od-muted num">{pctText((v / data.total) * 100)}</span>
               </div>
             ))}
@@ -685,63 +551,77 @@ function varianceText(v: number): string {
   return fill(t(v > 0 ? "od.over" : "od.under"), { n: pctText(Math.abs(v)).replace("%", "") });
 }
 
-function ShareCard({ title, rows, total, of, colour, cur }: {
-  title: string; rows: { key: string; label: string; value: number }[]; total: number; of: string; colour: string; cur: string;
+function RankingPanel({ title, rows, colour, cur, period, base }: {
+  title: string; rows: { key: string; label: string; value: number }[]; colour: string; cur: string;
+  period: string; base: "/customers" | "/accounts";
 }) {
-  const top = rows[0]?.value || 1;
+  const subtotal = rows.reduce((sum, row) => sum + row.value, 0);
+  const share = new Intl.NumberFormat(getLocale(), { style: "percent", maximumFractionDigits: 1 });
   return (
-    <Card title={title}>
-      {rows.length === 0 ? <Empty label={t("od.none")} /> : (
-        <div className="od-share">
-          {rows.map((r) => (
-            <div key={r.key}>
-              <div className="od-brow"><span className="od-ellip">{r.label}</span><b className="num">{cur} {whole(r.value)}</b></div>
-              <div className="od-hb"><i style={{ width: `${(r.value / top) * 100}%`, background: colour }} /></div>
-              {total > 0 && <span className="od-muted num">{pctText((r.value / total) * 100)} {of}</span>}
-            </div>
-          ))}
-        </div>
+    <section className="owner-panel owner-ranking">
+      <div className="owner-panel-header">
+        <div><h2>{title}</h2><p>{period}</p></div>
+      </div>
+      {subtotal <= 0 ? <Empty label={t("od.none")} /> : (
+        <>
+          <div className="owner-ledger-total">
+            <span>{t("owner.shownSubtotal")}</span>
+            <strong>{cur} <bdi dir="ltr">{money(subtotal)}</bdi></strong>
+          </div>
+          <p className="owner-ranking-caption">{t("owner.shareOfShown")}</p>
+          <ol className="owner-records">
+            {rows.map(row => {
+              const fraction = row.value / subtotal;
+              return (
+                <li key={row.key}>
+                  <Link to={`${base}/${encodeURIComponent(row.key)}`}>
+                    <span>
+                      {row.label}
+                      <span className="owner-share-track" aria-hidden="true">
+                        <i style={{ inlineSize: `${fraction * 100}%`, backgroundColor: colour }} />
+                      </span>
+                    </span>
+                    <span className="owner-record-value">
+                      <bdi dir="ltr">{money(row.value)}</bdi>
+                      <small>{share.format(fraction)}</small>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
-    </Card>
+    </section>
   );
 }
 
-/* ── Compliance ──────────────────────────────────────────────────────── */
-
-function ComplianceStrip({ d, cur }: { d: Payload; cur: string }) {
-  const nav = useNavigate();
-  const r = d.readiness;
-  const items = useMemo(() => d.deadlines.slice(0, 3), [d.deadlines]);
+function FilingPanel({ d, cur }: { d: Payload; cur: string }) {
   return (
-    <Card title={t("od.compliance")} bodyClass="od-cmp">
-      {items.length === 0 && <div className="od-cmp-i"><p className="od-note">{t("od.noDeadlines")}</p></div>}
-      {items.map((f) => (
-        <button
-          key={f.name} type="button" className="od-cmp-i"
-          onClick={() => nav(f.kind === "ct" ? `/ct-filings/${encodeURIComponent(f.name)}` : `/vat-201/${encodeURIComponent(f.name)}`)}
-        >
-          <Pill cls={filingPill(f.days)}>{daysText(f.days)}</Pill>
-          <b>{f.kind === "ct" ? t("od.k.ct") : t("od.k.vat")}</b>
-          <span className="od-muted">
-            {f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}
-          </span>
-          <span className="num">
-            {f.kind === "vat" && f.amount < 0
-              ? `${t("od.vatRefund")} ${cur} ${money(-f.amount)}`
-              : `${cur} ${money(f.amount)}`}
-          </span>
-        </button>
-      ))}
-      {r && (
-        <button type="button" className="od-cmp-i" onClick={() => nav("/tax-settings")}>
-          <Pill cls={r.done === r.total ? "p-done" : "p-warn"}>{r.done} / {r.total}</Pill>
-          <b>{t("od.readiness")}</b>
-          <span className="od-muted">
-            {r.done === r.total ? t("od.readyAll") : fill(t("od.readyMissing"), { n: r.total - r.done })}
-          </span>
-          {r.missing.length > 0 && <span className="od-muted">{r.missing.join(" · ")}</span>}
-        </button>
+    <section className="owner-panel owner-filings-detail">
+      <div className="owner-panel-header">
+        <div><h2>{t("owner.filing")}</h2><p>{t("od.compliance")}</p></div>
+      </div>
+      {d.deadlines.length === 0 ? <Empty label={t("od.noDeadlines")} /> : (
+        <ul className="owner-records">
+          {d.deadlines.map(f => (
+            <li key={f.name}>
+              <Link to={`${f.kind === "ct" ? "/ct-filings" : "/vat-201"}/${encodeURIComponent(f.name)}`}>
+                <span>
+                  {t(f.kind === "ct" ? "od.k.ct" : "od.k.vat")}
+                  {f.period_start && f.period_end && <small>{date(f.period_start)} – {date(f.period_end)}</small>}
+                  <small>{t("owner.fileBy")} <time dateTime={f.due_date}>{date(f.due_date)}</time></small>
+                </span>
+                <span className="owner-record-value">
+                  <Pill cls={filingPill(f.days)}>{daysText(f.days)}</Pill>
+                  <bdi dir="ltr">{f.currency || cur} {money(f.kind === "vat" && f.amount < 0 ? -f.amount : f.amount)}</bdi>
+                  <small>{f.amount < 0 && f.kind === "vat" ? t("od.vatRefund") : t("owner.returnAmount")}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
-    </Card>
+    </section>
   );
 }

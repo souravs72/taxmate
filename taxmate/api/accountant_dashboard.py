@@ -25,7 +25,13 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_last_day, getdate, today
 
-from taxmate.api.owner_dashboard import AGE_BUCKETS, _filing_row, age_bucket
+from taxmate.api.owner_dashboard import (
+	AGE_BUCKETS,
+	_filing_row,
+	age_bucket,
+	invoice_balance,
+	open_invoice_filters,
+)
 from taxmate.api.resource import assert_company_read, require_login
 from taxmate.setup.spa_roles import require_spa_role
 from taxmate.utils.company import get_default_company
@@ -80,6 +86,16 @@ def to_company_currency(row: dict) -> float:
 		else row.get("target_exchange_rate")
 	)
 	return amount * (flt(rate) or 1.0)
+
+
+def vat_ledger_comparison(
+	ledger: dict | None, net_vat: float, company_currency: str, return_currency: str, rate: float
+) -> dict | None:
+	"""Compare the ledger with the return in the currency of the filed boxes."""
+	if ledger is None or (company_currency != return_currency and rate <= 0):
+		return None
+	net = round(ledger["net"] * (rate if company_currency != return_currency else 1), 2)
+	return {**ledger, "net": net, "diff": round(net - net_vat, 2)}
 
 
 def ageing_by_party(rows: list[dict], on: date, top: int = TOP_PARTIES) -> dict:
@@ -206,7 +222,10 @@ class _Ctx:
 		cache = self.__dict__.setdefault("_perm", {})
 		for d in doctypes:
 			if d not in cache:
-				cache[d] = bool(frappe.db.exists("DocType", d) and frappe.has_permission(d, "read"))
+				if frappe.db.exists("DocType", d):
+					cache[d] = frappe.has_permission(d, "read")
+				else:
+					cache[d] = False
 			if not cache[d]:
 				return False
 		return True
@@ -286,7 +305,7 @@ class _Ctx:
 			f.append(["bank_account", "in", [b.name for b in accts] or [""]])
 		return f + (extra or [])
 
-	def _in_company_currency(self, row: dict) -> float:
+	def _in_company_currency(self, row: dict) -> float | None:
 		"""An invoice group's summed ``outstanding_amount`` (``v``) in company currency.
 
 		ERPNext keeps outstanding_amount in the party account's currency; a
@@ -295,10 +314,7 @@ class _Ctx:
 		"""
 		if "_company_cur" not in self.__dict__:
 			self._company_cur = frappe.get_cached_value("Company", self.company, "default_currency")
-		cur = row.get("party_account_currency")
-		if cur and cur != self._company_cur:
-			return flt(row.get("v")) * (flt(row.get("conversion_rate")) or 1.0)
-		return flt(row.get("v"))
+		return invoice_balance(row, self._company_cur)
 
 	def _count(self, doctype: str, filters: list) -> int:
 		rows = frappe.get_list(doctype, filters=filters, fields=[{"COUNT": "*", "as": "n"}], limit=1)
@@ -429,8 +445,6 @@ class _Ctx:
 		``queues()`` now calls it, so there is still one definition and the two
 		dashboards cannot disagree.
 
-		The ``is_opening`` exclusion is why this agrees with the 61-90 and 90+
-		ageing columns; see the comment in the filters below.
 		"""
 		if not self._can("Sales Invoice"):
 			return None
@@ -438,13 +452,10 @@ class _Ctx:
 		r = frappe.get_list(
 			"Sales Invoice",
 			filters=[
-				["company", "=", self.company],
-				["docstatus", "=", 1],
-				["outstanding_amount", ">", 0],
+				*open_invoice_filters(self.company, self.on),
 				["due_date", "is", "set"],
 				["due_date", "<", cutoff],
 				# Same basis as the ageing tables below, so the tile and the 61-90 / 90+ columns agree.
-				["is_opening", "!=", "Yes"],
 			],
 			fields=[
 				"party_account_currency",
@@ -460,9 +471,12 @@ class _Ctx:
 			limit_page_length=0,
 		)
 		oldest = min((getdate(x.oldest) for x in r if x.oldest), default=None)
+		amounts = [self._in_company_currency(x) for x in r]
+		if None in amounts:
+			return None
 		late = {
 			"count": sum(cint(x.n) for x in r),
-			"amount": round(sum(self._in_company_currency(x) for x in r), 2),
+			"amount": round(sum(amounts), 2),
 			"oldest_days": (self.on - oldest).days if oldest else None,
 		}
 		return late
@@ -639,6 +653,8 @@ class _Ctx:
 				"status",
 				"docstatus",
 				"net_vat_due",
+				"tax_currency",
+				"tax_currency_rate",
 				"generated_on",
 			],
 			order_by="docstatus desc, modified desc",
@@ -670,6 +686,8 @@ class _Ctx:
 			]
 		ledger = self._vat_ledger(getdate(log.period_start), getdate(log.period_end))
 		net = flt(log.net_vat_due)
+		company_currency = frappe.get_cached_value("Company", self.company, "default_currency")
+		currency = log.tax_currency or company_currency
 		due = getdate(log.filing_due_date) if log.filing_due_date else None
 		return {
 			"log": {
@@ -685,7 +703,8 @@ class _Ctx:
 			},
 			"boxes": boxes,
 			"net": round(net, 2),
-			"ledger": ledger if ledger is None else {**ledger, "diff": round(ledger["net"] - net, 2)},
+			"currency": currency,
+			"ledger": vat_ledger_comparison(ledger, net, company_currency, currency, flt(log.tax_currency_rate)),
 		}
 
 	def _vat_ledger(self, start: date, end: date) -> dict | None:
@@ -1217,12 +1236,7 @@ class _Ctx:
 		party = "customer" if doctype == "Sales Invoice" else "supplier"
 		rows = frappe.get_list(
 			doctype,
-			filters=[
-				["company", "=", self.company],
-				["docstatus", "=", 1],
-				["outstanding_amount", ">", 0],
-				["is_opening", "!=", "Yes"],
-			],
+			filters=open_invoice_filters(self.company, self.on),
 			fields=[
 				party,
 				f"{party}_name as label",
@@ -1235,19 +1249,13 @@ class _Ctx:
 			order_by=party,
 			limit_page_length=0,
 		)
-		data = ageing_by_party(
-			[
-				{
-					"party": r[party],
-					"label": r.label,
-					"due_date": r.due_date,
-					"v": self._in_company_currency(r),
-				}
-				for r in rows
-			],
-			self.on,
-		)
-		return data
+		converted = []
+		for row in rows:
+			value = self._in_company_currency(row)
+			if value is None:
+				return None
+			converted.append({"party": row[party], "label": row.label, "due_date": row.due_date, "v": value})
+		return ageing_by_party(converted, self.on)
 
 	# ── e-invoicing (this calendar month) ──
 
@@ -1381,6 +1389,7 @@ class _Ctx:
 					["docstatus", "<", 2],
 					["deadline_status", "!=", "Filed"],
 					["filing_due_date", "is", "set"],
+					*([["status", "!=", "Filed"]] if status_field else []),
 				],
 				fields=[
 					"name",
@@ -1389,6 +1398,7 @@ class _Ctx:
 					"filing_due_date",
 					"deadline_status",
 					*status_field,
+					*(["tax_currency"] if meta.has_field("tax_currency") else []),
 					amount_field,
 				],
 				order_by="filing_due_date asc",
@@ -1396,7 +1406,8 @@ class _Ctx:
 			):
 				row = _filing_row(r, self.on, amount_field)
 				row["kind"] = kind
-				row["draft_status"] = r.status
+				row["draft_status"] = r.get("status")
+				row["currency"] = r.get("tax_currency")
 				out.append(row)
 		out.sort(key=lambda r: r["due_date"])
 		out = out[:3]

@@ -54,8 +54,7 @@
 /* Grids place cards side by side; the global `.card + .card` stacking
    margin would push the second card down. */
 .odash .card + .card{margin-block-start:0}
-.od-body{display:flex; flex-direction:column; gap:16px; transition:opacity .15s}
-.od-busy{opacity:.6}
+.od-body{display:flex; flex-direction:column; gap:16px}
 
 /* ── KPI strip (type, not icon tiles) ── */
 .od-kpis{

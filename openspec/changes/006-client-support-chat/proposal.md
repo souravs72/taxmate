@@ -1,0 +1,1 @@
+An accountant opens a private Frappe Flow chat from the shared TaxMate toolbar. They can ask about client problems, look up invoice and payment references, and draft a reply for review. Preserve the approved dashboard.
