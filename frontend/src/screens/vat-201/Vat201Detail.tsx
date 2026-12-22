@@ -1,11 +1,14 @@
+import { ArrowLeft, CalendarDays } from "lucide-react";
+import { getLang } from "../../lib/i18n";
+import "./vat-return.css";
 import FilingActions from "../../components/FilingActions";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc } from "../../lib/resource";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
-import { Card, ErrorBox, Loading, PageHead, Pill, ReadRow, SumRow } from "../../components/ui";
+import { Card, ErrorBox, Loading, Pill, ReadRow, SumRow } from "../../components/ui";
 import { PrintLangButtons } from "../../components/PrintLangButtons";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
@@ -57,7 +60,7 @@ function deadlinePill(status?: string): string {
 
 export default function Vat201Detail() {
   const { name = "" } = useParams();
-  const nav = useNavigate();
+  const ar = getLang() === "ar";
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.vat201, name);
 
   if (isLoading) return <Loading />;
@@ -69,28 +72,36 @@ export default function Vat201Detail() {
 
   return (
     <>
-      <PageHead
-        eyebrow={
-          <button type="button" className="btn quiet" onClick={() => nav("/vat-201")}>
+      <header className="vat-return">
+        <div className="vat-tools">
+          <Link to="/vat-201"><ArrowLeft size={16} aria-hidden="true" />
+            {ar ? "كل الإقرارات" : "All returns"}
+          </Link>
+          <DocHistory doctype={DT.vat201} name={name} />
+          <PrintLangButtons doctype={DT.vat201} name={name} format="UAE VAT 201 Worksheet" />
+        </div>
+        <div className="vat-heading">
+          <h1>
             {t("nav.vat201")}
-          </button>
-        }
-        title={data.period_start && data.period_end ? t("nav.vat201") + " · " + date(data.period_start) + " – " + date(data.period_end) : data.name}
-        actions={
-          <>
-            <DocHistory doctype={DT.vat201} name={name} />
-            <PrintLangButtons doctype={DT.vat201} name={name} format="UAE VAT 201 Worksheet" />
-          </>
-        }
-      >
-        <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-          <Pill cls={statusPill(data.status)}>{data.status ? t(`v201.status.${data.status}`) : "—"}</Pill>
-          <span className="ordno">{data.name}</span>
-          <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>
-        </p>
-      </PageHead>
-
-      <FilingActions doctype={DT.vat201} doc={data} refresh={mutate} />
+            {data.period_start && data.period_end && (
+              <span>{date(data.period_start)} – {date(data.period_end)}</span>
+            )}
+          </h1>
+          <div className="vat-status">
+            {data.status && <Pill cls={statusPill(data.status)}>{t(`v201.status.${data.status}`)}</Pill>}
+            {data.deadline_status && data.deadline_status !== data.status &&
+              <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>}
+          </div>
+        </div>
+        <div className="vat-meta">
+          {data.filing_due_date && <span>
+            <CalendarDays size={15} aria-hidden="true" />
+            {t("v201.col.due")} <time dateTime={data.filing_due_date}>{date(data.filing_due_date)}</time>
+          </span>}
+          <bdi className="ordno">{data.name}</bdi>
+        </div>
+        <FilingActions doctype={DT.vat201} doc={data} refresh={mutate} />
+      </header>
       <DocTabShell editDetails doctype={DT.vat201} name={name} doc={data as unknown as Record<string, unknown>}>
       <FormLayout
         aside={

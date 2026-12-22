@@ -1,3 +1,4 @@
+import { Paperclip, RefreshCw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
@@ -107,7 +108,7 @@ export default function FilingActions({
         disabled={busy || disabled || remove.loading || !modified}
         aria-busy={busy}
         aria-label={ar ? "إجراءات الإقرار" : "Filing actions"}
-        style={{
+        style={doctype === DT.vat201 ? undefined : {
           border: 0,
           padding: 0,
           margin: "0 0 16px",
@@ -119,16 +120,19 @@ export default function FilingActions({
       >
         {draft && (
           <button className="btn ghost" type="button" onClick={() => void run("generate")}>
+            {doctype === DT.vat201 && <RefreshCw size={15} aria-hidden="true" />}
             {doctype === DT.vat201 ? t("v201.generate") : ar ? "إعادة الحساب" : "Recalculate"}
           </button>
         )}
         {draft && !needsRegistration && doc.generated_on && (
           <button className="btn ghost" type="button" onClick={() => void run("pack")}>
+            {doctype === DT.vat201 && <Paperclip size={15} aria-hidden="true" />}
             {ar ? "إرفاق حزمة المحاسب" : "Attach accountant pack"}
           </button>
         )}
         {draft && perms.delete && (
           <button className="btn quiet" type="button" onClick={remove.onDelete}>
+            {doctype === DT.vat201 && <Trash2 size={15} aria-hidden="true" />}
             {t("inv.delete")}
           </button>
         )}
