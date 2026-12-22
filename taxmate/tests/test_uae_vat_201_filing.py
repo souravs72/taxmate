@@ -24,23 +24,6 @@ def _uae_company() -> str | None:
 	return frappe.db.get_value("Company", {"country": UAE_COUNTRY}, "name")
 
 
-def _delete_filing(company: str, period_start) -> None:
-	name = frappe.db.get_value(
-		"UAE VAT 201 Filing Log",
-		{"company": company, "period_start": period_start, "docstatus": ["!=", 2]},
-		"name",
-	)
-	if not name:
-		name = frappe.db.get_value(
-			"UAE VAT 201 Filing Log",
-			{"company": company, "period_start": period_start},
-			"name",
-		)
-	if not name:
-		return
-	_force_delete_retained("UAE VAT 201 Filing Log", name)
-
-
 def _force_delete_retained(doctype: str, name: str) -> None:
 	"""Tests may remove cancelled filings; production on_trash still blocks users."""
 	if not name or not frappe.db.exists(doctype, name):
@@ -70,13 +53,15 @@ class TestBox1Sql(FrappeTestCase):
 		self.assertIn("is_exempt", sql)
 		self.assertIn("is_zero_rated", sql)
 		self.assertIn("uae_is_margin_scheme", sql)
-		self.assertNotIn("uae_vat_category", sql)
+		if frappe.db.has_column("Item Tax Template", "uae_vat_category"):
+			self.assertIn("uae_vat_category", sql)
+			self.assertIn("Out of Scope", sql)
 
-	def test_box_9_amount_is_desk_base_total(self):
+	def test_box_9_amount_is_net_of_discount(self):
 		from taxmate.uae_vat.utils import vat_201
 
 		src = getsource(vat_201._standard_rated_expenses)
-		self.assertIn("base_total", src)
+		self.assertIn("base_net_total", src)
 		self.assertIn("UAE VAT Account", src)
 		self.assertIn("standard_rated_vat", src)
 		self.assertNotIn("uae_box_9_taxable_amount", src)
@@ -142,7 +127,9 @@ class TestPeriodLockHelper(FrappeTestCase):
 			self.skipTest("Company TRN is not a 15-digit UAE TRN")
 
 		start, end = "2098-01-01", "2098-03-31"
-		_delete_filing(company, start)
+		if frappe.db.exists("UAE VAT 201 Filing Log", {"company": company, "period_start": start}):
+			self.skipTest("Synthetic test period is occupied")
+		frappe.db.savepoint("filing_lock_fixture")
 		log = frappe.get_doc(
 			{
 				"doctype": "UAE VAT 201 Filing Log",
@@ -155,7 +142,10 @@ class TestPeriodLockHelper(FrappeTestCase):
 			log.generate()
 			log.reload()
 			self.assertTrue(log.company_trn)
-			log.submit()
+			with self.assertRaisesRegex(frappe.ValidationError, "period has not ended"):
+				log.submit()
+			# Isolate downstream lock tests from the two-person workflow and future dates.
+			frappe.db.set_value(log.doctype, log.name, "docstatus", 1)
 			self.assertEqual(submitted_filing_for(company, start), log.name)
 			dummy = frappe._dict(
 				doctype="Sales Invoice",
@@ -181,7 +171,7 @@ class TestPeriodLockHelper(FrappeTestCase):
 					}
 				).insert()
 		finally:
-			_delete_filing(company, start)
+			frappe.db.rollback(save_point="filing_lock_fixture")
 
 
 class TestCustomsRollup(FrappeTestCase):

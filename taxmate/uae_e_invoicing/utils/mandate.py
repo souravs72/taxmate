@@ -63,34 +63,41 @@ def vat_group_tin(trn: str | None) -> str | None:
 	return None
 
 
-def is_b2c_party(tax_id: str | None) -> bool:
-	"""B2C until the FTA requires consumer e-invoices: no valid 15-digit TRN."""
-	return not is_valid_uae_trn(tax_id)
+def is_b2c_party(tax_id: str | None, capacity: str = "") -> bool:
+	"""VAT registration does not determine whether a transaction is private."""
+	return capacity == "Private consumer"
 
 
-def sla_due_date(issued_on, sla_days: int | None = None):
+def group_excluded(transaction_date, capacity: str) -> bool:
+	from datetime import date
+
+	return capacity == "Same tax group" and date(2027, 1, 1) <= transaction_date < date(2029, 1, 1)
+
+
+def sla_due_date(issued_on, sla_days: int | None = None, *, commercial=False, holidays=None):
 	from frappe.utils import add_days, getdate
+
+	from taxmate.uae.calendar import working_date
 
 	if not issued_on:
 		return None
-	days = get_sla_days() if sla_days is None else sla_days
-	return add_days(getdate(issued_on), days)
+	start = getdate(issued_on)
+	days = min(TRANSMISSION_SLA_DAYS, get_sla_days() if sla_days is None else sla_days)
+	if commercial and start >= getdate("2026-10-01"):
+		return working_date(start, days, holidays or set())
+	return add_days(start, days)
 
 
-def sla_status(issued_on, accepted_on, today=None, sla_days: int | None = None) -> str:
-	"""Met / Late / Breached / Open / — for the transmission window."""
+def sla_status(issued_on, submitted_on, today=None, sla_days: int | None = None, *, deadline=None) -> str:
+	"""Transmission is separate from acceptance by the ASP."""
 	from frappe.utils import getdate, nowdate
 
 	if not issued_on:
 		return "—"
-	days = get_sla_days() if sla_days is None else sla_days
-	due = sla_due_date(issued_on, days)
-	today = getdate(today or nowdate())
-	if accepted_on:
-		return "Met" if getdate(accepted_on) <= due else "Late"
-	if today > due:
-		return "Breached"
-	return "Open"
+	due = getdate(deadline) if deadline else sla_due_date(issued_on, sla_days)
+	if submitted_on:
+		return "Met" if getdate(submitted_on) <= due else "Late"
+	return "Breached" if getdate(today or nowdate()) > due else "Open"
 
 
 # --- Mandate phase / cohort awareness ---------------------------------------
@@ -220,7 +227,34 @@ def mandate_status(
 	asp_deadline = getdate(phase["asp_deadline"]) if phase.get("asp_deadline") else None
 	go_live = getdate(phase["go_live"]) if phase.get("go_live") else None
 
+	appointment = None
+	tested = False
+	if (
+		revenue is None
+		and revenue_band is None
+		and government is None
+		and override is None
+		and _has_site_db()
+		and frappe.db.has_column("Company", "uae_asp_appointed_on")
+	):
+		proof = frappe.db.get_value(
+			"Company",
+			company,
+			["uae_asp_appointed_on", "uae_asp_reference", "uae_exchange_reference", "uae_e_invoice_enabled"],
+			as_dict=True,
+		)
+		if (
+			proof
+			and (proof.uae_asp_reference or "").strip()
+			and proof.uae_asp_appointed_on
+			and getdate(proof.uae_asp_appointed_on) <= today
+		):
+			appointment = getdate(proof.uae_asp_appointed_on)
+			tested = bool(proof.uae_e_invoice_enabled and (proof.uae_exchange_reference or "").strip())
 	return {
+		"asp_appointed_on": str(appointment) if appointment else None,
+		"appointed_late": bool(appointment and asp_deadline and appointment > asp_deadline),
+		"exchange_test_recorded": tested,
 		"company": company,
 		"cohort": cohort,
 		"cohort_label": phase.get("label"),
@@ -256,8 +290,8 @@ def mandate_reminder_payload(status: dict, window_days: int) -> dict | None:
 
 	days_asp = status.get("days_to_asp_deadline")
 	days_live = status.get("days_to_go_live")
-	in_asp = days_asp is not None and days_asp <= window_days
-	in_live = days_live is not None and days_live <= window_days
+	in_asp = not status.get("asp_appointed_on") and days_asp is not None and days_asp <= window_days
+	in_live = not status.get("exchange_test_recorded") and days_live is not None and days_live <= window_days
 	if not in_asp and not in_live:
 		return None
 

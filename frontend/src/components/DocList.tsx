@@ -252,10 +252,14 @@ export function DocList({
   const fetchFields = useMemo(() => {
     if (!spec) return ["name"];
     const set = new Set(spec.fields);
+    if (doctype === "UAE CT Filing Log") {
+      set.add("prepared_by");
+      set.add("docstatus");
+    }
     for (const c of visibleColumns) set.add(c.fieldname);
     set.add(sortField);
     return [...set];
-  }, [spec, visibleColumns, sortField]);
+  }, [spec, visibleColumns, sortField, doctype]);
 
   const list = useDocList<Row>(
     doctype,
@@ -317,6 +321,8 @@ export function DocList({
         sortable: true,
         role: roleFor(c, spec?.title_field),
         cell: (row) =>
+          doctype === "UAE CT Filing Log" && !Number(row.docstatus) && !row.prepared_by &&
+          ["tax_payable", "taxable_profit", "company_trn", "regime", "accounting_profit", "expenses", "revenue"].includes(c.fieldname) ? "—" :
           doctype === "Customer" &&
           c.fieldname === (spec?.title_field || "name") &&
           onHold(row, spec?.today || "") ? (

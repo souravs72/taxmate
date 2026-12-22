@@ -129,7 +129,7 @@ def _sync_esr(today: str) -> int:
 	count = 0
 	for log in frappe.get_all(
 		"UAE ESR Filing",
-		filters={"docstatus": ["!=", 2]},
+		filters={"financial_year_end": ["<=", "2022-12-31"], "docstatus": ["!=", 2]},
 		fields=[
 			"name",
 			"company",

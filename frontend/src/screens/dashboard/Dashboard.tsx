@@ -726,7 +726,7 @@ function ComplianceStrip({ d, cur }: { d: Payload; cur: string }) {
             {f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}
           </span>
           <span className="num">
-            {f.kind === "vat" && f.amount < 0
+            {f.amount == null ? "—" : f.kind === "vat" && f.amount < 0
               ? `${t("od.vatRefund")} ${cur} ${money(-f.amount)}`
               : `${cur} ${money(f.amount)}`}
           </span>

@@ -45,7 +45,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "FTA expects downtime to be reported within 2 days of start.",
+   "description": "Historical deadline for incidents before 1 October 2026 only.",
    "fieldname": "report_due",
    "fieldtype": "Date",
    "in_list_view": 1,
@@ -81,7 +81,7 @@
    "label": "Checklist"
   },
   {
-   "default": "1. Note start time and affected invoices.\n2. Report to the FTA within 2 days.\n3. Transmit queued invoices when the ASP is back.\n4. Close this record after recovery.",
+   "default": "1. Note start time and affected invoices.\n2. Document provider escalation and recovery.\n3. Transmit queued invoices when the ASP is back.\n4. Close this record after recovery.",
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Operator Notes"

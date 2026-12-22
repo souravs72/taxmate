@@ -647,6 +647,7 @@ class _Ctx:
 					"period_end",
 					"filing_due_date",
 					"deadline_status",
+					"prepared_by",
 					amount_field,
 				],
 				order_by="filing_due_date asc",
@@ -654,6 +655,8 @@ class _Ctx:
 			)
 			for r in rows:
 				row = _filing_row(r, self.on, amount_field)
+				if kind=="ct" and not r.get("prepared_by"):
+					row["amount"]=None
 				row["kind"] = kind
 				out.append(row)
 		return sorted(out, key=lambda r: r["due_date"])[:3]

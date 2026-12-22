@@ -25,3 +25,20 @@ class UAECTSettings(Document):
 			frappe.throw(_("De Minimis cap cannot be negative."))
 		if self.reminder_days is not None and cint(self.reminder_days) < 1:
 			frappe.throw(_("Reminder Lead Days must be at least 1."))
+		if self.ct_trn:
+			frappe.has_permission("Company", "read", self.company, throw=True)
+			from frappe.utils import getdate
+
+			from taxmate.uae.validation import normalize_trn
+			from taxmate.uae_corporate_tax.utils.eligibility import valid_ct_number
+
+			self.ct_trn = normalize_trn(self.ct_trn)
+			vat = normalize_trn(frappe.db.get_value("Company", self.company, "tax_id"))
+			if not valid_ct_number(self.ct_trn or "", vat):
+				frappe.throw(
+					_("Enter the distinct 15-digit Corporate Tax registration from the FTA certificate.")
+				)
+			if not self.ct_effective_from or not (self.ct_certificate or "").strip():
+				frappe.throw(_("Enter the CT certificate reference and effective date."))
+			if self.ct_effective_until and getdate(self.ct_effective_until) < getdate(self.ct_effective_from):
+				frappe.throw(_("Check the CT registration dates."))

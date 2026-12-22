@@ -18,6 +18,23 @@
   "elect_small_business_relief",
   "column_break_elections",
   "elect_qfzp",
+  "ct_review_section",
+  "eligibility_reference",
+  "history_verified",
+  "prior_revenue",
+  "qfzp_review",
+  "qfzp_total",
+  "qfzp_nonqualifying",
+  "qfzp_taxable",
+  "loss_available",
+  "foreign_tax_paid",
+  "source_credit_cap",
+  "multinational",
+  "dmtt_years",
+  "ct_analysis",
+  "specialist_required",
+  "loss_relief",
+  "tax_credit",
   "worksheet_section",
   "regime",
   "revenue",
@@ -38,10 +55,22 @@
   "de_minimis_passed",
   "filing_section",
   "generated_on",
+  "filing_evidence",
+  "prepared_by",
+  "reviewed_by",
+  "reviewed_on",
+  "review_snapshot",
+  "authority_reference",
+  "authority_date",
+  "authority_receipt",
+  "settlement_reference",
+  "settlement_date",
+  "correction_reason",
   "notes",
   "filed_on",
   "filed_by",
-  "amended_from"
+  "amended_from",
+  "correction_authorization"
  ],
  "fields": [
   {
@@ -269,12 +298,213 @@
    "options": "UAE CT Filing Log",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "ct_review_section",
+   "fieldtype": "Section Break",
+   "label": "Period eligibility and evidence"
+  },
+  {
+   "fieldname": "eligibility_reference",
+   "fieldtype": "Data",
+   "label": "Reviewed eligibility workpaper reference",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "history_verified",
+   "fieldtype": "Check",
+   "label": "Verified earlier periods, elections and relief exclusions",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "prior_revenue",
+   "fieldtype": "Currency",
+   "label": "Highest prior revenue including external returns",
+   "options": "AED",
+   "depends_on": "elect_small_business_relief",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "qfzp_review",
+   "fieldtype": "Check",
+   "label": "Confirmed substance, audit, activity, attribution and de minimis schedule",
+   "depends_on": "elect_qfzp",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "qfzp_total",
+   "fieldtype": "Currency",
+   "label": "Revenue in de minimis test after exclusions",
+   "options": "AED",
+   "depends_on": "elect_qfzp",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "qfzp_nonqualifying",
+   "fieldtype": "Currency",
+   "label": "Non-qualifying revenue in de minimis test",
+   "options": "AED",
+   "depends_on": "elect_qfzp",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "qfzp_taxable",
+   "fieldtype": "Currency",
+   "label": "Income subject to 9% per attribution schedule",
+   "options": "AED",
+   "depends_on": "elect_qfzp",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "loss_relief",
+   "fieldtype": "Currency",
+   "label": "Eligible carried-forward tax loss claimed",
+   "options": "AED",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tax_credit",
+   "fieldtype": "Currency",
+   "label": "Foreign tax credit claimed (AED)",
+   "options": "AED",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "filing_evidence",
+   "fieldtype": "Section Break",
+   "label": "External filing and settlement"
+  },
+  {
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "label": "Prepared by",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Approved by",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Approved on",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "review_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Reviewed values",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_reference",
+   "fieldtype": "Data",
+   "label": "EmaraTax acknowledgement reference",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_date",
+   "fieldtype": "Date",
+   "label": "External filing date",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_receipt",
+   "fieldtype": "Attach",
+   "label": "Private acknowledgement receipt",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "settlement_reference",
+   "fieldtype": "Data",
+   "label": "Payment or refund reference",
+   "no_copy": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "settlement_date",
+   "fieldtype": "Date",
+   "label": "Payment or refund date",
+   "no_copy": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "correction_reason",
+   "fieldtype": "Small Text",
+   "label": "Correction explanation and disclosure reference",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "loss_available",
+   "label": "Verified available losses before utilisation",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "foreign_tax_paid",
+   "label": "Creditable foreign tax paid (AED)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "source_credit_cap",
+   "label": "Sum of credits capped per income source (AED)",
+   "fieldtype": "Currency",
+   "options": "AED",
+   "precision": "2",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "multinational",
+   "label": "Member of a multinational enterprise group",
+   "fieldtype": "Check",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "dmtt_years",
+   "label": "Preceding four fiscal years with group revenue at least EUR 750 million",
+   "fieldtype": "Int",
+   "depends_on": "multinational",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ct_analysis",
+   "label": "Reviewed deductions, interest limits, related parties and audit obligations",
+   "fieldtype": "Check",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "specialist_required",
+   "label": "Unresolved special regime or specialist computation",
+   "fieldtype": "Check",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "correction_authorization",
+   "label": "Approved correction workpaper or disclosure reference before cancellation",
+   "fieldtype": "Data",
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.docstatus==1"
   }
  ],
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-09-11 07:45:00.000000",
+ "modified": "2026-12-21 23:48:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Corporate Tax",
  "name": "UAE CT Filing Log",

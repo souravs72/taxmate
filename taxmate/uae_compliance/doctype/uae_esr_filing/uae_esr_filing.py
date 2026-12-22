@@ -27,6 +27,8 @@ class UAEESRFiling(Document):
 			self.licence_authority = self.regulatory_authority
 
 	def validate(self):
+		if getdate(self.financial_year_end) > getdate("2022-12-31"):
+			frappe.throw(_("ESR reporting ended for financial years ending after 31 December 2022."))
 		if getdate(self.financial_year_end) < getdate(self.financial_year_start):
 			frappe.throw(_("Financial Year End cannot be before Financial Year Start."))
 

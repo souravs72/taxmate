@@ -234,6 +234,7 @@ import WPSSalaryFileDetail from "./screens/wps-salary-file/WPSSalaryFileDetail";
 import WPSAgentList from "./screens/wps-agent/WPSAgentList";
 import WPSRefundRequestList from "./screens/wps-refund-request/WPSRefundRequestList";
 import WPSRefundRequestForm from "./screens/wps-refund-request/WPSRefundRequestForm";
+import DocList from "./components/DocList";
 import MasterDetail from "./screens/masters/MasterDetail";
 
 export default function App() {
@@ -329,6 +330,15 @@ export default function App() {
           <Route path="/catalogue/uoms" element={<UomList />} />
           <Route path="/catalogue/uoms/new" element={<UomForm />} />
           <Route path="/catalogue/uoms/:name" element={<UomForm />} />
+          {[
+            ["/ct-settings", "UAE CT Settings"],
+            ["/vat-registration", "UAE VAT Registration Review"],
+            ["/excise-filings", "UAE Excise Filing Log"],
+          ].flatMap(([base, doctype]) => [
+            <Route key={base} path={base} element={<DocList doctype={doctype} routeBase={base} title={doctype} />} />,
+            <Route key={base + "/new"} path={base + "/new"} element={<MasterDetail key={base + "/new"} doctype={doctype} routeBase={base} title={doctype} />} />,
+            <Route key={base + "/:name"} path={base + "/:name"} element={<MasterDetail key={base} doctype={doctype} routeBase={base} title={doctype} />} />,
+          ])}
           <Route path="/vat-201" element={<Vat201List />} />
           <Route path="/vat-201/new" element={<Vat201Form />} />
           <Route path="/vat-201/:name" element={<Vat201Detail />} />

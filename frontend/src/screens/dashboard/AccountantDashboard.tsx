@@ -876,7 +876,7 @@ function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string 
               <b>{f.kind === "ct" ? t("od.k.ct") : t("od.k.vat")}</b>
               <span className="od-muted">{f.period_start && f.period_end ? `${date(f.period_start)} – ${date(f.period_end)}` : f.name}</span>
               <span className="num">
-                {f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(cur, -f.amount)}` : amt(cur, f.amount)}
+                {f.amount == null ? "—" : f.kind === "vat" && f.amount < 0 ? `${t("od.vatRefund")} ${amt(cur, -f.amount)}` : amt(cur, f.amount)}
               </span>
               {f.draft_status && <span className="od-muted">{f.draft_status}</span>}
             </button>

@@ -3,6 +3,18 @@
 
 frappe.ui.form.on("UAE CT Filing Log", {
 	refresh(frm) {
+		if (!frm.is_new() && !frm.doc.docstatus && frm.doc.prepared_by &&
+			!frm.doc.reviewed_by && frm.doc.prepared_by !== frappe.session.user && frm.perm[0].submit) {
+			frm.add_custom_button(__("Approve worksheet"), () => {
+				if (frm.is_dirty()) return frappe.msgprint(__("Save changes first."));
+				frappe.call({
+					method: "taxmate.uae.filing.review",
+					args: {doctype: frm.doctype, name: frm.doc.name, modified: frm.doc.modified},
+					freeze: true,
+					callback: () => frm.reload_doc(),
+				});
+			});
+		}
 		if (frm.doc.docstatus === 1) {
 			frm.dashboard.set_headline_alert(
 				__(

@@ -11,6 +11,13 @@
   "column_break_main",
   "taxable_base",
   "rate_percent",
+  "event_type",
+  "event_reference",
+  "litres",
+  "sugar",
+  "certificate",
+  "drink_class",
+  "rate_per_litre",
   "excise_amount"
  ],
  "fields": [
@@ -35,21 +42,22 @@
    "label": "Sales Invoice",
    "options": "Sales Invoice"
   },
-  {"fieldname": "column_break_main", "fieldtype": "Column Break"},
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
   {
    "fieldname": "taxable_base",
    "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Taxable Base",
-   "options": "AED",
-   "reqd": 1
+   "options": "AED"
   },
   {
    "fieldname": "rate_percent",
    "fieldtype": "Percent",
    "in_list_view": 1,
-   "label": "Rate %",
-   "reqd": 1
+   "label": "Rate %"
   },
   {
    "fieldname": "excise_amount",
@@ -58,11 +66,51 @@
    "label": "Excise Amount",
    "options": "AED",
    "read_only": 1
+  },
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Select",
+   "label": "Excise event",
+   "options": "\nImport\nProduction\nRelease\nStockpiling\nDeduction"
+  },
+  {
+   "fieldname": "event_reference",
+   "fieldtype": "Data",
+   "label": "Declaration or stock movement reference"
+  },
+  {
+   "fieldname": "litres",
+   "fieldtype": "Float",
+   "label": "Taxable ready-to-drink litres",
+   "precision": "6"
+  },
+  {
+   "fieldname": "sugar",
+   "fieldtype": "Float",
+   "label": "Total sugar in g per 100 ml",
+   "precision": "4"
+  },
+  {
+   "fieldname": "certificate",
+   "fieldtype": "Data",
+   "label": "Submitted conformity certificate reference"
+  },
+  {
+   "fieldname": "drink_class",
+   "fieldtype": "Select",
+   "label": "Drink classification",
+   "options": "\nSugar added\nArtificial sweeteners only\nOutside scope or exempt"
+  },
+  {
+   "fieldname": "rate_per_litre",
+   "fieldtype": "Float",
+   "label": "AED per litre",
+   "read_only": 1
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-09-11 10:30:00.000000",
+ "modified": "2026-12-21 23:25:00.000000",
  "modified_by": "Administrator",
  "module": "UAE VAT",
  "name": "UAE Excise Line",

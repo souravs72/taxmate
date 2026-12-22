@@ -9,7 +9,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate
 
 from taxmate.uae.constants import UAE_COUNTRY
-from taxmate.uae_e_invoicing.utils.mandate import vat_group_tin
+from taxmate.uae.validation import normalize_trn, validate_trn
 from taxmate.uae_vat.utils.vat_group import date_windows_overlap
 
 
@@ -18,13 +18,14 @@ class UAEVATGroup(Document):
 		rep_country = frappe.db.get_value("Company", self.representative_company, "country")
 		if rep_country != UAE_COUNTRY:
 			frappe.throw(_("VAT groups are only for UAE companies."))
-		trn = frappe.db.get_value("Company", self.representative_company, "tax_id")
-		self.group_trn = vat_group_tin(trn) or ""
+		self.group_trn = normalize_trn(self.group_trn)
+		validate_trn(self.group_trn, _("VAT group TRN"))
 		if not self.members:
 			frappe.throw(_("Add at least two member companies, including the representative."))
 		seen = set()
 		rep_rows = 0
 		for row in self.members:
+			frappe.has_permission("Company", "read", row.company, throw=True)
 			if row.to_date and getdate(row.to_date) < getdate(row.from_date):
 				frappe.throw(_("Row #{0}: Member To cannot be before Member From.").format(row.idx))
 			country = frappe.db.get_value("Company", row.company, "country")

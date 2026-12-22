@@ -20,8 +20,8 @@ class TestVatGroupTin(unittest.TestCase):
 
 class TestB2C(unittest.TestCase):
 	def test_no_trn_is_b2c(self):
-		self.assertTrue(is_b2c_party(None))
-		self.assertTrue(is_b2c_party(""))
+		self.assertFalse(is_b2c_party(None))
+		self.assertTrue(is_b2c_party("", "Private consumer"))
 
 	def test_valid_trn_is_b2b(self):
 		self.assertFalse(is_b2c_party("100000000000003"))

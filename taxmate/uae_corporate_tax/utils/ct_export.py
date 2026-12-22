@@ -16,6 +16,10 @@ from taxmate.uae_corporate_tax.utils.corporate_tax import list_related_party_inv
 
 def export_accountant_pack(doc) -> dict:
 	doc.check_permission("write")
+	frappe.has_permission("Company", "read", doc.company, throw=True)
+	for source in ("Sales Invoice", "Purchase Invoice"):
+		frappe.has_permission(source, "read", throw=True)
+		frappe.has_permission(source, "export", throw=True)
 	if not doc.generated_on:
 		frappe.throw(_("Generate the Corporate Tax worksheet before exporting the accountant pack."))
 
@@ -66,6 +70,9 @@ def _worksheet_csv(doc) -> str:
 	writer.writerow(["Period End", doc.period_end])
 	writer.writerow(["Due Date", doc.filing_due_date])
 	writer.writerow(["Regime", doc.regime])
+	writer.writerow(["Prepared by", doc.prepared_by])
+	writer.writerow(["Reviewed by", doc.reviewed_by])
+	writer.writerow(["Reviewed on", doc.reviewed_on])
 	writer.writerow([])
 	writer.writerow(["Line", "Amount (AED)"])
 	for label, field in (
@@ -73,7 +80,16 @@ def _worksheet_csv(doc) -> str:
 		("Expenses", "expenses"),
 		("Accounting profit", "accounting_profit"),
 		("Taxable profit", "taxable_profit"),
+		("Verified available losses", "loss_available"),
+		("Creditable foreign tax paid", "foreign_tax_paid"),
+		("Source credit limits", "source_credit_cap"),
+		("Loss relief utilised", "loss_relief"),
+		("Tax credit utilised", "tax_credit"),
 		("Tax payable", "tax_payable"),
+		("Prior revenue declared", "prior_revenue"),
+		("Free zone test revenue", "qfzp_total"),
+		("Free zone non-qualifying test revenue", "qfzp_nonqualifying"),
+		("Separately attributed taxable income", "qfzp_taxable"),
 		("Qualifying revenue", "qualifying_revenue"),
 		("Non-qualifying revenue", "non_qualifying_revenue"),
 		("Unclassified revenue", "unclassified_revenue"),

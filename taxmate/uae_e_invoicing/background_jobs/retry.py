@@ -23,6 +23,7 @@ def retry_failed_e_invoices():
 	from taxmate.uae_e_invoicing.utils.e_invoice import (
 		generate_and_submit,
 		is_e_invoice_applicable,
+		retry_authorized,
 		sync_status_from_asp,
 	)
 
@@ -39,7 +40,10 @@ def retry_failed_e_invoices():
 			"retry_count",
 			"asp_document_id",
 			"uuid",
+			"status",
+			"absence_reference",
 		],
+		or_filters=[["asp_document_id", "is", "set"], ["absence_reference", "is", "set"]],
 		order_by="modified asc",
 		limit=BATCH_SIZE,
 	)
@@ -59,6 +63,9 @@ def retry_failed_e_invoices():
 				# Commit per row so one failure does not roll back the batch
 				frappe.db.commit()  # nosemgrep
 				continue
+			continue
+		if not retry_authorized(row):
+			continue
 
 		frappe.db.set_value(
 			"UAE E-Invoice Log",

@@ -228,15 +228,16 @@ class TestArabicPrint(FrappeTestCase):
 
 		ct = frappe._dict(
 			company="Al Noor Jewellers LLC",
-			company_trn="100000000000003",
+			prepared_by="Administrator",
+			company_trn="100000000000004",
 			period_start="2026-01-01",
 			period_end="2026-12-31",
 			filing_due_date="2027-09-30",
 			regime="Standard",
-			revenue=100000,
+			revenue=475000,
 			expenses=40000,
-			accounting_profit=60000,
-			taxable_profit=60000,
+			accounting_profit=435000,
+			taxable_profit=435000,
 			tax_payable=5400,
 			elect_qfzp=0,
 			adjustments=[],
@@ -247,8 +248,8 @@ class TestArabicPrint(FrappeTestCase):
 		self.assertIn("ورقة عمل ضريبة الشركات", ct_ar)
 		self.assertNotIn("Revenue", ct_ar)
 		self.assertNotIn("Tax Payable", ct_ar)
-		self.assertIn("100000000000003", ct_ar)
+		self.assertIn("100000000000004", ct_ar)
 		self.assertIn(fmt_money(5400), ct_ar)
 		self.assertIn(fmt_money(5400), ct_en)
-		self.assertIn(fmt_money(100000), ct_ar)
-		self.assertIn(fmt_money(100000), ct_en)
+		self.assertIn(fmt_money(475000), ct_ar)
+		self.assertIn(fmt_money(475000), ct_en)

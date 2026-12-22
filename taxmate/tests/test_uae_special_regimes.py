@@ -60,7 +60,8 @@ class TestBadDebt(unittest.TestCase):
 		self.assertFalse(bad_debt_eligible(d(2026, 1, 1), d(2026, 4, 1)))
 
 	def test_on_six_months(self):
-		self.assertTrue(bad_debt_eligible(d(2026, 1, 1), d(2026, 7, 1)))
+		self.assertFalse(bad_debt_eligible(d(2026, 1, 1), d(2026, 7, 1)))
+		self.assertTrue(bad_debt_eligible(d(2026, 1, 1), d(2026, 7, 2)))
 
 	def test_missing_dates(self):
 		self.assertFalse(bad_debt_eligible(None, d(2026, 7, 1)))

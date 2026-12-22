@@ -17,6 +17,7 @@
   "company_trn",
   "vat_group",
   "include_group_members",
+  "elimination_reference",
   "tax_currency",
   "tax_currency_rate",
   "manual_section",
@@ -27,17 +28,40 @@
   "box_7_vat_amount",
   "boxes_6_7_manual",
   "manual_help",
+  "input_review",
+  "input_confirmed",
+  "annual_method",
+  "annual_end",
+  "annual_eligible",
+  "annual_ineligible",
+  "annual_residual",
+  "annual_claimed",
+  "annual_actual",
+  "annual_special",
+  "annual_adjustment",
   "boxes_section",
   "boxes",
   "net_section",
   "net_vat_due",
   "column_break_net",
   "generated_on",
+  "filing_evidence",
+  "prepared_by",
+  "reviewed_by",
+  "reviewed_on",
+  "review_snapshot",
+  "authority_reference",
+  "authority_date",
+  "authority_receipt",
+  "settlement_reference",
+  "settlement_date",
+  "correction_reason",
   "filing_section",
   "notes",
   "filed_on",
   "filed_by",
-  "amended_from"
+  "amended_from",
+  "correction_authorization"
  ],
  "fields": [
   {
@@ -134,7 +158,7 @@
   {
    "fieldname": "manual_section",
    "fieldtype": "Section Break",
-   "label": "Boxes 6 & 7 \u2014 Goods Imported"
+   "label": "Boxes 6 & 7 — Goods Imported"
   },
   {
    "fieldname": "box_6_amount",
@@ -174,7 +198,7 @@
   {
    "fieldname": "manual_help",
    "fieldtype": "HTML",
-   "options": "<div class=\"text-muted small\">Boxes 6 and 7 default from submitted UAE Customs Declaration rows in this period. Tick Override Customs Totals to type EmaraTax import figures instead. There is no EmaraTax filing API as of 2026-09 \u2014 export the accountant pack and file in the portal.</div>"
+   "options": "<div class=\"text-muted small\">Boxes 6 and 7 default from submitted UAE Customs Declaration rows in this period. Tick Override Customs Totals to type EmaraTax import figures instead. There is no EmaraTax filing API as of 2026-09 — export the accountant pack and file in the portal.</div>"
   },
   {
    "fieldname": "boxes_section",
@@ -243,11 +267,189 @@
    "options": "UAE VAT 201 Filing Log",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "filing_evidence",
+   "fieldtype": "Section Break",
+   "label": "External filing and settlement"
+  },
+  {
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "label": "Prepared by",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Approved by",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Approved on",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "review_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Reviewed values",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_reference",
+   "fieldtype": "Data",
+   "label": "EmaraTax acknowledgement reference",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_date",
+   "fieldtype": "Date",
+   "label": "External filing date",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "authority_receipt",
+   "fieldtype": "Attach",
+   "label": "Private acknowledgement receipt",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "settlement_reference",
+   "fieldtype": "Data",
+   "label": "Payment or refund reference",
+   "no_copy": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "settlement_date",
+   "fieldtype": "Date",
+   "label": "Payment or refund date",
+   "no_copy": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "correction_reason",
+   "fieldtype": "Small Text",
+   "label": "Correction explanation and disclosure reference",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "elimination_reference",
+   "fieldtype": "Data",
+   "label": "Group reconciliation and internal supply elimination reference",
+   "depends_on": "include_group_members",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "correction_authorization",
+   "label": "Approved correction workpaper or disclosure reference before cancellation",
+   "fieldtype": "Data",
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.docstatus==1"
+  },
+  {
+   "fieldname": "input_review",
+   "label": "Input VAT, reverse charge and adjustment workpaper reference",
+   "fieldtype": "Data",
+   "description": "Include document eligibility, mixed use, reverse charge declarations, blocked purchases and any subsequent recoveries.",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "input_confirmed",
+   "label": "Verified input tax, credit notes, relief recoveries and reverse charge eligibility",
+   "fieldtype": "Check",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_method",
+   "fieldtype": "Select",
+   "label": "Annual input tax adjustment",
+   "options": "\nNot due\nStandard 12-month year\nSpecialist schedule",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_end",
+   "fieldtype": "Date",
+   "label": "VAT year ended",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_eligible",
+   "fieldtype": "Currency",
+   "label": "Directly attributable recoverable input VAT",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_ineligible",
+   "fieldtype": "Currency",
+   "label": "Directly attributable non-recoverable input VAT for apportionment",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_residual",
+   "fieldtype": "Currency",
+   "label": "Residual input VAT pool",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_claimed",
+   "fieldtype": "Currency",
+   "label": "Residual VAT claimed during the year",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_actual",
+   "fieldtype": "Currency",
+   "label": "Residual VAT recoverable under actual use",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_special",
+   "fieldtype": "Currency",
+   "label": "Reviewed adjustment for short years or alternative methods",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 0,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "annual_adjustment",
+   "fieldtype": "Currency",
+   "label": "Box 9 annual adjustment included in net VAT",
+   "options": "AED",
+   "precision": "2",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-11 06:40:00.000000",
+ "modified": "2026-12-22 00:10:00.000000",
  "modified_by": "Administrator",
  "module": "UAE VAT",
  "name": "UAE VAT 201 Filing Log",

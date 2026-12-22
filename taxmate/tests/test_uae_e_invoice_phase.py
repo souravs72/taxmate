@@ -306,6 +306,9 @@ class TestMandateCustomFields(unittest.TestCase):
 				"uae_is_government_entity",
 				"uae_e_invoice_revenue_band",
 				"uae_e_invoice_cohort_override",
+				"uae_asp_appointed_on",
+				"uae_asp_reference",
+				"uae_exchange_reference",
 			},
 		)
 		band = next(f for f in CUSTOM_FIELDS["Company"] if f["fieldname"] == "uae_e_invoice_revenue_band")
@@ -328,6 +331,9 @@ class TestMandateFieldsAfterMigrate(unittest.TestCase):
 			"uae_is_government_entity",
 			"uae_e_invoice_revenue_band",
 			"uae_e_invoice_cohort_override",
+			"uae_asp_appointed_on",
+			"uae_asp_reference",
+			"uae_exchange_reference",
 		):
 			self.assertTrue(
 				frappe.db.has_column("Company", fieldname),

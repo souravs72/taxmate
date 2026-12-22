@@ -1,0 +1,119 @@
+import { useState } from "react";
+import DeskControl from "./DeskControl";
+import { useDocLayout } from "../lib/docLayout";
+import { useSave } from "../lib/resource";
+import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
+import { t } from "../i18n/strings";
+import { DT, METHOD } from "../lib/frappe";
+import { useSession } from "../lib/session";
+import { canSubmitSales } from "../lib/roles";
+import { ErrorBox } from "./ui";
+
+export type FilingState = {
+  name: string;
+  modified?: string;
+  company?: string;
+  docstatus?: number;
+  amended_from?: string;
+  elect_qfzp?: number;
+  include_group_members?: number;
+  annual_method?: string;
+  multinational?: number;
+  prepared_by?: string;
+  reviewed_by?: string;
+  authority_reference?: string;
+  authority_date?: string;
+  authority_receipt?: string;
+};
+
+export function FilingActions({ doctype, doc, reload, dirty }: {
+  doctype: string; doc: FilingState; reload: () => Promise<unknown>; dirty?: boolean;
+}) {
+  const session = useSession();
+  const act = useFrappePostCall("taxmate.uae.filing.act");
+  const review = useFrappePostCall("taxmate.uae.filing.review");
+  const [changes, setChanges] = useState<Record<string, unknown>>({});
+  const { layout } = useDocLayout(doctype);
+  const save = useSave();
+  const files = useFrappeGetCall<{message: {files: {file_name: string; file_url: string; is_private: number}[]}}>(
+    METHOD.attachments, { doctype, name: doc.name }, `attachments-${doctype}-${doc.name}`,
+  );
+  if (doc.docstatus === 2) return null;
+  const draft = doc.docstatus === 0;
+  const updated = Object.keys(changes).length > 0;
+  const values = { ...doc, ...changes };
+  function relevant(key: string) {
+    if (key === "correction_authorization") return !draft;
+    if (key === "correction_reason") return !!doc.amended_from;
+    if (key === "elimination_reference") return !!doc.include_group_members;
+    if (key === "dmtt_years") return !!Number(values.multinational);
+    if (key.startsWith("qfzp_")) return !!doc.elect_qfzp;
+    if (key.startsWith("annual_") && key !== "annual_method") {
+      if (!values.annual_method || values.annual_method === "Not due") return false;
+      if (key === "annual_end" || key === "annual_adjustment") return true;
+      return (key === "annual_special") === (values.annual_method === "Specialist schedule");
+    }
+    return true;
+  }
+  const controls = layout?.tabs.flatMap(tab => tab.sections?.flatMap(section => section.columns.flat()) ?? [])
+    .filter(field => (draft || field.allow_on_submit) && relevant(field.fieldname) && [
+      "eligibility_reference", "history_verified", "prior_revenue", "qfzp_review", "qfzp_total",
+      "loss_available", "foreign_tax_paid", "source_credit_cap", "multinational", "dmtt_years",
+      "ct_analysis", "specialist_required", "qfzp_nonqualifying", "qfzp_taxable", "loss_relief", "tax_credit", "elimination_reference",
+      "input_review", "input_confirmed", "annual_method", "annual_end", "annual_eligible", "annual_ineligible",
+      "annual_residual", "annual_claimed", "annual_actual", "annual_special", "annual_adjustment",
+      "correction_reason", "correction_authorization", "authority_reference", "authority_date", "settlement_date", "settlement_reference",
+    ].includes(field.fieldname));
+  function change(key: string, value: unknown) {
+    setChanges(previous => ({ ...previous, [key]: value }));
+  }
+  const busy = updated || save.loading || act.loading || review.loading || dirty || !doc.modified;
+  const canApprove = canSubmitSales(session.roles);
+  const proof = doc.authority_reference && doc.authority_date && doc.authority_receipt;
+  async function run(action: "generate" | "export" | "review" | "confirm") {
+    if (busy) return;
+    if (action === "confirm" && !window.confirm(t("filing.confirm"))) return;
+    if (action === "generate" && (doc.reviewed_by || doc.authority_receipt) && !window.confirm(t("filing.reset"))) return;
+    const args = { doctype, name: doc.name, modified: doc.modified };
+    act.reset();
+    review.reset();
+    const request = action === "review" ? review.call(args) : act.call({ ...args, action });
+    await request.then(() => { if (action === "export") void files.mutate(); return reload(); }).catch(() => undefined);
+  }
+  return (
+    <section aria-live="polite">
+      {draft && <p className="sub">{doc.prepared_by ? <>
+        {t("filing.by")} {doc.prepared_by} · {doc.reviewed_by
+          ? <>{t("filing.reviewer")} {doc.reviewed_by} · {t("filing.receipt")}</>
+          : t("filing.waiting")}
+      </> : t("filing.unverified")}</p>}
+      <details className="card cbody">
+        <summary style={{ minHeight: 44, lineHeight: "44px", cursor: "pointer" }}>{t("filing.details")}</summary>
+        <div className="fg">
+          {controls?.map(field => <DeskControl key={field.fieldname} field={field} doc={values} onChange={change} disabled={save.loading} />)}
+          {draft && <label>{t("filing.receipt")}
+            <select className="ctl" value={String(values.authority_receipt ?? "")} onChange={e => change("authority_receipt", e.target.value)}>
+              <option value="">—</option>
+              {files.data?.message?.files?.filter(f => f.is_private).map(f =>
+                <option key={f.file_url} value={f.file_url}>{f.file_name}</option>)}
+            </select>
+          </label>}
+        </div>
+        <button type="button" className="btn" disabled={!updated || save.loading || dirty || !doc.modified}
+          onClick={() => void save.updateDoc(doctype, doc.name, { ...changes, modified: doc.modified })
+            .then(() => { setChanges({}); return reload(); }).catch(() => undefined)}>{t("common.save")}</button>
+        {save.error && <ErrorBox error={save.error} />}
+      </details>
+      {draft && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBlock: 12 }}>
+        {doctype === DT.ctFiling && doc.company && <a className="btn quiet" href={`/taxmate/ct-settings/${encodeURIComponent(doc.company)}`} target="_blank" rel="noreferrer">{t("filing.settings")}</a>}
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => void run("generate")}>{t("filing.generate")}</button>
+        {doc.prepared_by && <button type="button" className="btn ghost" disabled={busy} onClick={() => void run("export")}>{t("filing.export")}</button>}
+        {canApprove && doc.prepared_by && doc.prepared_by !== session.user && !doc.reviewed_by &&
+          <button type="button" className="btn" disabled={busy} onClick={() => void run("review")}>{t("filing.approve")}</button>}
+        {canApprove && doc.reviewed_by &&
+          <button type="button" className="btn" disabled={busy || !proof} onClick={() => void run("confirm")}>{t("filing.record")}</button>}
+      </div>}
+      {(act.error || review.error) && <ErrorBox error={act.error || review.error} />}
+    </section>
+  );
+}

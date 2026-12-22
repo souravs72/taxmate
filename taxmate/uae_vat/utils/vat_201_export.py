@@ -21,6 +21,10 @@ EMARATAX_API_NOTE = (
 def export_accountant_pack(doc) -> dict:
 	"""Attach box CSV + invoice listing CSV to the filing log."""
 	doc.check_permission("write")
+	frappe.has_permission("Company", "read", doc.company, throw=True)
+	for source in ("Sales Invoice", "Purchase Invoice"):
+		frappe.has_permission(source, "read", throw=True)
+		frappe.has_permission(source, "export", throw=True)
 	if not doc.boxes:
 		frappe.throw(_("Generate the VAT 201 boxes before exporting the accountant pack."))
 
@@ -68,6 +72,7 @@ def _boxes_csv(doc) -> str:
 	writer.writerow(["Period Start", doc.period_start])
 	writer.writerow(["Period End", doc.period_end])
 	writer.writerow(["Due Date", doc.filing_due_date])
+	writer.writerow(["Annual input VAT adjustment included in Box 9", doc.get("annual_adjustment") or 0])
 	writer.writerow([])
 	writer.writerow(["Box", "Legend", "Amount (AED)", "VAT Amount (AED)"])
 	for row in doc.boxes:
@@ -77,11 +82,21 @@ def _boxes_csv(doc) -> str:
 	return buf.getvalue()
 
 
+def _scope(doc):
+	if doc.get("include_group_members") and doc.get("vat_group"):
+		from taxmate.uae_vat.utils.vat_group import member_windows
+
+		frappe.has_permission("UAE VAT Group", "read", doc.vat_group, throw=True)
+		return member_windows(doc.vat_group, doc.period_start, doc.period_end)
+	return [(doc.company, doc.period_start, doc.period_end)]
+
+
 def _invoices_csv(doc) -> str:
 	buf = io.StringIO()
 	writer = csv.writer(buf)
 	writer.writerow(
 		[
+			"Company",
 			"Doctype",
 			"Name",
 			"Posting Date",
@@ -91,22 +106,30 @@ def _invoices_csv(doc) -> str:
 			"UAE VAT (AED)",
 			"Box 9 Recoverable",
 			"Is Return",
+			"Excluded within VAT group",
 		]
 	)
-	for row in list_period_invoices(doc.company, doc.period_start, doc.period_end):
-		writer.writerow(
-			[
-				row.get("doctype"),
-				row.get("name"),
-				row.get("posting_date"),
-				row.get("party"),
-				row.get("vat_emirate") or "",
-				row.get("base_net_total") or 0,
-				row.get("uae_vat_amount") or 0,
-				row.get("recoverable_standard_rated_expenses") or "",
-				row.get("is_return") or 0,
-			]
-		)
+	from taxmate.uae_vat.utils.vat_group import internal_vouchers
+
+	windows = _scope(doc)
+	for company, start, end in windows:
+		internal = internal_vouchers(company, start, end, windows) if doc.get("include_group_members") else {}
+		for row in list_period_invoices(company, start, end):
+			writer.writerow(
+				[
+					company,
+					row.get("doctype"),
+					row.get("name"),
+					row.get("posting_date"),
+					row.get("party"),
+					row.get("vat_emirate") or "",
+					row.get("base_net_total") or 0,
+					row.get("uae_vat_amount") or 0,
+					row.get("recoverable_standard_rated_expenses") or "",
+					row.get("is_return") or 0,
+					int(row.get("name") in internal.get(row.get("doctype"), ())),
+				]
+			)
 	return buf.getvalue()
 
 
@@ -114,17 +137,27 @@ def _customs_csv(doc) -> str:
 	buf = io.StringIO()
 	writer = csv.writer(buf)
 	writer.writerow(
-		["Name", "Declaration Date", "Declaration Number", "Box", "Taxable (AED)", "Import VAT (AED)"]
+		[
+			"Company",
+			"Name",
+			"Declaration Date",
+			"Declaration Number",
+			"Box",
+			"Taxable (AED)",
+			"Import VAT (AED)",
+		]
 	)
-	for row in list_period_customs(doc.company, doc.period_start, doc.period_end):
-		writer.writerow(
-			[
-				row.get("name"),
-				row.get("posting_date"),
-				row.get("declaration_number"),
-				"7" if row.get("is_adjustment") else "6",
-				row.get("taxable_amount") or 0,
-				row.get("vat_amount") or 0,
-			]
-		)
+	for company, start, end in _scope(doc):
+		for row in list_period_customs(company, start, end):
+			writer.writerow(
+				[
+					company,
+					row.get("name"),
+					row.get("posting_date"),
+					row.get("declaration_number"),
+					"7" if row.get("is_adjustment") else "6",
+					row.get("taxable_amount") or 0,
+					row.get("vat_amount") or 0,
+				]
+			)
 	return buf.getvalue()

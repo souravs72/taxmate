@@ -61,7 +61,7 @@ def merge_vat_201_boxes(results: list[dict]) -> list[dict]:
 	return [by_box[key] for key in order]
 
 
-def members_in_period(vat_group: str, period_start, period_end) -> list[str]:
+def member_windows(vat_group: str, period_start, period_end) -> list[tuple]:
 	"""Company names in a submitted (or draft) VAT group overlapping the period."""
 	import frappe
 
@@ -75,9 +75,16 @@ def members_in_period(vat_group: str, period_start, period_end) -> list[str]:
 	companies = []
 	for row in rows:
 		if date_windows_overlap(row.from_date, row.to_date, period_start, period_end):
-			if row.company and row.company not in companies:
-				companies.append(row.company)
+			if row.company:
+				frappe.has_permission("Company", "read", row.company, throw=True)
+				start = max(getdate(period_start), getdate(row.from_date))
+				end = min(getdate(period_end), getdate(row.to_date)) if row.to_date else getdate(period_end)
+				companies.append((row.company, start, end))
 	return companies
+
+
+def members_in_period(vat_group: str, period_start, period_end) -> list[str]:
+	return [name for name, _, _ in member_windows(vat_group, period_start, period_end)]
 
 
 def active_group_for_company(company: str, as_of) -> dict | None:
@@ -105,3 +112,33 @@ def active_group_for_company(company: str, as_of) -> dict | None:
 					"is_representative": int(row.is_representative or 0),
 				}
 	return None
+
+
+def internal_vouchers(company, start, end, windows):
+	"""Identify both legs only while the counterparty and issuer share membership."""
+	import frappe
+	from frappe import _
+
+	result = {}
+	for dt in ("Sales Invoice", "Purchase Invoice"):
+		excluded = []
+		for row in frappe.get_all(
+			dt,
+			filters={"company": company, "docstatus": 1, "posting_date": ["between", [start, end]]},
+			or_filters=[
+				["represents_company", "is", "set"],
+				["inter_company_invoice_reference", "is", "set"],
+			],
+			fields=["name", "posting_date", "represents_company", "inter_company_invoice_reference"],
+		):
+			if not row.represents_company:
+				frappe.throw(_("Reconcile the missing intercompany counterparty on {0}.").format(row.name))
+			if any(
+				other != company
+				and other == row.represents_company
+				and in_membership_window(row.posting_date, first, last)
+				for other, first, last in windows
+			):
+				excluded.append(row.name)
+		result[dt] = tuple(excluded)
+	return result

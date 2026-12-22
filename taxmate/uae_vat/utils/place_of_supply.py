@@ -13,11 +13,13 @@ _GOODS_TYPES = frozenset({"Goods", "Both"})
 _OUT_OF_SCOPE_OK = frozenset({"Out of Scope"})
 
 
-def is_simplified_tax_invoice(has_buyer_trn: bool, base_grand_total: float) -> bool:
-	"""True for B2C supplies at or under the FTA simplified-invoice threshold."""
-	if has_buyer_trn:
-		return False
-	return abs(flt(base_grand_total)) <= SIMPLIFIED_TAX_INVOICE_THRESHOLD_AED
+def is_simplified_tax_invoice(
+	has_buyer_trn: bool, base_grand_total: float, *, reverse_charge: bool = False, electronic: bool = False
+) -> bool:
+	"""Article 59 simplified VAT invoices. Electronic exchange requires its own schema."""
+	return not (reverse_charge or electronic) and (
+		not has_buyer_trn or abs(flt(base_grand_total)) <= SIMPLIFIED_TAX_INVOICE_THRESHOLD_AED
+	)
 
 
 def expected_vat_category(company_in_dz: bool, party_in_dz: bool, item_type: str | None) -> str | None:
@@ -136,7 +138,9 @@ def validate_sales_order(doc, on_submit: bool = False) -> None:
 				frappe.throw(message, title=_("Place of Supply"))
 			frappe.msgprint(message, title=_("Place of Supply"), indicator="orange", alert=True)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Customer",
@@ -160,7 +164,9 @@ def validate_delivery_note(doc, on_submit: bool = False) -> None:
 				title=_("Place of Supply"),
 			)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Customer", doc.get("customer"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Customer",
@@ -201,7 +207,9 @@ def validate_purchase_order(doc, on_submit: bool = False) -> None:
 		return
 	stamp_vat_emirate(doc)
 
-	if on_submit and (_zone_flag("Company", doc.get("company")) or _zone_flag("Supplier", doc.get("supplier"))):
+	if on_submit and (
+		_zone_flag("Company", doc.get("company")) or _zone_flag("Supplier", doc.get("supplier"))
+	):
 		_validate_designated_zone(
 			doc,
 			party_doctype="Supplier",

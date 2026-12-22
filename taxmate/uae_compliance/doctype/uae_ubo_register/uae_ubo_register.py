@@ -28,6 +28,36 @@ class UAEUBORegister(Document):
 		self.status = ubo_register_status([row.status for row in self.change_log])
 
 	def _validate_owner_rows(self):
+		from frappe.utils import flt
+
+		active = [row for row in self.beneficial_owners if row.is_active]
+		for row in active:
+			basis = row.control_basis or ""
+			if not 0 <= flt(row.ownership_percentage) <= 100 or not 0 <= flt(row.voting_percentage) <= 100:
+				frappe.throw(_("Beneficial ownership and voting rights must be percentages."))
+			if basis.startswith("Ownership") and flt(row.ownership_percentage) < 25:
+				frappe.throw(_("Ownership basis requires at least 25% direct or indirect ownership."))
+			if basis.startswith("Holds") and flt(row.voting_percentage) < 25:
+				frappe.throw(_("Voting control requires at least 25% of votes."))
+			if basis.startswith("Senior") and any(
+				not (r.control_basis or "").startswith("Senior") for r in active
+			):
+				frappe.throw(
+					_("Senior management is a fallback only when no controlling person is identified.")
+				)
+			if not basis.startswith(("Holds", "Ownership")) and not row.control_reference:
+				frappe.throw(_("Record the evidence for control or senior management fallback."))
+		old = self.get_doc_before_save()
+
+		def ownership(rows):
+			return {r.name: tuple(str(r.get(field.fieldname) or "") for field in r.meta.fields) for r in rows}
+
+		if (
+			old
+			and ownership(self.beneficial_owners) != ownership(old.beneficial_owners)
+			and not any(not r.name or r.is_new() for r in self.change_log)
+		):
+			frappe.throw(_("Log a dated ownership change with the updated register."))
 		for row in self.beneficial_owners:
 			if not chain_resolves_to_natural_person(
 				row.get("person_type"), row.get("ultimate_natural_person")
@@ -75,8 +105,8 @@ class UAEUBORegister(Document):
 			row.reporting_deadline = ubo_change_reporting_deadline(change_date, deadline_days)
 			row.status = ubo_change_status(change_date, reported_on, deadline_days, current_date)
 
-	@frappe.whitelist()
-	def log_change(self, change_type: str, change_date, description: str = ""):
+	@frappe.whitelist(methods=["POST"])
+	def log_change(self, change_type: str, change_date: str, description: str = ""):
 		"""Append a change-log row (called from the form's 'Log a Change' button)."""
 		self.check_permission("write")
 		self.append(

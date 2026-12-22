@@ -5,20 +5,27 @@ Does not e-file. Numbers are AED, rounded to 2 decimals (FTA style).
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_months, flt, getdate, nowdate
+from frappe.utils import add_days, flt, getdate, nowdate
 
 from taxmate.uae_corporate_tax.constants import (
 	DE_MINIMIS_AMOUNT_AED,
 	DE_MINIMIS_PERCENT,
-	FILING_MONTHS_AFTER_PERIOD,
-	SBR_LAST_PERIOD_END,
 	SBR_REVENUE_THRESHOLD_AED,
 	STANDARD_RATE_PERCENT,
 	ZERO_RATE_BAND_AED,
+)
+from taxmate.uae_corporate_tax.utils.eligibility import (
+	income_after_losses,
+	money,
+	net_due,
+	nine_months_after,
+	relief_period,
+	requires_top_up_review,
 )
 
 
@@ -29,18 +36,7 @@ def r2(value) -> float:
 def filing_due_date(period_end, company: str | None = None):
 	if not period_end:
 		return None
-	year_end = None
-	if company:
-		try:
-			from erpnext.accounts.utils import get_fiscal_year
-
-			fiscal = get_fiscal_year(date=period_end, company=company, as_dict=True)
-			if fiscal and fiscal.get("year_end_date"):
-				year_end = fiscal["year_end_date"]
-		except Exception:
-			year_end = None
-	target_end = year_end or period_end
-	return add_months(getdate(target_end), FILING_MONTHS_AFTER_PERIOD)
+	return nine_months_after(getdate(period_end))
 
 
 def filing_deadline_status(due, docstatus, today=None, lead_days: int = 30) -> str:
@@ -75,7 +71,7 @@ def standard_tax(
 	zero_band: float = ZERO_RATE_BAND_AED,
 	rate: float = STANDARD_RATE_PERCENT,
 ) -> float:
-	return r2(max(0.0, flt(taxable) - flt(zero_band)) * flt(rate) / 100.0)
+	return money(max(Decimal(0), Decimal(str(taxable)) - Decimal(str(zero_band))) * Decimal(str(rate)) / 100)
 
 
 def sbr_available(
@@ -84,8 +80,11 @@ def sbr_available(
 	period_end,
 	threshold: float = SBR_REVENUE_THRESHOLD_AED,
 ) -> bool:
-	"""SBR: revenue ≤ AED 3m this period and every previous period; periods ending ≤ 2026-12-31."""
-	if getdate(period_end) > getdate(SBR_LAST_PERIOD_END):
+	if (
+		not period_end
+		or not relief_period(getdate(period_end), getdate(period_end))
+		or prior_max_revenue is None
+	):
 		return False
 	return flt(revenue) <= flt(threshold) and flt(prior_max_revenue) <= flt(threshold)
 
@@ -104,7 +103,9 @@ def de_minimis_ok(
 	percent: float = DE_MINIMIS_PERCENT,
 	cap: float = DE_MINIMIS_AMOUNT_AED,
 ) -> bool:
-	return flt(non_qualifying_revenue) <= de_minimis_limit(total_revenue, percent, cap)
+	return Decimal(str(non_qualifying_revenue)) <= min(
+		Decimal(str(total_revenue)) * Decimal(str(percent)) / 100, Decimal(str(cap))
+	)
 
 
 def qfzp_tax(
@@ -115,21 +116,17 @@ def qfzp_tax(
 	rate: float = STANDARD_RATE_PERCENT,
 	percent: float = DE_MINIMIS_PERCENT,
 	cap: float = DE_MINIMIS_AMOUNT_AED,
+	*,
+	attributed_income: float | None = None,
 ) -> tuple[float, bool]:
-	"""QFZP: 0% on qualifying share; 9% on the rest. No AED 375k band.
-
-	If de minimis fails, the whole taxable profit is taxed at 9%.
-	The qualifying/non-qualifying split of taxable profit follows revenue weights.
-	"""
-	ok = de_minimis_ok(non_qualifying_revenue, total_revenue, percent, cap)
-	taxable = flt(taxable)
-	if not ok:
-		return r2(max(0.0, taxable) * flt(rate) / 100.0), False
-	if flt(total_revenue) <= 0:
-		return 0.0, True
-	nq_share = min(1.0, flt(non_qualifying_revenue) / flt(total_revenue))
-	nq_taxable = taxable * nq_share
-	return r2(max(0.0, nq_taxable) * flt(rate) / 100.0), True
+	"""A failed test ends QFZP status. Never apportion taxable income by turnover."""
+	if not 0 <= non_qualifying_revenue <= total_revenue or qualifying_revenue < 0:
+		raise ValueError("Check revenue in the de minimis schedule.")
+	if not de_minimis_ok(non_qualifying_revenue, total_revenue, percent, cap):
+		return standard_tax(taxable), False
+	if attributed_income is None or attributed_income < 0:
+		raise ValueError("A separate taxable income attribution schedule is required.")
+	return standard_tax(attributed_income, zero_band=0, rate=rate), True
 
 
 def compute_ct(
@@ -143,15 +140,34 @@ def compute_ct(
 	gl: dict | None = None,
 	split: dict | None = None,
 	prior: float | None = None,
+	review: dict | None = None,
 ) -> dict[str, Any]:
 	"""Build the year-end CT pack numbers from GL + adjustments + elections."""
+	review = review or {}
+	if getdate(period_start) < getdate("2023-06-01") or getdate(period_start) > getdate(period_end):
+		frappe.throw(_("Check the Corporate Tax period. It must start on or after 1 June 2023."))
+	if gl is None:
+		frappe.has_permission("Company", "read", company, throw=True)
+		frappe.has_permission("GL Entry", "read", throw=True)
+		if frappe.db.get_value("Company", company, "default_currency") != "AED":
+			frappe.throw(_("Non-AED books require a separate AED tax reconciliation."))
 	settings = settings if settings is not None else get_ct_settings(company)
+	if settings.get("ct_scope") == "Specialist review required" or settings.get("dmtt_scope"):
+		frappe.throw(_("A specialist computation is required for this entity."))
 	zero_band = _setting(settings, "zero_rate_band", ZERO_RATE_BAND_AED)
 	rate = _setting(settings, "standard_rate", STANDARD_RATE_PERCENT)
 	sbr_threshold = _setting(settings, "sbr_revenue_threshold", SBR_REVENUE_THRESHOLD_AED)
 	de_pct = _setting(settings, "de_minimis_percent", DE_MINIMIS_PERCENT)
 	de_cap = _setting(settings, "de_minimis_amount", DE_MINIMIS_AMOUNT_AED)
 
+	if (zero_band, rate, sbr_threshold, de_pct, de_cap) != (
+		ZERO_RATE_BAND_AED,
+		STANDARD_RATE_PERCENT,
+		SBR_REVENUE_THRESHOLD_AED,
+		DE_MINIMIS_PERCENT,
+		DE_MINIMIS_AMOUNT_AED,
+	):
+		frappe.throw(_("Review UAE CT Settings. Rates or thresholds differ from statutory values."))
 	if elect_sbr is None:
 		elect_sbr = int(settings.get("elect_small_business_relief") or 0)
 	if elect_qfzp is None:
@@ -160,7 +176,8 @@ def compute_ct(
 	gl = gl if gl is not None else fetch_gl_totals(company, period_start, period_end)
 	split = split if split is not None else fetch_income_split(company, period_start, period_end)
 	if prior is None:
-		prior = prior_max_revenue(company, period_end)
+		prior = prior_max_revenue(company, period_start)
+	prior = max(prior, flt(review.get("prior_revenue")))
 
 	profit = gl["accounting_profit"]
 	revenue = gl["revenue"]
@@ -180,29 +197,64 @@ def compute_ct(
 	if elect_sbr and elect_qfzp:
 		frappe.throw(_("Small Business Relief and QFZP cannot be elected in the same tax period."))
 
-	if elect_qfzp:
-		regime = "QFZP"
-		tax, de_minimis_passed = qfzp_tax(
-			taxable,
-			split["qualifying_revenue"],
-			split["non_qualifying_revenue"],
-			revenue,
-			rate=rate,
-			percent=de_pct,
-			cap=de_cap,
+	loss = flt(review.get("loss_relief"))
+	credit = flt(review.get("tax_credit"))
+	if loss > flt(review.get("loss_available")):
+		frappe.throw(_("Loss utilisation exceeds the verified balance."))
+	if credit and not 0 <= credit <= flt(review.get("source_credit_cap")) <= flt(
+		review.get("foreign_tax_paid")
+	):
+		frappe.throw(_("Check foreign tax paid and the credit limit for each income source."))
+	try:
+		top_up = requires_top_up_review(
+			getdate(period_start), bool(review.get("multinational")), int(review.get("dmtt_years") or 0)
 		)
-		if not de_minimis_passed:
-			regime = "QFZP (de minimis failed)"
-	elif elect_sbr:
-		sbr_ok = sbr_available(revenue, prior, period_end, threshold=sbr_threshold)
-		if sbr_ok:
+	except ValueError:
+		frappe.throw(_("Check the four preceding fiscal years."))
+	if top_up or review.get("specialist_required"):
+		frappe.throw(_("A specialist computation is required before using this worksheet."))
+	if elect_sbr or elect_qfzp or loss or credit or review.get("multinational"):
+		if not review.get("history_verified") or not (review.get("eligibility_reference") or "").strip():
+			frappe.throw(_("Verify prior returns and attach a workpaper reference on the CT filing log."))
+	if elect_qfzp:
+		if not review.get("qfzp_review") or settings.get("ct_scope") != "Resident":
+			frappe.throw(_("Confirm free-zone eligibility and the income attribution schedule."))
+		if loss:
+			frappe.throw(_("Free-zone loss utilisation needs a separate attribution review."))
+		total = flt(review.get("qfzp_total"))
+		nq = flt(review.get("qfzp_nonqualifying"))
+		if (
+			(revenue > 0 and total == 0)
+			or not 0 <= nq <= total <= revenue
+			or flt(review.get("qfzp_taxable")) < 0
+		):
+			frappe.throw(_("Check the de minimis revenue and taxable income schedules."))
+		tax, de_minimis_passed = qfzp_tax(
+			taxable, total - nq, nq, total, attributed_income=flt(review.get("qfzp_taxable"))
+		)
+		regime = "QFZP" if de_minimis_passed else "QFZP (de minimis failed)"
+	else:
+		if elect_sbr:
+			sbr_ok = (
+				settings.get("ct_scope") == "Resident"
+				and not settings.get("large_mne")
+				and sbr_available(revenue, prior, period_end, threshold=sbr_threshold)
+			)
+			if not sbr_ok or loss or credit:
+				frappe.throw(
+					_("Small Business Relief is unavailable. Review exclusions, history and elections.")
+				)
 			regime = "Small Business Relief"
 			taxable = 0.0
-			tax = 0.0
-		else:
-			tax = standard_tax(taxable, zero_band=zero_band, rate=rate)
-	else:
+		try:
+			taxable = income_after_losses(taxable, loss)
+		except ValueError:
+			frappe.throw(_("Check the loss claim against the 75% limit."))
 		tax = standard_tax(taxable, zero_band=zero_band, rate=rate)
+	try:
+		tax = net_due(tax, credit)
+	except ValueError:
+		frappe.throw(_("Tax credits cannot exceed tax due or be negative."))
 
 	return {
 		"company": company,
@@ -223,7 +275,7 @@ def compute_ct(
 		"qualifying_revenue": r2(split["qualifying_revenue"]),
 		"non_qualifying_revenue": r2(split["non_qualifying_revenue"]),
 		"unclassified_revenue": r2(split["unclassified_revenue"]),
-		"de_minimis_limit": de_minimis_limit(revenue, de_pct, de_cap),
+		"de_minimis_limit": de_minimis_limit(total if elect_qfzp else revenue, de_pct, de_cap),
 		"de_minimis_passed": int(de_minimis_passed),
 		"prior_max_revenue": r2(prior),
 		"fta_note": _(
@@ -264,6 +316,18 @@ def get_ct_settings(company: str) -> dict[str, Any]:
 		"de_minimis_percent": doc.get("de_minimis_percent"),
 		"de_minimis_amount": doc.get("de_minimis_amount"),
 		"reminder_days": doc.get("reminder_days"),
+		**{
+			k: doc.get(k)
+			for k in (
+				"ct_trn",
+				"ct_certificate",
+				"ct_effective_from",
+				"ct_effective_until",
+				"ct_scope",
+				"large_mne",
+				"dmtt_scope",
+			)
+		},
 		"enable_withholding": doc.get("enable_withholding"),
 	}
 
@@ -281,11 +345,17 @@ def fetch_gl_totals(company: str, period_start, period_end) -> dict[str, float]:
 		inner join `tabAccount` a on a.name = ge.account
 		where ge.company = %(company)s
 			and ge.is_cancelled = 0
+			and ifnull(ge.finance_book, '') in ('', %(finance_book)s)
 			and ge.voucher_type != 'Period Closing Voucher'
 			and ifnull(ge.is_opening, 'No') = 'No'
 			and ge.posting_date between %(from_date)s and %(to_date)s
 		""",
-		{"company": company, "from_date": period_start, "to_date": period_end},
+		{
+			"company": company,
+			"from_date": period_start,
+			"to_date": period_end,
+			"finance_book": frappe.get_cached_value("Company", company, "default_finance_book") or "",
+		},
 		as_dict=True,
 	)
 	revenue = flt(row[0].revenue) if row else 0.0
@@ -302,21 +372,25 @@ def fetch_income_split(company: str, period_start, period_end) -> dict[str, floa
 	empty = {"qualifying_revenue": 0.0, "non_qualifying_revenue": 0.0, "unclassified_revenue": 0.0}
 	if not frappe.db.exists("DocType", "Sales Invoice"):
 		return empty
+	from frappe.query_builder.functions import Sum
+	from pypika.terms import ValueWrapper
+
+	invoice = frappe.qb.DocType("Sales Invoice")
 	class_field = (
-		"ifnull(si.uae_ct_income_class, 'Unclassified')"
+		invoice.uae_ct_income_class
 		if frappe.db.has_column("Sales Invoice", "uae_ct_income_class")
-		else "'Unclassified'"
+		else ValueWrapper("Unclassified")
 	)
-	rows = frappe.db.sql(
-		f"""
-		select {class_field} as cls, sum(si.base_net_total) as amount
-		from `tabSales Invoice` si
-		where si.docstatus = 1 and si.company = %(company)s
-			and si.posting_date between %(from_date)s and %(to_date)s
-		group by cls
-		""",
-		{"company": company, "from_date": period_start, "to_date": period_end},
-		as_dict=True,
+	rows = (
+		frappe.qb.from_(invoice)
+		.select(class_field.as_("cls"), Sum(invoice.base_net_total).as_("amount"))
+		.where(
+			(invoice.docstatus == 1)
+			& (invoice.company == company)
+			& invoice.posting_date.between(period_start, period_end)
+		)
+		.groupby(class_field)
+		.run(as_dict=True)
 	)
 	out = dict(empty)
 	for row in rows or []:

@@ -25,12 +25,41 @@ def execute(filters=None):
 
 	from taxmate.uae_corporate_tax.utils.corporate_tax import compute_ct
 
+	match = frappe.get_list(
+		"UAE CT Filing Log",
+		filters={
+			"company": filters["company"],
+			"period_start": filters["from_date"],
+			"period_end": filters["to_date"],
+			"docstatus": ["<", 2],
+		},
+		pluck="name",
+		limit=1,
+	)
+	log = frappe.get_doc("UAE CT Filing Log", match[0]) if match else None
+	if log:
+		log.check_permission("read")
+		if log.docstatus == 1:
+			return columns, [
+				{"line": _(label), "amount": log.get(key), "note": _("Filed snapshot")}
+				for label, key in (
+					("Regime", "regime"),
+					("Revenue", "revenue"),
+					("Expenses", "expenses"),
+					("Accounting profit", "accounting_profit"),
+					("Taxable profit", "taxable_profit"),
+					("Tax payable", "tax_payable"),
+					("Filing due", "filing_due_date"),
+				)
+			]
 	result = compute_ct(
 		filters["company"],
 		filters["from_date"],
 		filters["to_date"],
-		elect_sbr=int(filters.get("elect_sbr") or 0),
-		elect_qfzp=int(filters.get("elect_qfzp") or 0),
+		adjustments=log.adjustments if log else None,
+		review=log.as_dict() if log else None,
+		elect_sbr=log.elect_small_business_relief if log else int(filters.get("elect_sbr") or 0),
+		elect_qfzp=log.elect_qfzp if log else int(filters.get("elect_qfzp") or 0),
 	)
 	rows = [
 		("Regime", result["regime"], ""),
@@ -41,13 +70,15 @@ def execute(filters=None):
 		("Tax payable", result["tax_payable"], _("AED")),
 	]
 	if result.get("qfzp_elected"):
-		rows.extend([
-			("Qualifying revenue", result["qualifying_revenue"], _("QFZP")),
-			("Non-qualifying revenue", result["non_qualifying_revenue"], _("Includes unclassified")),
-			("De minimis limit", result["de_minimis_limit"], _("Lower of 5% and AED 5m")),
-			("De minimis passed", _("Yes") if result["de_minimis_passed"] else _("No"), ""),
-		])
-	rows.append(("Filing due", result["filing_due_date"], _("Fiscal year end + 9 months")))
+		rows.extend(
+			[
+				("Qualifying revenue", result["qualifying_revenue"], _("QFZP")),
+				("Non-qualifying revenue", result["non_qualifying_revenue"], _("Includes unclassified")),
+				("De minimis limit", result["de_minimis_limit"], _("Lower of 5% and AED 5m")),
+				("De minimis passed", _("Yes") if result["de_minimis_passed"] else _("No"), ""),
+			]
+		)
+	rows.append(("Filing due", result["filing_due_date"], _("Tax period end + 9 months")))
 	data = [{"line": label, "amount": amount, "note": note} for label, amount, note in rows]
 	return columns, data
 

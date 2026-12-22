@@ -91,12 +91,20 @@ def compute_vat_201(
 	box_6_vat_amount: float = 0,
 	box_7_amount: float = 0,
 	box_7_vat_amount: float = 0,
+	*,
+	internal: dict | None = None,
 ) -> dict[str, Any]:
 	"""Return every box of VAT Form 201 for ``company`` for the given period.
 
 	``box_6_*`` / ``box_7_*`` are customs totals (or operator overrides).
 	"""
 	_validate_company(company)
+	if frappe.get_cached_value("Company", company, "default_currency") != "AED":
+		frappe.throw(
+			_(
+				"VAT 201 requires reconciled AED amounts at the supply-date rates. Period-end conversion is unsupported."
+			)
+		)
 	_validate_uae_vat_accounts(company)
 	period_start, period_end = getdate(period_start), getdate(period_end)
 	if period_end < period_start:
@@ -104,6 +112,8 @@ def compute_vat_201(
 
 	filters = {"company": company, "from_date": period_start, "to_date": period_end}
 
+	filters["outside_sales"] = (internal or {}).get("Sales Invoice") or ("",)
+	filters["outside_purchases"] = (internal or {}).get("Purchase Invoice") or ("",)
 	box_1_rows = _standard_rated_emiratewise(filters)
 	from taxmate.uae_vat.utils.special_regime_ledger import (
 		apply_box_1_special_regimes,
@@ -245,12 +255,6 @@ def compute_vat_201(
 			row["amount"] = 0
 
 	from taxmate.uae_e_invoicing.constants import AED_CURRENCY
-	from taxmate.uae_vat.utils.tax_currency import company_to_aed_rate, scale_boxes, to_aed
-
-	rate = company_to_aed_rate(company, period_end)
-	if flt(rate) != 1:
-		boxes = scale_boxes(boxes, rate)
-		totals = {key: to_aed(value, rate) for key, value in totals.items()}
 
 	return {
 		"company": company,
@@ -260,7 +264,7 @@ def compute_vat_201(
 		**totals,
 		"requires_manual_box_6_7": False,
 		"tax_currency": AED_CURRENCY,
-		"tax_currency_rate": rate,
+		"tax_currency_rate": 1.0,
 	}
 
 
@@ -279,7 +283,7 @@ def append_vat_201_totals(detail_boxes: list[dict]) -> tuple[list[dict], dict[st
 	)
 	totals = compute_totals(
 		box_1_vat_amount=box_1_vat,
-		box_2_vat_amount=_vat("2"),
+		box_2_vat_amount=-_vat("2"),
 		box_3_vat_amount=_vat("3"),
 		box_6_vat_amount=_vat("6"),
 		box_7_vat_amount=_vat("7"),
@@ -308,7 +312,7 @@ def append_vat_201_totals(detail_boxes: list[dict]) -> tuple[list[dict], dict[st
 	boxes.append(
 		{
 			"box_no": "12",
-			"legend": _("Net VAT due (or reclaimable) for the period"),
+			"legend": _("Total value of due tax for the period"),
 			"amount": 0,
 			"vat_amount": totals["box_12_vat_amount"],
 			"is_subtotal": 1,
@@ -416,6 +420,7 @@ def _standard_rated_emiratewise(filters: dict) -> list[dict[str, Any]]:
 	VAT is taken only from Sales Taxes whose account is listed on
 	UAE VAT Settings — extra invoice taxes must not inflate Box 1.
 	"""
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	amount_rows = frappe.db.sql(_box_1_amount_sql(), filters, as_dict=True)
 	vat_rows = frappe.db.sql(_box_1_vat_sql(), filters, as_dict=True)
 	by_amount = {row.emirate: row.amount for row in amount_rows}
@@ -464,19 +469,19 @@ def _box_1_amount_sql() -> str:
 	adds the margin afterwards, which Desk's report does not do.
 	Called by ``_standard_rated_emiratewise`` from ``compute_vat_201``.
 	"""
-	margin = ""
-	if frappe.db.has_column("Sales Invoice Item", "uae_is_margin_scheme"):
-		margin = "and ifnull(i.uae_is_margin_scheme, 0) != 1"
+	category_join, category_filter = _box_1_item_predicates()
 	return f"""
 		select s.vat_emirate as emirate, sum(i.base_net_amount) as amount
 		from `tabSales Invoice Item` i
 		inner join `tabSales Invoice` s on i.parent = s.name
+		{category_join}
 		where
 			s.docstatus = 1 and s.company = %(company)s
 			and s.posting_date between %(from_date)s and %(to_date)s
-			and i.is_exempt != 1
-			and i.is_zero_rated != 1
-			{margin}
+			and s.name not in %(outside_sales)s
+			and ifnull(i.is_exempt, 0) != 1
+			and ifnull(i.is_zero_rated, 0) != 1
+			{category_filter}
 		group by s.vat_emirate
 	"""
 
@@ -492,6 +497,7 @@ def _box_1_vat_sql() -> str:
 			and tax.parenttype = 'Sales Invoice'
 			and s.company = %(company)s
 			and s.posting_date between %(from_date)s and %(to_date)s
+			and s.name not in %(outside_sales)s
 			and tax.account_head in (
 				select account from `tabUAE VAT Account` where parent = %(company)s
 			)
@@ -588,33 +594,30 @@ def list_period_invoices(company: str, period_start, period_end) -> list[dict[st
 
 def _uae_vat_by_voucher(doctype: str, company: str, period_start, period_end) -> dict[str, float]:
 	"""Header UAE VAT per submitted voucher (accountant pack, not all invoice taxes)."""
-	if doctype == "Sales Invoice":
-		tax_table = "tabSales Taxes and Charges"
-	elif doctype == "Purchase Invoice":
-		tax_table = "tabPurchase Taxes and Charges"
-	else:
+	from frappe.query_builder.functions import Sum
+
+	if doctype not in ("Sales Invoice", "Purchase Invoice"):
 		return {}
-	parent_table = f"tab{doctype}"
-	rows = frappe.db.sql(
-		f"""
-		select tax.parent as name, sum(tax.base_tax_amount) as uae_vat
-		from `{tax_table}` tax
-		inner join `{parent_table}` p on tax.parent = p.name
-		where p.docstatus = 1 and tax.parenttype = %(doctype)s
-			and p.company = %(company)s
-			and p.posting_date between %(from_date)s and %(to_date)s
-			and tax.account_head in (
-				select account from `tabUAE VAT Account` where parent = %(company)s
-			)
-		group by tax.parent
-		""",
-		{
-			"doctype": doctype,
-			"company": company,
-			"from_date": period_start,
-			"to_date": period_end,
-		},
-		as_dict=True,
+	tax = frappe.qb.DocType(
+		"Sales Taxes and Charges" if doctype == "Sales Invoice" else "Purchase Taxes and Charges"
+	)
+	parent = frappe.qb.DocType(doctype)
+	account = frappe.qb.DocType("UAE VAT Account")
+	accounts = frappe.qb.from_(account).select(account.account).where(account.parent == company)
+	rows = (
+		frappe.qb.from_(tax)
+		.inner_join(parent)
+		.on(tax.parent == parent.name)
+		.select(tax.parent.as_("name"), Sum(tax.base_tax_amount).as_("uae_vat"))
+		.where(
+			(parent.docstatus == 1)
+			& (tax.parenttype == doctype)
+			& (parent.company == company)
+			& parent.posting_date.between(period_start, period_end)
+			& tax.account_head.isin(accounts)
+		)
+		.groupby(tax.parent)
+		.run(as_dict=True)
 	)
 	return {row.name: row.uae_vat or 0 for row in rows}
 
@@ -645,11 +648,12 @@ def list_period_customs(company: str, period_start, period_end) -> list[dict[str
 
 
 def _tourist_refund(filters: dict) -> dict[str, float]:
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	row = frappe.db.sql(
 		"""
 		select sum(base_total) as amount, sum(tourist_tax_return) as vat_amount
 		from `tabSales Invoice`
-		where docstatus = 1 and tourist_tax_return > 0
+		where docstatus = 1 and tourist_tax_return > 0 and name not in %(outside_sales)s
 			and company = %(company)s
 			and posting_date between %(from_date)s and %(to_date)s
 		""",
@@ -661,12 +665,13 @@ def _tourist_refund(filters: dict) -> dict[str, float]:
 
 
 def _reverse_charge_output(filters: dict) -> dict[str, float]:
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	amount = (
 		frappe.db.sql(
 			"""
 			select sum(base_total)
 			from `tabPurchase Invoice`
-			where docstatus = 1 and reverse_charge = 'Y'
+			where docstatus = 1 and reverse_charge = 'Y' and name not in %(outside_purchases)s
 				and company = %(company)s
 				and posting_date between %(from_date)s and %(to_date)s
 			""",
@@ -685,7 +690,7 @@ def _reverse_charge_output(filters: dict) -> dict[str, float]:
 				and gl.voucher_type = 'Purchase Invoice'
 				and ifnull(gl.is_cancelled, 0) = 0
 				and p.company = %(company)s
-				and p.posting_date between %(from_date)s and %(to_date)s
+				and p.posting_date between %(from_date)s and %(to_date)s and p.name not in %(outside_purchases)s
 				and gl.account in (select account from `tabUAE VAT Account` where parent = %(company)s)
 			""",
 			filters,
@@ -696,12 +701,13 @@ def _reverse_charge_output(filters: dict) -> dict[str, float]:
 
 
 def _reverse_charge_recoverable_input(filters: dict) -> dict[str, float]:
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	amount = (
 		frappe.db.sql(
 			"""
 			select sum(base_total)
 			from `tabPurchase Invoice`
-			where docstatus = 1 and reverse_charge = 'Y'
+			where docstatus = 1 and reverse_charge = 'Y' and name not in %(outside_purchases)s
 				and recoverable_reverse_charge > 0
 				and company = %(company)s
 				and posting_date between %(from_date)s and %(to_date)s
@@ -722,7 +728,7 @@ def _reverse_charge_recoverable_input(filters: dict) -> dict[str, float]:
 				and ifnull(gl.is_cancelled, 0) = 0
 				and p.recoverable_reverse_charge > 0
 				and p.company = %(company)s
-				and p.posting_date between %(from_date)s and %(to_date)s
+				and p.posting_date between %(from_date)s and %(to_date)s and p.name not in %(outside_purchases)s
 				and gl.account in (select account from `tabUAE VAT Account` where parent = %(company)s)
 			""",
 			filters,
@@ -733,53 +739,66 @@ def _reverse_charge_recoverable_input(filters: dict) -> dict[str, float]:
 
 
 def include_in_box_9(recoverable: float) -> bool:
-	"""Desk includes a purchase invoice when recoverable standard-rated VAT is positive."""
-	return flt(recoverable) > 0
+	"""Net purchase credit notes against eligible input tax."""
+	return flt(recoverable) != 0
 
 
 def _standard_rated_expenses(filters: dict) -> dict[str, float]:
 	"""Box 9 amount and VAT, read only.
 
-	Desk's amount is ``base_total`` of purchase invoices whose recoverable
-	standard-rated VAT is positive, and Desk's VAT column is that field.
-	The field on older invoices can still hold excise. This reads the tax
-	posted to UAE VAT accounts and does not update the invoices.
+	Include signed, recoverable purchases and returns. Reverse charge is reported separately.
 	"""
 	from taxmate.uae_vat.utils.recoverability import standard_rated_vat
 
 	company = filters.get("company")
 	if not company or not filters.get("from_date") or not filters.get("to_date"):
 		return {"amount": 0.0, "vat_amount": 0.0}
-	manual = "0 as manual"
-	if frappe.db.has_column("Purchase Invoice", "uae_box_9_manual"):
-		manual = "ifnull(p.uae_box_9_manual, 0) as manual"
-	rows = frappe.db.sql(
-		f"""
-		select p.base_total as amount,
-			ifnull(p.recoverable_standard_rated_expenses, 0) as stored,
-			{manual},
-			ifnull(v.vat, 0) as account_vat
-		from `tabPurchase Invoice` p
-		left join (
-			select parent, sum(base_tax_amount) as vat
-			from `tabPurchase Taxes and Charges`
-			where parenttype = 'Purchase Invoice'
-				and account_head in (
-					select account from `tabUAE VAT Account` where parent = %(company)s
-				)
-			group by parent
-		) v on v.parent = p.name
-		where p.docstatus = 1
-			and p.company = %(company)s
-			and p.posting_date between %(from_date)s and %(to_date)s
-		""",
-		filters,
-		as_dict=True,
+	from frappe.query_builder.functions import Coalesce, Sum
+	from pypika.terms import ValueWrapper
+
+	invoice = frappe.qb.DocType("Purchase Invoice")
+	tax = frappe.qb.DocType("Purchase Taxes and Charges")
+	account = frappe.qb.DocType("UAE VAT Account")
+	accounts = frappe.qb.from_(account).select(account.account).where(account.parent == company)
+	vat = (
+		frappe.qb.from_(tax)
+		.select(tax.parent, Sum(tax.base_tax_amount).as_("vat"))
+		.where((tax.parenttype == "Purchase Invoice") & tax.account_head.isin(accounts))
+		.groupby(tax.parent)
+		.as_("v")
+	)
+	manual = (
+		Coalesce(invoice.uae_box_9_manual, 0)
+		if frappe.db.has_column("Purchase Invoice", "uae_box_9_manual")
+		else ValueWrapper(0)
+	)
+	rows = (
+		frappe.qb.from_(invoice)
+		.left_join(vat)
+		.on(vat.parent == invoice.name)
+		.select(
+			invoice.name,
+			invoice.base_net_total.as_("amount"),
+			invoice.recoverable_standard_rated_expenses.as_("stored"),
+			manual.as_("manual"),
+			Coalesce(vat.vat, 0).as_("account_vat"),
+		)
+		.where(
+			(invoice.docstatus == 1)
+			& (invoice.company == company)
+			& invoice.posting_date.between(filters["from_date"], filters["to_date"])
+			& invoice.name.notin(filters.get("outside_purchases") or ("",))
+			& (Coalesce(invoice.reverse_charge, "N") != "Y")
+		)
+		.run(as_dict=True)
 	)
 	amount = 0.0
 	vat_amount = 0.0
 	for row in rows:
-		vat = standard_rated_vat(row.stored, row.account_vat, manual=bool(cint(row.manual)))
+		try:
+			vat = standard_rated_vat(row.stored, row.account_vat, manual=bool(cint(row.manual)))
+		except ValueError:
+			frappe.throw(_("Reconcile the manual Box 9 VAT with the VAT accounts on {0}.").format(row.name))
 		if not include_in_box_9(vat):
 			continue
 		amount += flt(row.amount)
@@ -808,6 +827,7 @@ def stamp_box_9(result: dict, filters: dict) -> None:
 
 
 def _zero_rated_total(filters: dict) -> float:
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	value = frappe.db.sql(
 		"""
 		select sum(i.base_net_amount)
@@ -817,6 +837,7 @@ def _zero_rated_total(filters: dict) -> float:
 			s.docstatus = 1 and ifnull(i.is_zero_rated, 0) = 1
 			and s.company = %(company)s
 			and s.posting_date between %(from_date)s and %(to_date)s
+			and s.name not in %(outside_sales)s
 		""",
 		filters,
 	)[0][0]
@@ -824,6 +845,7 @@ def _zero_rated_total(filters: dict) -> float:
 
 
 def _exempt_total(filters: dict) -> float:
+	filters = {"outside_sales": ("",), "outside_purchases": ("",), **filters}
 	value = frappe.db.sql(
 		"""
 		select sum(i.base_net_amount)
@@ -833,6 +855,7 @@ def _exempt_total(filters: dict) -> float:
 			s.docstatus = 1 and ifnull(i.is_exempt, 0) = 1
 			and s.company = %(company)s
 			and s.posting_date between %(from_date)s and %(to_date)s
+			and s.name not in %(outside_sales)s
 		""",
 		filters,
 	)[0][0]

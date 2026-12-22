@@ -54,7 +54,7 @@ def is_e_invoice_applicable(doc) -> bool:
 		return False
 	if doc.doctype == "Purchase Invoice" and not doc.get("uae_submit_to_fta"):
 		return False
-	if doc.doctype == "Sales Invoice" and _exclude_b2c() and _is_b2c_sales_invoice(doc):
+	if doc.doctype == "Sales Invoice" and _excluded(doc):
 		return False
 	return True
 
@@ -65,16 +65,37 @@ def _exclude_b2c() -> bool:
 	return setting_on("exclude_b2c_e_invoices", default=1)
 
 
-def _is_b2c_sales_invoice(doc) -> bool:
-	from taxmate.uae_e_invoicing.utils.mandate import is_b2c_party
+def _excluded(doc):
+	from frappe.utils import getdate
 
-	tax_id = None
-	if doc.get("customer"):
-		tax_id = frappe.db.get_value("Customer", doc.customer, "tax_id")
-	return is_b2c_party(tax_id)
+	from taxmate.uae_e_invoicing.utils.mandate import group_excluded, is_b2c_party
+
+	capacity = doc.get("uae_buyer_capacity")
+	if doc.get("uae_voluntary_exchange"):
+		return False
+	when = doc.get("uae_transaction_date") or doc.get("posting_date")
+	excluded = (is_b2c_party(None, capacity) and _exclude_b2c()) or (
+		when and group_excluded(getdate(when), capacity)
+	)
+	if excluded and not (doc.get("uae_scope_reference") or "").strip():
+		frappe.throw(_("Record evidence for the e-invoice exclusion."))
+	return bool(excluded)
 
 
-@frappe.whitelist()
+def _transmission_due(doc, issued):
+	from frappe.utils import getdate
+
+	from taxmate.uae.filing import holidays
+	from taxmate.uae_e_invoicing.utils.mandate import sla_due_date
+
+	start = getdate(doc.get("uae_transaction_date") or issued)
+	commercial = not frappe.db.get_value("Company", doc.company, "tax_id")
+	return sla_due_date(
+		start, commercial=commercial, holidays=holidays(doc.company, start) if commercial else set()
+	)
+
+
+@frappe.whitelist(methods=["POST"])
 def generate_e_invoice(docname: str, doctype: str = "Sales Invoice", throw: bool = True):
 	"""Generate the PINT-AE payload, submit to the ASP, and log the result."""
 	if doctype not in ("Sales Invoice", "Purchase Invoice"):
@@ -83,8 +104,8 @@ def generate_e_invoice(docname: str, doctype: str = "Sales Invoice", throw: bool
 	doc.check_permission("submit")
 
 	if not is_e_invoice_applicable(doc):
-		if doc.doctype == "Sales Invoice" and _exclude_b2c() and _is_b2c_sales_invoice(doc):
-			msg = _("B2C sales invoices are excluded from UAE e-invoicing until the FTA requires them.")
+		if doc.doctype == "Sales Invoice" and _excluded(doc):
+			msg = _("This transaction is excluded from mandatory electronic exchange.")
 		else:
 			msg = _("UAE e-invoicing is not enabled for company {0}.").format(doc.company)
 		if throw:
@@ -108,6 +129,32 @@ def generate_and_submit(doc) -> str:
 	# Serialize first UUID assignment per invoice (concurrent submit race)
 	lock_name = f"uae_e_invoice_submit_{doc.doctype}_{doc.name}"
 	with filelock(lock_name, timeout=60):
+		current = frappe.db.get_value(
+			doc.doctype,
+			doc.name,
+			["docstatus", "uae_e_invoice_status", "uae_e_invoice_log"],
+			as_dict=True,
+			for_update=True,
+		)
+		if (
+			not current
+			or current.docstatus != 1
+			or current.uae_e_invoice_status in ("Generated", "Submitted", "Accepted", "Rejected", "Cancelled")
+		):
+			frappe.throw(_("This invoice is no longer eligible for transmission."))
+		existing = frappe.db.get_value(
+			"UAE E-Invoice Log",
+			{"reference_doctype": doc.doctype, "reference_name": doc.name},
+			["name", "uuid", "status", "asp_document_id", "absence_reference"],
+			as_dict=True,
+			for_update=True,
+		)
+		if current.uae_e_invoice_log and (not existing or current.uae_e_invoice_log != existing.name):
+			frappe.throw(_("Reconcile the linked e-invoice log before continuing."))
+		if existing and not retry_authorized(existing):
+			frappe.throw(_("Reconcile the fiscal UUID with the provider before another transmission."))
+		if existing:
+			doc.uae_e_invoice_log = existing.name
 		reuse_uuid = _existing_log_uuid(doc)
 
 		if doc.doctype == "Purchase Invoice":
@@ -150,7 +197,7 @@ def generate_and_submit(doc) -> str:
 	updates = {
 		"status": status,
 		"asp_document_id": result.get("document_id"),
-		"submitted_on": now_datetime(),
+		"submitted_on": log.get("submitted_on") or now_datetime(),
 		"error_message": None,
 		"response_json": frappe.as_json(result.get("raw") or result),
 	}
@@ -165,7 +212,7 @@ def generate_and_submit(doc) -> str:
 	return log.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_status_from_asp(log_name: str) -> str | None:
 	"""Poll ASP for current status and apply locally.
 
@@ -235,7 +282,7 @@ def apply_status_update(asp_document_id: str, asp_status: str, response: dict | 
 	return log_name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fetch_asp_documents(log_name: str):
 	"""Fetch signed XML + PDF from the ASP and attach to the invoice."""
 	log = frappe.get_doc("UAE E-Invoice Log", log_name)
@@ -269,7 +316,7 @@ def fetch_asp_documents(log_name: str):
 		)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_generate_e_invoices(docnames: str | list, doctype: str = "Sales Invoice"):
 	"""Submit e-invoices for multiple invoices from the list view."""
 	if doctype not in ("Sales Invoice", "Purchase Invoice"):
@@ -295,8 +342,9 @@ def bulk_generate_e_invoices(docnames: str | list, doctype: str = "Sales Invoice
 			skipped.append(docname)
 			continue
 		try:
-			generate_and_submit(doc)
-			submitted.append(docname)
+			log_name = generate_and_submit(doc)
+			status = frappe.db.get_value("UAE E-Invoice Log", log_name, "status")
+			(failed if status in ("Failed", "Rejected") else submitted).append(docname)
 		except Exception:
 			failed.append(docname)
 			frappe.log_error(
@@ -307,13 +355,33 @@ def bulk_generate_e_invoices(docnames: str | list, doctype: str = "Sales Invoice
 	return {"submitted": submitted, "skipped": skipped, "failed": failed}
 
 
+def retry_authorized(log):
+	"""A timeout cannot establish that the provider has no copy."""
+	return bool(
+		log.status == "Failed"
+		and log.uuid
+		and not log.asp_document_id
+		and (log.absence_reference or "").strip()
+	)
+
+
+def process_queued(docname: str, doctype: str):
+	if doctype not in ("Sales Invoice", "Purchase Invoice"):
+		frappe.throw(_("Unsupported invoice."))
+	doc = frappe.get_doc(doctype, docname, for_update=True)
+	if doc.docstatus != 1 or doc.get("uae_e_invoice_status") != "Queued" or not is_e_invoice_applicable(doc):
+		return
+	doc.check_permission("submit")
+	return generate_and_submit(doc)
+
+
 def enqueue_generate(docname: str, doctype: str = "Sales Invoice"):
 	frappe.enqueue(
-		"taxmate.uae_e_invoicing.utils.e_invoice.generate_e_invoice",
+		"taxmate.uae_e_invoicing.utils.e_invoice.process_queued",
 		queue="short",
 		docname=docname,
 		doctype=doctype,
-		throw=False,
+		enqueue_after_commit=True,
 	)
 
 
@@ -346,24 +414,20 @@ def _get_or_create_log(doc, doc_uuid: str, payload_json: str):
 		)
 	if existing and frappe.db.exists("UAE E-Invoice Log", existing):
 		log = frappe.get_doc("UAE E-Invoice Log", existing)
-		updates = {"payload": payload_json, "status": "Generated"}
+		updates = {"payload": payload_json, "status": "Generated", "absence_reference": None}
 		# Never overwrite an existing fiscal UUID (ASP idempotency)
 		if not log.uuid and doc_uuid:
 			updates["uuid"] = doc_uuid
 		if not log.get("issued_on"):
-			from taxmate.uae_e_invoicing.utils.mandate import sla_due_date
-
 			issued = _invoice_issued_on(doc)
 			updates["issued_on"] = issued
-			updates["sla_due"] = sla_due_date(issued)
+			updates["sla_due"] = _transmission_due(doc, issued)
 		updates["taxable_amount"] = doc.get("base_net_total") or 0
 		updates["vat_amount"] = _invoice_uae_vat_amount(doc)
 		log.db_set(updates, update_modified=False)
 		return log
 
 	issued = _invoice_issued_on(doc)
-	from taxmate.uae_e_invoicing.utils.mandate import sla_due_date
-
 	log = frappe.get_doc(
 		{
 			"doctype": "UAE E-Invoice Log",
@@ -375,7 +439,7 @@ def _get_or_create_log(doc, doc_uuid: str, payload_json: str):
 			"document_type_code": doc.get("uae_document_type_code") or "",
 			"payload": payload_json,
 			"issued_on": issued,
-			"sla_due": sla_due_date(issued),
+			"sla_due": _transmission_due(doc, issued),
 			"taxable_amount": doc.get("base_net_total") or 0,
 			"vat_amount": _invoice_uae_vat_amount(doc),
 		}
@@ -400,6 +464,7 @@ def _enqueue_fetch_documents(log_name: str):
 	frappe.enqueue(
 		"taxmate.uae_e_invoicing.utils.e_invoice.fetch_asp_documents",
 		queue="short",
+		enqueue_after_commit=True,
 		user="Administrator",
 		log_name=log_name,
 	)

@@ -159,6 +159,8 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"File": {"on_trash":"taxmate.uae.retention.protect_filing_evidence","validate":"taxmate.uae.retention.protect_filing_evidence"},
+	"GL Entry":{"before_insert":"taxmate.uae.filing.check_ct_period"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",
 	},

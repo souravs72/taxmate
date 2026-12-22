@@ -11,6 +11,7 @@ from taxmate.uae.constants import UAE_COUNTRY
 from taxmate.uae_e_invoicing.constants import (
 	EINVOICE_CLASSIFY_TODO_KEY,
 	EINVOICE_MANDATE_REMINDER_WINDOW_DAYS,
+	EINVOICE_MANDATE_TODO_KEY,
 )
 from taxmate.uae_e_invoicing.utils.mandate import mandate_reminder_payload, mandate_status, sla_status
 
@@ -36,9 +37,12 @@ def _remind_sla_breaches() -> None:
 	for log in frappe.get_all(
 		"UAE E-Invoice Log",
 		filters=log_filters,
-		fields=["name", "company", "reference_name", "issued_on", "accepted_on", "sla_due"],
+		fields=["name", "company", "reference_name", "issued_on", "submitted_on", "sla_due"],
 	):
-		if sla_status(log.issued_on, log.accepted_on, today=today, sla_days=days) != "Breached":
+		if (
+			sla_status(log.issued_on, log.submitted_on, today=today, sla_days=days, deadline=log.sla_due)
+			!= "Breached"
+		):
 			continue
 		_raise_todo_once(
 			"UAE E-Invoice Log",
@@ -53,7 +57,7 @@ def _remind_contingency() -> None:
 	today = getdate(nowdate())
 	for row in frappe.get_all(
 		"UAE E-Invoice Contingency",
-		filters={"status": "Open", "reported_to_fta": 0},
+		filters={"status": "Open", "reported_to_fta": 0, "started_on": ["<", "2026-10-01"]},
 		fields=["name", "company", "report_due"],
 	):
 		if not row.report_due or getdate(row.report_due) > today:
@@ -71,7 +75,7 @@ def _remind_mandate_deadlines() -> None:
 		return
 	companies = frappe.get_all(
 		"Company",
-		filters={"country": UAE_COUNTRY, "uae_e_invoice_enabled": 0},
+		filters={"country": UAE_COUNTRY},
 		pluck="name",
 	)
 	for company in companies:
@@ -85,6 +89,7 @@ def _remind_mandate_deadlines() -> None:
 			_close_keyed_todos("Company", company, EINVOICE_CLASSIFY_TODO_KEY)
 		payload = mandate_reminder_payload(status, EINVOICE_MANDATE_REMINDER_WINDOW_DAYS)
 		if not payload:
+			_close_keyed_todos("Company", company, EINVOICE_MANDATE_TODO_KEY)
 			continue
 		_raise_todo_once(
 			"Company",
@@ -112,9 +117,7 @@ def e_invoice_sla_reminder_text(reference_name, company, days, sla_due) -> str:
 
 
 def e_invoice_contingency_reminder_text(company, report_due) -> str:
-	return _("E-invoice downtime for {0} must be reported to the FTA (due {1}).").format(
-		company, report_due
-	)
+	return _("E-invoice downtime for {0} must be reported to the FTA (due {1}).").format(company, report_due)
 
 
 def _mandate_todo_message(payload: dict) -> str:
@@ -135,7 +138,7 @@ def _mandate_todo_message(payload: dict) -> str:
 			parts.append(
 				_(
 					"{0}'s ASP-appointment deadline for the {1} e-invoicing cohort "
-					"({2}) has passed and e-invoicing is not yet enabled."
+					"({2}) has passed without appointment evidence."
 				).format(company, cohort, payload.get("asp_appointment_deadline"))
 			)
 		elif reason == "asp_upcoming":
@@ -153,7 +156,7 @@ def _mandate_todo_message(payload: dict) -> str:
 			parts.append(
 				_(
 					"Mandatory e-invoicing for the {0} cohort is live from {1} and "
-					"e-invoicing is not yet enabled on {2}."
+					"{2} still needs verified onboarding and an enabled connection."
 				).format(cohort, payload.get("go_live_date"), company)
 			)
 		elif reason == "go_live_upcoming":

@@ -121,7 +121,7 @@ def _shareholder_row(company: str):
 def _esr_summary(company: str):
 	filings = frappe.get_list(
 		"UAE ESR Filing",
-		filters={"company": company},
+		filters={"company": company, "financial_year_end": ["<=", "2022-12-31"]},
 		fields=["name", "status", "financial_year_end"],
 		order_by="financial_year_end desc",
 	)
