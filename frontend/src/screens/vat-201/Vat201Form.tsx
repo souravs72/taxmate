@@ -1,3 +1,4 @@
+import { validPeriod } from "../compliance/registerRules";
 /**
  * New VAT 201 filing. Catalog get_or_create_vat_201.
  */
@@ -34,7 +35,7 @@ export default function Vat201Form() {
   const [busy, setBusy] = useState(false);
 
   async function prepare() {
-    if (busy || !session.company || !periodStart || !periodEnd) return;
+    if (busy || !session.company || !validPeriod(periodStart, periodEnd)) return;
     setBusy(true);
     try {
       const period = {
@@ -67,7 +68,7 @@ export default function Vat201Form() {
         actions={
           <>
             <button type="button" className="btn ghost" onClick={() => nav("/vat-201")}>{t("soc.discard")}</button>
-            <button type="button" className="btn" disabled={busy || !session.company || create.loading}
+            <button type="button" className="btn" disabled={busy || !session.company || create.loading || !validPeriod(periodStart, periodEnd)}
               onClick={() => void prepare()}>
               {busy || create.loading ? t("soc.saving") : t("v201.prepare")}
             </button>
@@ -76,9 +77,10 @@ export default function Vat201Form() {
       />
       {create.error && <ErrorBox error={create.error} />}
       {draft.error && <ErrorBox error={draft.error} />}
+      {periodEnd && periodStart > periodEnd && <p role="alert">{t("filing.dateOrder")}</p>}
       <TransactionTabs doctype={DT.vat201} name="" extra={extra} busy={busy}
         doc={{ company: session.company, period_start: periodStart, period_end: periodEnd, status: "Draft" }}
-        managed={["period_start", "period_end", "status"]}>
+        managed={["company", "period_start", "period_end", "status"]}>
       <FormLayout>
         <Card>
           <Field label={t("coa.company")} required>

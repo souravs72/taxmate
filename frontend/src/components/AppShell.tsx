@@ -4,7 +4,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { useLang } from "../lib/i18n";
 import { useSession } from "../lib/session";
-import { canOpenPosNext, canViewCompany, canViewTeam } from "../lib/roles";
+import { canEditTaxSettings, canOpenPosNext, canViewCompany, canViewTeam } from "../lib/roles";
 import { buildNav, groupedNav, groupForPath, FeatureFlags, type NavLinkItem } from "../lib/nav";
 import { t } from "../i18n/strings";
 import GlobalSearch from "./GlobalSearch";
@@ -110,6 +110,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
   const flags: FeatureFlags = flagData?.message ?? {};
   const baseNav = buildNav(flags).filter((n) => {
+    if (n.key === "nav.taxSettings") return canEditTaxSettings(session);
     if (n.key === "nav.posNext") return canOpenPosNext(session);
     return true;
   });

@@ -1,14 +1,10 @@
+import { Link } from "react-router-dom";
 import DocList from "../../components/DocList";
 import { DT } from "../../lib/frappe";
 import { t } from "../../i18n/strings";
 
 export default function Vat201List() {
   return (
-    <>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-    <a className="btn ghost" href="/taxmate/vat-registration">{t("filing.registration")}</a>
-    <a className="btn ghost" href="/taxmate/excise-filings">{t("filing.excise")}</a>
-    </div>
     <DocList
       doctype={DT.vat201}
       routeBase="/vat-201"
@@ -16,7 +12,12 @@ export default function Vat201List() {
       newLabel={t("v201.new")}
       searchPlaceholder={t("v201.search")}
       emptyLabel={t("v201.empty")}
+      related={
+        <>
+          <Link to="/vat-registration">{t("filing.registration")}</Link>
+          <Link to="/excise-filings">{t("filing.excise")}</Link>
+        </>
+      }
     />
-    </>
   );
 }

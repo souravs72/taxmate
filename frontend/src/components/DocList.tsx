@@ -40,6 +40,7 @@ export type DocListProps = {
   deleteMode?: "draft" | "all";
   /** Hide the New button (registers that must be created from a source doc). */
   hideNew?: boolean;
+  related?: ReactNode;
 };
 
 type Row = { name: string; docstatus?: number; status?: string; [key: string]: unknown };
@@ -52,6 +53,7 @@ export function statusClass(status?: string): string {
       "active",
       "paid",
       "completed",
+      "filed",
       "closed",
       "submitted",
       "approved",
@@ -100,14 +102,16 @@ export function statusClass(status?: string): string {
   return "p-flat";
 }
 
-function formatCell(col: ListColumn, row: Row): ReactNode {
+function formatCell(col: ListColumn, row: Row, compliance = false): ReactNode {
   const raw = row[col.fieldname];
   if (raw == null || raw === "") return "—";
   if (
     col.fieldname === "status" ||
     (col.fieldtype === "Select" && col.fieldname.toLowerCase().includes("status"))
   ) {
-    return <Pill cls={statusClass(String(raw))}>{tStatus(String(raw))}</Pill>;
+    if (compliance && col.fieldname === "deadline_status" && raw === row.status) return "—";
+    const urgent = compliance && ["Overdue", "Failed", "Rejected"].includes(String(raw));
+    return <Pill cls={urgent ? "p-overdue" : statusClass(String(raw))}>{tStatus(String(raw))}</Pill>;
   }
   switch (col.fieldtype) {
     case "Currency":
@@ -154,6 +158,7 @@ export function DocList({
   searchPlaceholder,
   deleteMode,
   hideNew,
+  related,
 }: DocListProps) {
   const nav = useNavigate();
   const session = useSession();
@@ -166,6 +171,7 @@ export function DocList({
     setVisibleFieldnames,
   } = useListViewSpec(doctype);
 
+  const compliance = doctype.startsWith("UAE ");
   const customer = doctype === "Customer";
   const prefKey = JSON.stringify(["taxmate.quick.Customer", session.user, session.company]);
   const [savedQuick, setSavedQuick] = useState<{ key: string; fields: string[] }>();
@@ -319,7 +325,10 @@ export function DocList({
         header: c.label,
         className: numericClass(c.fieldtype),
         sortable: true,
-        role: roleFor(c, spec?.title_field),
+        role: doctype === "UAE Late Filing Notice" && visibleColumns.some(col => col.fieldname === "obligation")
+          ? c.fieldname === "obligation" ? "title" : c.fieldname === "name" ? "hide"
+            : c.fieldname === "source_name" ? "subtitle" : roleFor(c)
+          : roleFor(c, spec?.title_field),
         cell: (row) =>
           doctype === "UAE CT Filing Log" && !Number(row.docstatus) && !row.prepared_by &&
           ["tax_payable", "taxable_profit", "company_trn", "regime", "accounting_profit", "expenses", "revenue"].includes(c.fieldname) ? "—" :
@@ -330,10 +339,10 @@ export function DocList({
               {formatCell(c, row)} <Pill cls="p-cxl">{t("supp.onHold")}</Pill>
             </>
           ) : (
-            formatCell(c, row)
+            formatCell(c, row, compliance)
           ),
       })),
-    [visibleColumns, spec, doctype]
+    [visibleColumns, spec, doctype, compliance]
   );
 
   const standardFilterControls = useMemo(() => {
@@ -431,7 +440,8 @@ export function DocList({
           ) : undefined
         }
       />
-      <Card bodyClass={null as unknown as string}>
+      {related && <nav aria-label={title} className="compliance-links">{related}</nav>}
+      <Card bodyClass={null}>
         <div className={customer ? "list-toolbar customer-toolbar" : "list-toolbar"}>
           <FilterBar>
             <SearchFilter
@@ -507,13 +517,14 @@ export function DocList({
               void list.mutate();
             },
           }}
-          emptyLabel={emptyLabel ?? t("list.emptyGeneric")}
+          emptyLabel={compliance && (q.trim() || quickFields.some(f => get(`f_${f.fieldname}`))) ? t("list.emptyGeneric") : emptyLabel ?? t("list.emptyGeneric")}
           columns={columns}
           selection={draftDelete.selection(rows)}
           sort={{ field: sortField, order: sortOrder, onChange: onSort }}
         />
 
-        <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />
+        {(!compliance || page > 0 || total > PAGE) &&
+          <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />}
       </Card>
     </>
   );

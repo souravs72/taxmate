@@ -17,6 +17,13 @@ from frappe.model.document import Document
 
 class UAERelatedParty(Document):
 	def validate(self):
+		if (
+			self.party_type not in ("Customer", "Supplier")
+			or not self.company
+			or not self.party
+			or frappe.db.get_value(self.party_type, self.party, "custom_company") != self.company
+		):
+			frappe.throw(_("Choose a customer or supplier from this company."))
 		existing = frappe.db.get_value(
 			"UAE Related Party",
 			{

@@ -733,7 +733,7 @@ function ComplianceStrip({ d, cur }: { d: Payload; cur: string }) {
         </button>
       ))}
       {r && (
-        <button type="button" className="od-cmp-i" onClick={() => nav("/tax-settings")}>
+        <button type="button" className="od-cmp-i" onClick={() => nav("/uae-readiness")}>
           <Pill cls={r.done === r.total ? "p-done" : "p-warn"}>{r.done} / {r.total}</Pill>
           <b>{t("od.readiness")}</b>
           <span className="od-muted">

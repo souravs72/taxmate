@@ -27,12 +27,17 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   const { isNew, existing, values, seed, setValues, setField, save, busy, saveError } = useDeskForm(doctype, name);
   const [params] = useSearchParams();
   useEffect(() => {
+    if (isNew && doctype.startsWith("UAE ") && session.company) {
+      seed({ company: session.company });
+    }
     if (isNew && doctype === "Item Price") {
       seed({ item_code: params.get("item_code"), uom: params.get("uom") });
     }
-  }, [doctype, isNew, params, seed]);
+  }, [doctype, isNew, params, seed, session.company]);
   const [isEditing, setIsEditing] = useState(false);
-  const writable = canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
+  const log = doctype === "UAE E-Invoice Log";
+  const writable = (!log || (!isNew && values.status === "Failed" && !values.asp_document_id && !!values.uuid))
+    && canWrite(session) && !!spec?.permissions?.[isNew ? "create" : "write"]
     && !Number(values.docstatus);
   const editing = writable && (isNew || isEditing);
 
@@ -138,12 +143,17 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
         )}
       </PageHead>
 
+      {log && editing && <label className="field">
+        {t("elog.evidence")}
+        <input className="ctl" value={String(values.absence_reference ?? "")} disabled={busy}
+          onChange={e => setField("absence_reference", e.target.value)} />
+      </label>}
       <DocTabShell
         doctype={doctype}
         name={isNew ? "" : name}
         doc={doctype === "UAE CT Exemption Review" ? { ...values, doctype } : values}
-        disabled={busy || !editing}
-        onChange={editing ? setField : undefined}
+        disabled={busy || !editing || log}
+        onChange={editing && !log ? setField : undefined}
       >
         {declaration.error && <ErrorBox error={declaration.error} />}
         {saveError ? <ErrorBox error={saveError} /> : null}

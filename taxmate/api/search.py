@@ -168,6 +168,11 @@ _NAV_PAGES: tuple[dict[str, str], ...] = (
 	{"label": "Late Filings", "route": "/late-filings", "keywords": "late filing notice overdue fta"},
 	{"label": "E-Invoice Log", "route": "/e-invoice-log", "keywords": "einvoice peppol asp"},
 	{
+		"label": "UAE setup readiness",
+		"route": "/uae-readiness",
+		"keywords": "company setup tax checklist registration readiness peppol",
+	},
+	{
 		"label": "E-Invoice ASP",
 		"route": "/tax-settings",
 		"keywords": "asp uae tax settings e-invoice einvoice complyance pint-ae access point",
@@ -400,6 +405,11 @@ def _fuzzy_score(query: str, text: str) -> float:
 def _nav_results(text: str, limit: int) -> list[dict[str, Any]]:
 	out: list[dict[str, Any]] = []
 	for page in _NAV_PAGES:
+		if page["route"] == "/tax-settings":
+			from taxmate.setup.company_owner import is_app_provider
+
+			if not is_app_provider():
+				continue
 		hay = f"{page['label']} {page['keywords']}"
 		score = _fuzzy_score(text, hay)
 		if score <= 0:

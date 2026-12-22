@@ -2,52 +2,39 @@
  * UaeCapitalGoodsForm — Phase 22. Create/edit UAE Capital Goods Adjustment.
  * Callers: App.tsx /uae-capital-goods-adjustments/new, /:name/edit, /:name
  */
+import { useSession } from "../../lib/session";
+import { useRegister } from "../compliance/useRegister";
+import { validPeriod } from "../compliance/registerRules";
 import TransactionTabs, { useExtraFields } from "../../components/TransactionTabs";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { DT } from "../../lib/frappe";
-import { useDoc, useInsert, useSave } from "../../lib/resource";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead } from "../../components/ui";
 import { FormActions, FormLayout } from "../../components/form";
 
 export default function UaeCapitalGoodsForm() {
   const { name = "new" } = useParams();
-  const nav = useNavigate();
-  const isNew = name === "new";
-  const extra = useExtraFields();
-  const existing = useDoc(DT.uaeCapitalGoods, isNew ? undefined : name, isNew ? null : name, { isPaused: () => isNew });
-  const create = useInsert();
-  const update = useSave();
-  const [form, setForm] = useState({ company: "", period_start: "", period_end: "", adjustment_amount: "", adjustment_vat: "", notes: "" });
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<unknown>(null);
-  const [loaded, setLoaded] = useState(false);
+  const session = useSession();
+  const { key } = useLocation();
+  return <Register key={JSON.stringify([session.company, name, key])} name={name} />;
+}
 
+function Register({ name }: { name: string }) {
+  const { session, nav, existing, isNew, editable, save, revision, loaded, setLoaded, busy, saveError } =
+    useRegister(DT.uaeCapitalGoods, name, "/uae-capital-goods-adjustments");
+  const extra = useExtraFields();
+  const [form, setForm] = useState({ company: session.company || "", period_start: "", period_end: "", notes: "" });
   useEffect(() => {
     const d = existing.data as Record<string, unknown> | undefined;
     if (!d || loaded) return;
-    setForm({ company: String(d.company || ""), period_start: String(d.period_start || ""), period_end: String(d.period_end || ""), adjustment_amount: String(d.adjustment_amount || ""), adjustment_vat: String(d.adjustment_vat || ""), notes: String(d.notes || "") });
+    setForm({ company: String(d.company || ""), period_start: String(d.period_start || ""), period_end: String(d.period_end || ""), notes: String(d.notes || "") });
+    revision.current = d.modified;
     setLoaded(true);
   }, [existing.data, loaded]);
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  const ready = !!form.company && !!form.period_start;
-
-  async function saveFn() {
-    if (!ready) return;
-    setBusy(true); setSaveError(null);
-    try {
-      if (isNew) {
-        const doc = (await create.createDoc(DT.uaeCapitalGoods, { ...extra.payload, ...form })) as { name: string };
-        nav(`/uae-capital-goods-adjustments/${encodeURIComponent(doc.name)}`);
-      } else {
-        await update.updateDoc(DT.uaeCapitalGoods, name, { ...extra.payload, ...form });
-        nav(`/uae-capital-goods-adjustments/${encodeURIComponent(name)}`);
-      }
-    } catch (err) { setSaveError(err); }
-    finally { setBusy(false); }
-  }
+  const ready = editable && form.company === session.company && validPeriod(form.period_start, form.period_end);
 
   if (!isNew && existing.isLoading) return <Loading />;
   if (!isNew && existing.error) return <ErrorBox error={existing.error} onRetry={() => existing.mutate()} />;
@@ -60,23 +47,27 @@ export default function UaeCapitalGoodsForm() {
         doctype={DT.uaeCapitalGoods}
         name={isNew ? "" : name}
         doc={{ ...(existing.data as Record<string, unknown>), ...form }}
-        managed={Object.keys(form)}
+        managed={[...Object.keys(form), "adjustment_amount", "adjustment_vat"]}
         extra={extra}
-        busy={busy}
+        busy={busy || !editable}
       >
+      <fieldset className="register-fields" disabled={busy || !editable}>
       <FormLayout>
         <Card>
+          <p>{t("ucg.calculated")}</p>
+          {form.period_end && form.period_start > form.period_end && <p role="alert">{t("filing.dateOrder")}</p>}
           <div className="fg">
-            <Field label={t("ucg.col.company")} required><input className="ctl" value={form.company} onChange={(e) => set("company", e.target.value)} /></Field>
-            <Field label={t("ucg.col.periodStart")} required><input className="ctl" type="date" value={form.period_start} onChange={(e) => set("period_start", e.target.value)} /></Field>
-            <Field label={t("ucg.col.periodEnd")}><input className="ctl" type="date" value={form.period_end} onChange={(e) => set("period_end", e.target.value)} /></Field>
-            <Field label={t("ucg.col.amount")}><input className="ctl" type="number" value={form.adjustment_amount} onChange={(e) => set("adjustment_amount", e.target.value)} /></Field>
-            <Field label={t("ucg.col.vatAdj")}><input className="ctl" type="number" value={form.adjustment_vat} onChange={(e) => set("adjustment_vat", e.target.value)} /></Field>
-            <Field label={t("ucg.col.notes")}><textarea className="ctl" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></Field>
+            <Field htmlFor="register-company" label={t("ucg.col.company")} required><input id="register-company" className="ctl" value={form.company} readOnly /></Field>
+            <Field htmlFor="register-period_start" label={t("ucg.col.periodStart")} required><input id="register-period_start" className="ctl" type="date" value={form.period_start} onChange={(e) => set("period_start", e.target.value)} /></Field>
+            <Field htmlFor="register-period_end" label={t("ucg.col.periodEnd")} required><input id="register-period_end" className="ctl" type="date" value={form.period_end} onChange={(e) => set("period_end", e.target.value)} /></Field>
+            <Field label={t("ucg.col.amount")}><output>{String(existing.data?.adjustment_amount ?? "—")}</output></Field>
+            <Field label={t("ucg.col.vatAdj")}><output>{String(existing.data?.adjustment_vat ?? "—")}</output></Field>
+            <Field htmlFor="register-notes" label={t("ucg.col.notes")}><textarea id="register-notes" className="ctl" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></Field>
           </div>
         </Card>
-        <FormActions onSave={() => void saveFn()} onDiscard={() => nav(isNew ? "/uae-capital-goods-adjustments" : `/uae-capital-goods-adjustments/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />
+        {editable && <FormActions onSave={() => void save(ready, { ...extra.payload, ...form })} onDiscard={() => nav(isNew ? "/uae-capital-goods-adjustments" : `/uae-capital-goods-adjustments/${encodeURIComponent(name)}`)} busy={busy} ready={ready} />}
       </FormLayout>
+      </fieldset>
       </TransactionTabs>
     </>
   );

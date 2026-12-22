@@ -158,7 +158,18 @@ export default function TaxSettings() {
     }
   }
 
-  if (!canEdit) return <ErrorBox error={{ message: t("team.denied") }} />;
+  if (!canEdit) return (
+    <>
+      <PageHead title={t("nav.taxSettings")} />
+      <Card>
+        <p>{t("tax.providerOnly")}</p>
+        <nav className="compliance-links" aria-label={t("nav.taxSettings")}>
+          <Link to="/uae-readiness">{t("od.readiness")}</Link>
+          <Link to="/">{t("nav.dashboard")}</Link>
+        </nav>
+      </Card>
+    </>
+  );
   if (load.isLoading && !doc) return <Loading />;
   if (load.error) return <ErrorBox error={load.error} onRetry={() => void load.mutate()} />;
   if (!form) return <Loading />;

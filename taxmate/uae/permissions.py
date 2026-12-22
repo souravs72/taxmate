@@ -89,6 +89,11 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 		return False
 	if role == "conflict":
 		return False
+	if role and doctype == "UAE E-Invoice Log":
+		if ptype in ("create", "delete", "submit", "cancel", "amend", "rename"):
+			return False
+		if ptype == "write" and role not in ("accountant", "owner"):
+			return False
 	if role and doctype == "File" and ptype in ("read", "select", None):
 		from taxmate.setup.channels import may_download
 

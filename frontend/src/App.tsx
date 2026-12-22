@@ -86,6 +86,7 @@ import TaxTemplateList from "./screens/tax-template/TaxTemplateList";
 import TaxTemplateDetail from "./screens/tax-template/TaxTemplateDetail";
 import EInvoiceLog from "./screens/compliance/EInvoiceLog";
 import TaxSettings from "./screens/compliance/TaxSettings";
+import SetupReadiness from "./screens/compliance/SetupReadiness";
 import Vat201List from "./screens/vat-201/Vat201List";
 import Vat201Detail from "./screens/vat-201/Vat201Detail";
 import Vat201Form from "./screens/vat-201/Vat201Form";
@@ -359,9 +360,10 @@ export default function App() {
           <Route path="/late-filings/new" element={<MasterDetail key="/late-filings/new" doctype={DT.lateFiling} routeBase="/late-filings" title="UAE Late Filing Notice" />} />
           <Route path="/late-filings/:name" element={<LateFilingDetail />} />
           <Route path="/e-invoice-log" element={<EInvoiceLog />} />
-          <Route path="/e-invoice-log/new" element={<MasterDetail key="/e-invoice-log/new" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
+          <Route path="/e-invoice-log/new" element={<Navigate to="/e-invoice-log" replace />} />
           <Route path="/e-invoice-log/:name" element={<MasterDetail key="/e-invoice-log/:name" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
           <Route path="/tax-settings" element={<TaxSettings />} />
+          <Route path="/uae-readiness" element={<SetupReadiness />} />
           <Route path="/team" element={<TeamList />} />
           <Route path="/team/new" element={<TeamInvite />} />
           <Route path="/team/onboard-owner" element={<OnboardOwner />} />

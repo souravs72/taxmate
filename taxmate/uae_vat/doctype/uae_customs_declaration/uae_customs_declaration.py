@@ -19,22 +19,22 @@ class UAECustomsDeclaration(Document):
 				_("UAE Customs Declaration is only for companies in {0}.").format(UAE_COUNTRY),
 				title=_("Not a UAE Company"),
 			)
+		if self.supplier and frappe.db.get_value("Supplier", self.supplier, "custom_company") != self.company:
+			frappe.throw(_("Choose a supplier from this company."))
 		if self.purchase_invoice:
-			pi_company = frappe.db.get_value("Purchase Invoice", self.purchase_invoice, "company")
-			if pi_company and pi_company != self.company:
-				frappe.throw(
-					_("Purchase Invoice {0} belongs to {1}, not {2}.").format(
-						self.purchase_invoice, pi_company, self.company
-					)
-				)
+			invoice = frappe.db.get_value(
+				"Purchase Invoice", self.purchase_invoice, ["company", "supplier"], as_dict=True
+			)
+			if not invoice or invoice.company != self.company:
+				frappe.throw(_("Choose a purchase invoice from this company."))
+			if self.supplier and self.supplier != invoice.supplier:
+				frappe.throw(_("The supplier must match the purchase invoice."))
 		if self.get("landed_cost_voucher") and frappe.db.exists("DocType", "Landed Cost Voucher"):
-			lcv_company = frappe.db.get_value("Landed Cost Voucher", self.landed_cost_voucher, "company")
-			if lcv_company and lcv_company != self.company:
-				frappe.throw(
-					_("Landed Cost Voucher {0} belongs to {1}, not {2}.").format(
-						self.landed_cost_voucher, lcv_company, self.company
-					)
-				)
+			if (
+				frappe.db.get_value("Landed Cost Voucher", self.landed_cost_voucher, "company")
+				!= self.company
+			):
+				frappe.throw(_("Choose a landed cost voucher from this company."))
 		validate_period_lock(self)
 
 	def before_cancel(self):

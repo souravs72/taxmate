@@ -895,7 +895,7 @@ function CalendarCard({ items, cur }: { items: Payload["calendar"]; cur: string 
         }
         if (f.kind !== "readiness") return null;
         return (
-          <button key="readiness" type="button" className="od-cmp-i" onClick={() => nav("/tax-settings")}>
+          <button key="readiness" type="button" className="od-cmp-i" onClick={() => nav("/uae-readiness")}>
             <Pill cls={f.done === f.total ? "p-done" : "p-warn"}>{f.done} / {f.total}</Pill>
             <b>{t("od.readiness")}</b>
             <span className="od-muted">{f.done === f.total ? t("od.readyAll") : fill(t("od.readyMissing"), { n: f.total - f.done })}</span>
