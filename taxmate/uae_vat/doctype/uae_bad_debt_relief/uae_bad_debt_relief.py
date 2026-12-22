@@ -47,7 +47,10 @@ class UAEBadDebtRelief(Document):
 				_("Write-off date must be at least six months after the consideration due date."),
 				title=_("Bad-Debt Waiting Period"),
 			)
-		if not self.evidence:
+		if not self.evidence or not frappe.db.exists("File", {
+			"file_url":self.evidence, "attached_to_doctype":self.doctype,
+			"attached_to_name":self.name, "is_private":1,"is_folder":0
+		}):
 			frappe.throw(_("Attach write-off evidence before submitting."))
 
 	def before_cancel(self):

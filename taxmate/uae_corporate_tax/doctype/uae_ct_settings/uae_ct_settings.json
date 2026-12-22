@@ -2,11 +2,15 @@
  "actions": [],
  "allow_rename": 0,
  "autoname": "field:company",
- "creation": "2026-09-11 07:30:00.000000",
+ "creation": "2026-12-22 12:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "company",
+  "ct_trn",
+  "ct_certificate",
+  "ct_effective_from",
+  "ct_effective_until",
   "column_break_main",
   "reminder_days",
   "rates_section",
@@ -35,6 +39,10 @@
    "reqd": 1,
    "unique": 1
   },
+  {"fieldname": "ct_trn", "fieldtype": "Data", "label": "Corporate Tax registration number"},
+  {"fieldname": "ct_certificate", "fieldtype": "Data", "label": "Registration certificate reference"},
+  {"fieldname": "ct_effective_from", "fieldtype": "Date", "label": "Effective from"},
+  {"fieldname": "ct_effective_until", "fieldtype": "Date", "label": "Effective until"},
   {
    "fieldname": "column_break_main",
    "fieldtype": "Column Break"
@@ -134,7 +142,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-11 07:30:00.000000",
+ "modified": "2026-12-22 12:00:00",
  "modified_by": "Administrator",
  "module": "UAE Corporate Tax",
  "name": "UAE CT Settings",

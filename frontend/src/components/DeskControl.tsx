@@ -1,3 +1,4 @@
+import UaeEvidence from "./UaeEvidence";
 /**
  * One Desk control: label + input, same fieldtypes as frappe.ui.form.Control.
  * Callers: DeskTabPanel. Link search: taxmate.api.resource.search_link.
@@ -132,6 +133,12 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
     </div>
   );
 
+  if (field.fieldtype==="Attach" && typeof doc.__uaeRegister==="string") {
+    return <div className="tm-control" data-fieldname={field.fieldname}>
+      {label}
+      <UaeEvidence doctype={doc.__uaeRegister} name={asStr(doc.name)} id={id} value={asStr(raw)} onChange={set}/>
+    </div>;
+  }
   if (field.fieldtype === "Link" && field.options) {
     return (
       <div className={`tm-control${reqd ? " reqd" : ""}`} data-fieldname={field.fieldname} data-fieldtype="Link">

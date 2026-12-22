@@ -13,10 +13,17 @@ import frappe
 from frappe import _
 from frappe.utils.file_manager import save_file
 
-from taxmate.api.resource import assert_allowed_doctype, require_login
+from taxmate.api.resource import _refuse_outside_active_company, assert_allowed_doctype, require_login
+from taxmate.uae.register_access import require_register
 
 # Desk lists every attachment; keep a ceiling so one document cannot flood the page.
 _LIMIT = 100
+
+
+def _immutable(doctype: str, name: str) -> bool:
+	return doctype in ("UAE E-Invoice Log", "UAE Late Filing Notice") or (
+		doctype == "UAE Bad Debt Relief" and bool(frappe.db.get_value(doctype, name, "docstatus"))
+	)
 
 
 def _bound(doctype: str, name: str, ptype: str) -> None:
@@ -32,6 +39,11 @@ def _bound(doctype: str, name: str, ptype: str) -> None:
 	assert_allowed_doctype(doctype)
 	if not frappe.db.exists(doctype, name) or not frappe.has_permission(doctype, ptype, doc=name):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	if doctype.startswith("UAE "):
+		require_register(doctype, ptype)
+		_refuse_outside_active_company(doctype, name)
+		if ptype == "write" and _immutable(doctype, name):
+			frappe.throw(_("This record is read-only."), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -55,6 +67,8 @@ def get(doctype: str, name: str) -> dict[str, Any]:
 	)
 	# A flag for the add/remove buttons. upload and remove check write again.
 	can_write = bool(frappe.has_permission(doctype, "write", doc=name))  # nosemgrep
+	if _immutable(doctype, name):
+		can_write = False
 	total = frappe.db.count(
 		"File", {"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}
 	)

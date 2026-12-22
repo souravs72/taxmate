@@ -10,7 +10,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, now_datetime
 
-from taxmate.uae.validation import normalize_trn, validate_trn
+from taxmate.uae.onboarding import registration_covers
+from taxmate.uae.validation import normalize_trn
 from taxmate.uae_corporate_tax.utils.corporate_tax import (
 	compute_ct,
 	filing_deadline_status,
@@ -56,7 +57,7 @@ class UAECTFilingLog(Document):
 	def on_submit(self):
 		_close_filing_todos(self.name)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate(self):
 		"""(Re-)compute the CT worksheet from GL + adjustments + elections.
 
@@ -72,10 +73,16 @@ class UAECTFilingLog(Document):
 		self.save()
 		return result
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def export_accountant_pack(self):
 		from taxmate.uae_corporate_tax.utils.ct_export import export_accountant_pack
 
+		self.check_permission("write")
+		if self.docstatus == 0 and (
+			not self.company_trn
+			or self.company_trn != registration_for_period(self.company, self.period_start, self.period_end)
+		):
+			frappe.throw(_("Review the Corporate Tax registration and recalculate before exporting."))
 		return export_accountant_pack(self)
 
 	def _refresh(self):
@@ -153,18 +160,13 @@ class UAECTFilingLog(Document):
 			)
 
 	def _set_company_trn(self, required: bool = False) -> None:
-		trn = normalize_trn(frappe.db.get_value("Company", self.company, "tax_id"))
-		self.company_trn = trn
-		if required and not trn:
+		self.company_trn = registration_for_period(self.company, self.period_start, self.period_end)
+		if required and not self.company_trn:
 			frappe.throw(
 				_(
-					"Set Tax ID (TRN) on {0} before generating or filing Corporate Tax. "
-					"Do not file another company's TRN against these books."
-				).format(self.company),
-				title=_("Company TRN Required"),
+					"Review the Corporate Tax number, certificate and effective dates for this period in UAE setup."
+				)
 			)
-		if required and trn:
-			validate_trn(trn, _("Company Tax ID (TRN)"))
 
 	def _copy_elections_from_settings_if_unset(self) -> None:
 		"""Seed elections from settings only when both checks are still off."""
@@ -184,3 +186,24 @@ def _close_filing_todos(name: str) -> None:
 		pluck="name",
 	):
 		frappe.db.set_value("ToDo", todo, "status", "Closed")
+
+
+def registration_for_period(company: str, start: str, end: str) -> str:
+	settings = frappe.db.get_value(
+		"UAE CT Settings",
+		{"company": company},
+		["ct_trn", "ct_effective_from", "ct_effective_until", "ct_certificate"],
+		as_dict=True,
+	)
+	vat = normalize_trn(frappe.db.get_value("Company", company, "tax_id"))
+	trn = normalize_trn(settings.ct_trn) if settings else ""
+	valid = settings and registration_covers(
+		trn or "",
+		vat,
+		settings.ct_certificate,
+		settings.ct_effective_from,
+		settings.ct_effective_until,
+		getdate(start),
+		getdate(end),
+	)
+	return trn if valid else ""

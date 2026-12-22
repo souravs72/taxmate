@@ -1,8 +1,10 @@
+import FilingActions from "../../components/FilingActions";
 /**
  * Corporate tax filing detail.
  */
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { getLang } from "../../lib/i18n";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc, useSave } from "../../lib/resource";
@@ -20,6 +22,7 @@ import LineItems, { type LineField } from "../../components/LineItems";
 
 type Adj = { name?: string; adjustment_type?: string; category?: string; amount?: number; notes?: string };
 type Doc = {
+  modified?: string;
   name: string; company?: string; period_start?: string; period_end?: string;
   filing_due_date?: string; deadline_status?: string; company_trn?: string;
   revenue?: number; expenses?: number; accounting_profit?: number; taxable_profit?: number;
@@ -58,7 +61,9 @@ export default function CtFilingDetail() {
         actions={
           <>
             <DocHistory doctype={DT.ctFiling} name={name} />
-            <PrintLangButtons doctype={DT.ctFiling} name={name} format="UAE CT Worksheet" />
+            {(data.docstatus !== 0 || data.company_trn) && (
+              <PrintLangButtons doctype={DT.ctFiling} name={name} format="UAE CT Worksheet" />
+            )}
             {editable && <button type="button" className="btn" disabled={update.loading || (sbr===null && qfzp===null)} onClick={() => {
             setSaveError(null);
             void update.updateDoc(DT.ctFiling, name, {
@@ -75,6 +80,15 @@ export default function CtFilingDetail() {
         </p>
       </PageHead>
 
+      {data.docstatus === 0 && !data.company_trn && (
+        <p className="sub" role="status">
+          {getLang() === "ar"
+            ? "راجع تسجيل ضريبة الشركات وأعد الحساب قبل استخدام هذه الأرقام. "
+            : "Review Corporate Tax registration and recalculate before using these figures. "}
+          <Link to="/uae-setup">{getLang() === "ar" ? "إعداد الشركة" : "Review UAE setup"}</Link>
+        </p>
+      )}
+      <FilingActions doctype={DT.ctFiling} doc={data} refresh={mutate} disabled={update.loading || sbr!==null || qfzp!==null} />
       <DocTabShell editDetails doctype={DT.ctFiling} name={name} doc={data as unknown as Record<string, unknown>}>
       {saveError ? <ErrorBox error={saveError} /> : null}
       <FormLayout aside={

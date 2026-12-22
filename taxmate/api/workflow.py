@@ -10,6 +10,7 @@ from frappe.client import cancel as client_cancel
 from frappe.utils import cint
 
 from taxmate.api.resource import (
+	_refuse_outside_active_company,
 	_require_doc,
 	assert_allowed_doctype,
 	assert_company_read,
@@ -17,6 +18,7 @@ from taxmate.api.resource import (
 )
 from taxmate.billing.entitlement import require_company_entitlement
 from taxmate.setup.spa_roles import STANDARD_ROLE_FOR_SPA, spa_role_of
+from taxmate.uae.register_access import require_register
 from taxmate.utils.company import get_default_company
 
 
@@ -60,6 +62,9 @@ def submit(doc: str | dict):
 	name = doc.get("name")
 	if not name:
 		frappe.throw(_("name is required"))
+	if doc["doctype"].startswith("UAE "):
+		require_register(doc["doctype"], "submit")
+		_refuse_outside_active_company(doc["doctype"], name)
 	loaded = frappe.get_doc(doc["doctype"], name)
 	loaded.check_permission("submit")
 	if doc["doctype"].startswith("UAE ") and doc.get("modified") and str(loaded.modified) != doc["modified"]:
@@ -74,6 +79,9 @@ def cancel(doctype: str, name: str):
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
+	if doctype.startswith("UAE "):
+		require_register(doctype, "cancel")
+		_refuse_outside_active_company(doctype, name)
 	return client_cancel(doctype, name)
 
 
@@ -83,6 +91,9 @@ def amend(doctype: str, name: str):
 	require_company_entitlement()
 	_assert_can_cancel()
 	assert_allowed_doctype(doctype)
+	if doctype.startswith("UAE "):
+		require_register(doctype, "amend")
+		_refuse_outside_active_company(doctype, name)
 	source = frappe.get_doc(doctype, name)
 	source.check_permission("amend")
 	if source.docstatus != 2:
@@ -91,6 +102,8 @@ def amend(doctype: str, name: str):
 	new_doc = frappe.copy_doc(source, ignore_no_copy=False)
 	new_doc.docstatus = 0
 	new_doc.amended_from = source.name
+	if doctype=="UAE Bad Debt Relief":
+		new_doc.evidence=None
 	new_doc.insert()
 	return new_doc.as_dict()
 
@@ -445,3 +458,24 @@ def create_custom_workflow(
 	)
 	doc.insert()
 	return {"name": doc.name, "created": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def worksheet(doctype: str, name: str, modified: str, action: str) -> dict:
+	"""Regenerate or export the current company's reviewed worksheet revision."""
+	require_login()
+	if doctype not in ("UAE CT Filing Log", "UAE VAT 201 Filing Log") or action not in ("generate", "pack"):
+		frappe.throw(_("Invalid worksheet action."))
+	require_company_entitlement()
+	require_register(doctype, "write")
+	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc.check_permission("write")
+	if not doc.company or doc.company != get_default_company():
+		frappe.throw(_("Select the company that owns this worksheet."), frappe.PermissionError)
+	if doc.docstatus != 0 or str(doc.modified) != modified:
+		frappe.throw(_("Reload the draft and review the latest worksheet before continuing."))
+	if action == "pack":
+		result = doc.export_accountant_pack()
+		return {"pdf_attached": result["pdf_attached"]}
+	doc.generate()
+	return {"generated": True}

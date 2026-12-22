@@ -71,6 +71,7 @@ _CORE_MASTERS: tuple[str, ...] = (
 	"UAE Bad Debt Relief",
 	"UAE Customs Declaration",
 	"UAE Capital Goods Adjustment",
+	"UAE Capital Goods Record",
 	"Brand",
 	"Workflow",
 	"UOM",
@@ -123,6 +124,10 @@ _CORE_MASTERS: tuple[str, ...] = (
 
 # Existing TaxMate whitelist methods (not re-wrapped).
 _EXISTING_ACTIONS: tuple[dict[str, str], ...] = (
+	{"name": "worksheet", "method": "taxmate.api.workflow.worksheet"},
+	{"name":"uae_setup","method":"taxmate.api.uae_setup.get_setup"},
+	{"name":"save_uae_setup","method":"taxmate.api.uae_setup.save_setup"},
+	{"name":"uae_filing_defaults","method":"taxmate.api.uae_setup.filing_defaults"},
 	{
 		"name": "get_uae_readiness_checklist",
 		"method": "taxmate.uae.readiness.get_uae_readiness_checklist",

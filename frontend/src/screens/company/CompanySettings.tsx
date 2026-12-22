@@ -372,7 +372,7 @@ export default function CompanySettings() {
       <PageHead
         title={t("nav.companySettings")}
         sub={doc.company_name}
-        actions={<DocHistory doctype={DT.company} name={doc.name} />}
+        actions={<><DocHistory doctype={DT.company} name={doc.name} />{canAccounts && doc.country === "United Arab Emirates" && <Link className="btn" to="/uae-setup">{getLang()==="ar"?"إعداد الامتثال":"UAE compliance setup"}</Link>}</>}
       />
 
       <div className="ftabs" role="tablist" aria-label={t("nav.companySettings")}>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Settings2 } from "lucide-react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { DT, METHOD } from "../lib/frappe";
+import { canEditCompanyAccounts, isAppProvider } from "../lib/roles";
 import { getLang } from "../lib/i18n";
 import { useSession } from "../lib/session";
 import { completedPeriod } from "../lib/uaePeriod";
@@ -27,15 +28,25 @@ type Profile = { name: string; tax_id?: string; uae_licence_authority?: string;
 const Setup = createContext<Profile | undefined>(undefined);
 export function useUaeSetup() { return useContext(Setup); }
 
+export function canOpenRegister(path:string,session:ReturnType<typeof useSession>){
+  const [,route,mode]=path.split("/");
+  if(route==="tax-settings") return isAppProvider(session);
+  if(!guidance.has(route)&&route!=="uae-setup") return true;
+  return canEditCompanyAccounts(session) || (["esr","uae-bad-debt-relief","uae-capital-goods-adjustments","uae-customs-declarations"].includes(route) && mode!=="new" && !path.endsWith("/edit"));
+}
+
 export function UaeWorkspace({path, children}: {path:string; children:ReactNode}) {
-  const {company} = useSession();
+  const session=useSession();
+  const {company} = session;
   const route = path.split("/")[1];
+  if (!canOpenRegister(path,session)) return <p role="alert">{getLang()==="ar"?"لا تملك صلاحية الوصول إلى هذا السجل.":"This register is unavailable for your role."}</p>;
   if (!guidance.has(route)) return <>{children}</>;
   return <Register key={JSON.stringify([company,path])} company={company || ""} route={route}
     list={path.replace(/\/$/,"")==="/"+route}>{children}</Register>;
 }
 
 function Register({company,route,list,children}: {company:string;route:string;list:boolean;children:ReactNode}) {
+  const session=useSession();
   const ar = getLang()==="ar";
   const query = useFrappeGetCall<{message:Profile}>(METHOD.get, {doctype:DT.company,name:company},
     company ? "company-"+company : null, {revalidateOnFocus:false});
@@ -51,7 +62,7 @@ function Register({company,route,list,children}: {company:string;route:string;li
         {profile && vat && <div><span>{ar?"رقم التسجيل الضريبي":"VAT registration"}</span><b dir="auto">{profile.tax_id || (ar?"غير مسجل في الملف":"Not recorded")}</b></div>}
         {profile && route==="vat-201" && <div><span>{ar?"دورية الإقرار":"Return cycle"}</span><b>{freq ? (ar ? freq==="Monthly"?"شهري":"ربع سنوي" : freq) : (ar?"غير محدد":"Not set")}</b></div>}
         {profile && !vat && licence && <div><span>{ar?"جهة الترخيص":"Licensing authority"}</span><b>{licence}</b></div>}
-        {profile && <Link to="/company?tab=uae"><Settings2 size={17} aria-hidden="true"/>{ar?"إعداد الشركة":"Company setup"}</Link>}
+        {profile && canEditCompanyAccounts(session) && <Link to="/uae-setup"><Settings2 size={17} aria-hidden="true"/>{ar?"إعداد الشركة":"UAE setup"}</Link>}
       </header>}
       {children}
     </div>

@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import cint, cstr
 
 from taxmate.api.resource import require_login
-from taxmate.setup.spa_roles import require_spa_role
+from taxmate.uae.register_access import require_register
 
 _DT = "UAE Tax Settings"
 _PROVIDER = "Complyance"
@@ -64,7 +64,7 @@ def _public_payload(doc) -> dict[str, Any]:
 
 
 def _assert_write() -> None:
-	require_spa_role("owner", "accountant")
+	require_register(_DT,"write")
 	if not frappe.has_permission(_DT, "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -73,6 +73,7 @@ def _assert_write() -> None:
 def get_uae_tax_settings() -> dict[str, Any]:
 	"""Site-wide ASP settings for the SPA. Passwords never leave the server."""
 	require_login()
+	require_register(_DT)
 	if not frappe.has_permission(_DT, "read"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if not frappe.db.exists("DocType", _DT):

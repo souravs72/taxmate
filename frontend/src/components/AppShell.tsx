@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { UaeWorkspace } from "./UaeWorkspace";
+import { canOpenRegister, UaeWorkspace } from "./UaeWorkspace";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
@@ -120,6 +120,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return true;
     }
     if (n.type === "external") return true;
+    if (!canOpenRegister(n.to,session)) return false;
     if (n.to === "/company") return showCompany;
     if (n.to === "/team") return showTeam;
     return true;

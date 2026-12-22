@@ -1,4 +1,4 @@
-import { useFrappePostCall } from "frappe-react-sdk";
+import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import { useUaeSetup } from "../../components/UaeWorkspace";
 import { DT, METHOD } from "../../lib/frappe";
 import { getLang } from "../../lib/i18n";
@@ -36,6 +36,13 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
   }, [doctype, isNew, params, seed]);
   const uae = doctype.startsWith("UAE ");
   const setup = useUaeSetup();
+  const ctDefaults=useFrappeGetCall<{message:Record<string,string>}>("taxmate.api.uae_setup.filing_defaults",{company:session.company},
+    doctype===DT.ctFiling && isNew && session.company ? "ct-period-"+session.company : null, {revalidateOnFocus:false});
+  useEffect(()=>{
+    const period=ctDefaults.data?.message;
+    if(period?.period_start && !values.period_start && !values.period_end && isNew && doctype===DT.ctFiling)
+      seed(period);
+  },[ctDefaults.data,seed,doctype,isNew,values.period_start,values.period_end]);
   const submit = useFrappePostCall(METHOD.submit);
   const [isEditing, setIsEditing] = useState(() => uae && window.location.pathname.endsWith("/edit"));
   const invoice = isNew && doctype===DT.uaeBadDebt ? String(values.sales_invoice || "") : "";
@@ -180,7 +187,7 @@ export default function MasterDetail({ doctype, routeBase, title }: MasterDetail
       <DocTabShell
         doctype={doctype}
         name={isNew ? "" : name}
-        doc={uae ? {...values,__taxmateScope:scope} : values}
+        doc={uae ? {...values,__taxmateScope:scope,__uaeRegister:doctype} : values}
         disabled={busy || !editing}
         onChange={editing ? (field,value) => {
           if (uae && field===scope) return;

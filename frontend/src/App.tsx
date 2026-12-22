@@ -201,6 +201,7 @@ import UaeCustomsList from "./screens/uae-customs/UaeCustomsList";
 import UaeCapitalGoodsList from "./screens/uae-capital-goods/UaeCapitalGoodsList";
 import NotFound from "./screens/NotFound";
 import CompanySettings from "./screens/company/CompanySettings";
+import UaeSetup from "./screens/company/UaeSetup";
 import WorkflowList from "./screens/workflow/WorkflowList";
 import Billing from "./screens/billing/Billing";
 import BillingSuccess from "./screens/billing/BillingSuccess";
@@ -611,6 +612,7 @@ export default function App() {
           <Route path="/wps-refund-requests/:name" element={<WPSRefundRequestForm />} />
 
           <Route path="/company" element={<CompanySettings />} />
+          <Route path="/uae-setup" element={<UaeSetup />} />
           <Route path="/workflows" element={<WorkflowList />} />
           <Route path="/workflows/:name" element={<WorkflowDetail />} />
           <Route path="/print/:doctype/:name" element={<PrintPreview />} />

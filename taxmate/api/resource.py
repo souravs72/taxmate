@@ -43,6 +43,9 @@ def is_allowed_doctype(doctype: str) -> bool:
 
 
 def assert_allowed_doctype(doctype: str) -> None:
+	from taxmate.uae.register_access import require_register
+
+	require_register(doctype)
 	if not is_allowed_doctype(doctype):
 		frappe.throw(
 			_("DocType {0} is not part of the TaxMate accounts API").format(doctype),
@@ -349,7 +352,16 @@ def get(doctype: str, name: str | int | None = None, filters: Filters = None, pa
 		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
 
 		return mode_of_payment_for_active_company(name)
-	return client_get(doctype, name=name, filters=filters, parent=parent)
+	result = client_get(doctype, name=name, filters=filters, parent=parent)
+	if doctype == "UAE CT Filing Log" and result and result.get("docstatus") == 0:
+		from taxmate.uae_corporate_tax.doctype.uae_ct_filing_log.uae_ct_filing_log import (
+			registration_for_period,
+		)
+
+		current = registration_for_period(result["company"], result["period_start"], result["period_end"])
+		if result.get("company_trn") != current:
+			result["company_trn"] = ""
+	return result
 
 
 def _apply_tax_template_rows(doc: dict) -> dict:
@@ -570,6 +582,9 @@ def _ensure_desk_price_list(doc: dict) -> dict:
 
 
 def _check_register_write(doctype: str) -> None:
+	from taxmate.uae.register_access import require_register
+
+	require_register(doctype,"write")
 	if doctype in ("UAE Late Filing Notice", "UAE E-Invoice Log"):
 		frappe.throw(_("This register is maintained by the source workflow."), frappe.PermissionError)
 
