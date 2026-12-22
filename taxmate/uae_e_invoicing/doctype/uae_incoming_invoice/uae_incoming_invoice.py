@@ -163,7 +163,7 @@ def _auto_draft_enabled() -> bool:
 	return setting_on("auto_draft_incoming_pi", default=0)
 
 
-def _party_by_trn(doctype: str, trn: str | None) -> str | None:
+def _party_by_trn(doctype: str, trn: str | None, company: str | None = None) -> str | None:
 	"""Match a Company/Supplier by normalized TRN (spaces ignored)."""
 	from taxmate.uae.validation import normalize_trn
 
@@ -175,13 +175,12 @@ def _party_by_trn(doctype: str, trn: str | None) -> str | None:
 	from frappe.query_builder.functions import Replace
 
 	party = frappe.qb.DocType(doctype)
-	rows = (
-		frappe.qb.from_(party)
-		.select(party.name)
-		.where(Replace(party.tax_id, " ", "") == cleaned)
-		.limit(2)
-		.run(pluck=True)
-	)
+	query = frappe.qb.from_(party).select(party.name).where(Replace(party.tax_id, " ", "") == cleaned)
+	if doctype == "Supplier":
+		if not company:
+			return None
+		query = query.where((party.custom_company == company) & (party.disabled == 0))
+	rows = query.limit(2).run(pluck=True)
 	return rows[0] if len(rows) == 1 else None
 
 
@@ -210,7 +209,7 @@ def _resolve_company(document: dict[str, Any]) -> str | None:
 
 def _resolve_supplier(record) -> str | None:
 	if record.supplier_trn:
-		return _party_by_trn("Supplier", record.supplier_trn)
+		return _party_by_trn("Supplier", record.supplier_trn, record.company)
 	from taxmate.uae_e_invoicing.utils.transaction_data import valid_seller_tin
 
 	document = json.loads(record.payload or "{}")
@@ -223,7 +222,12 @@ def _resolve_supplier(record) -> str | None:
 		return None
 	matches = frappe.get_all(
 		"Supplier",
-		filters={"uae_peppol_id": tin, "disabled": 0, "tax_id": ["is", "not set"]},
+		filters={
+			"custom_company": record.company,
+			"uae_peppol_id": tin,
+			"disabled": 0,
+			"tax_id": ["is", "not set"],
+		},
 		pluck="name",
 		limit=2,
 	)

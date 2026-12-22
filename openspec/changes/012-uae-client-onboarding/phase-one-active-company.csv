@@ -1,0 +1,143 @@
+DocType,Owner,Accountant,Manager,Member,Viewer
+Account,200,200,200,200,200
+Accounting Dimension,403,403,403,403,403
+Accounts Settings,403,403,403,403,403
+Additional Salary,200,200,403,403,403
+Address,200,200,200,200,200
+Asset,200,200,200,200,200
+Asset Category,200,200,200,200,200
+Attendance,200,200,200,200,200
+BOM,200,200,200,200,200
+Bank,200,200,200,200,200
+Bank Account,200,200,403,403,403
+Batch,200,200,200,200,200
+Branch,403,403,403,403,403
+Brand,200,200,200,200,200
+Buying Settings,403,403,403,403,403
+Company,200,200,200,200,200
+Contact,200,200,200,200,200
+Cost Center,200,200,200,200,200
+Country,200,200,200,200,200
+Currency,200,200,200,200,200
+Currency Exchange,200,200,200,200,200
+Customer,200,200,200,200,200
+Customer Group,200,200,200,200,200
+Delivery Note,200,200,200,200,200
+Delivery Trip,200,200,200,200,200
+Department,200,200,200,200,200
+Designation,200,200,200,200,200
+Driver,200,200,200,200,200
+Employee,200,200,403,403,403
+Employee Advance,200,200,403,403,403
+Employee Grade,200,200,200,200,200
+Employment Type,200,200,200,200,200
+Fiscal Year,200,200,200,200,200
+Holiday List,403,403,403,403,403
+IDP Batch Job,200,200,200,200,200
+IDP Conversation,200,200,200,200,200
+IDP Document Log,200,200,200,200,200
+IDP Extraction Correction,403,403,403,403,403
+IDP Extraction Template,403,403,403,403,403
+IDP Message,403,403,403,403,403
+IDP Plugin Configuration,403,403,403,403,403
+IDP Prompt Library,403,403,403,403,403
+IDP Prompt Template,403,403,403,403,403
+IDP Settings,403,403,403,403,403
+IDP Skill,403,403,403,403,403
+IDP Tool Call Log,403,403,403,403,403
+IDP Tool Configuration,403,403,403,403,403
+Installation Note,200,200,200,200,200
+Item,200,200,200,200,200
+Item Attribute,200,200,200,200,200
+Item Group,200,200,200,200,200
+Item Price,403,403,403,403,403
+Item Tax Template,200,200,200,200,200
+Journal Entry,200,200,200,200,200
+Landed Cost Voucher,200,200,200,200,200
+Lead,200,200,200,200,200
+Leave Allocation,200,200,200,200,200
+Leave Application,200,200,200,200,200
+Leave Type,200,200,200,200,200
+Letter Head,403,403,403,403,403
+Location,403,403,403,403,403
+Loyalty Point Entry,200,200,200,200,200
+Loyalty Program,200,200,200,200,200
+Material Request,200,200,200,200,200
+Mode of Payment,200,200,200,200,200
+Opportunity,200,200,200,200,200
+POS Invoice,200,200,200,200,200
+POS Profile,200,200,200,200,200
+Payment Entry,200,200,200,200,200
+Payment Request,200,200,200,200,200
+Payment Terms Template,200,200,200,200,200
+Payroll Entry,200,200,403,403,403
+Period Closing Voucher,200,200,200,200,200
+Pick List,200,200,200,200,200
+Price List,200,200,200,200,200
+Pricing Rule,200,200,200,200,200
+Purchase Invoice,200,200,200,200,200
+Purchase Order,200,200,200,200,200
+Purchase Receipt,200,200,200,200,200
+Purchase Taxes and Charges Template,200,200,200,200,200
+Quotation,200,200,200,200,200
+Request for Quotation,200,200,200,200,200
+Salary Component,403,403,403,403,403
+Salary Slip,200,200,403,403,403
+Salary Structure,200,200,403,403,403
+Salary Structure Assignment,200,200,403,403,403
+Sales Invoice,200,200,200,200,200
+Sales Order,200,200,200,200,200
+Sales Taxes and Charges Template,200,200,200,200,200
+Selling Settings,403,403,403,403,403
+Serial No,200,200,200,200,200
+Shipment,200,200,200,200,200
+Stock Entry,200,200,200,200,200
+Stock Ledger Entry,200,200,200,200,200
+Stock Reconciliation,200,200,200,200,200
+Subcontracting Inward Order,200,200,200,200,200
+Subcontracting Order,200,200,200,200,200
+Supplier,200,200,200,200,200
+Supplier Group,200,200,200,200,200
+Supplier Quotation,200,200,200,200,200
+Tax Category,200,200,200,200,200
+TaxMate Settings,403,403,403,403,403
+Terms and Conditions,200,200,200,200,200
+Territory,200,200,200,200,200
+ToDo,403,403,403,403,403
+UAE Bad Debt Relief,200,200,200,200,200
+UAE CT Exemption Review,200,200,403,403,403
+UAE CT Filing Log,200,200,403,403,403
+UAE CT Settings,200,200,403,403,403
+UAE CT Withholding Entry,200,200,403,403,403
+UAE Capital Goods Adjustment,200,200,200,200,200
+UAE Capital Goods Record,200,200,200,200,200
+UAE Compliance Settings,403,403,403,403,403
+UAE Customs Declaration,200,200,200,200,200
+UAE E-Invoice Log,200,200,200,200,200
+UAE ESR Filing,200,200,200,200,200
+UAE Establishment,200,200,200,200,200
+UAE Excise Filing Log,200,200,403,403,403
+UAE Excise Settings,403,403,403,403,403
+UAE FTA Audit Pack,200,200,403,403,403
+UAE Incoming Invoice,200,200,200,200,200
+UAE Late Filing Notice,200,200,200,200,200
+UAE Related Party,200,200,403,403,403
+UAE Shareholder Register,200,200,403,403,403
+UAE Tax Settings,403,403,403,403,403
+UAE UBO Register,200,200,403,403,403
+UAE VAT 201 Filing Log,200,200,403,403,403
+UAE VAT Audit Event,200,200,403,403,403
+UAE VAT Group,200,200,403,403,403
+UAE VAT Registration Review,200,200,403,403,403
+UAE VAT Settings,200,200,403,403,403
+UOM,200,200,200,200,200
+Vehicle,200,200,200,200,200
+WPS Agent,200,200,403,403,403
+WPS Bank Response,200,200,403,403,403
+WPS Employee Exclusion,200,200,403,403,403
+WPS File Format,200,200,403,403,403
+WPS Refund Request,200,200,403,403,403
+WPS Salary File,200,200,403,403,403
+Warehouse,200,200,200,200,200
+Work Order,200,200,200,200,200
+Workflow,200,200,200,200,200

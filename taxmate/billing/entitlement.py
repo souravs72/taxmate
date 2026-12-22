@@ -14,8 +14,7 @@ from taxmate.billing.constants import (
 	STATUS_UNPAID,
 	SUBSCRIPTION_DOCTYPE,
 )
-from taxmate.setup.company_owner import OWNER_FIELD, is_app_provider
-from taxmate.setup.spa_roles import MARKER
+from taxmate.setup.company_owner import is_app_provider
 
 
 def billing_enabled() -> bool:
@@ -56,22 +55,10 @@ def _subscription_row(company: str) -> dict[str, Any] | None:
 
 
 def _is_owner_of(company: str, user: str | None = None) -> bool:
+	from taxmate.setup.access import client_role, company_grants
+
 	user = user or frappe.session.user
-	if not user or user in ("Guest", "Administrator"):
-		return False
-	if MARKER["owner"] not in frappe.get_roles(user):
-		return False
-	if frappe.get_meta("Company").has_field(OWNER_FIELD):
-		mapped = frappe.db.get_value("Company", company, OWNER_FIELD)
-		if mapped:
-			return mapped == user
-	# Fallback: TaxMate Owner with User Permission on this company.
-	return bool(
-		frappe.db.exists(
-			"User Permission",
-			{"user": user, "allow": "Company", "for_value": company},
-		)
-	)
+	return client_role(user) == "owner" and company_grants(user) == [company]
 
 
 def company_may_access(company: str | None, user: str | None = None) -> bool:

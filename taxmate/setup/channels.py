@@ -75,12 +75,27 @@ def guard_request():
 	"""Run after authentication, including token authentication."""
 	user = frappe.session.user
 	request = getattr(frappe.local, "request", None)
-	if not request or user in ("Guest", "Administrator") or not client_role(user):
+	if not request or user in ("Guest", "Administrator"):
 		return
 	path = request.path.rstrip("/")
 	method = (
 		path.rsplit("/method/", 1)[-1].strip("/") if "/method/" in path else frappe.form_dict.get("cmd", "")
 	)
+	from taxmate.setup.spa_roles import ASSIGNMENT_ROLE
+
+	if ASSIGNMENT_ROLE in frappe.get_roles(user):
+		if (path.startswith("/api/") or method) and method not in (
+			"frappe.auth.get_logged_user",
+			"logout",
+			"frappe.handler.logout",
+			"taxmate.api.get_session",
+			"taxmate.api.assignments.get_assignment",
+			"taxmate.api.assignments.assign_accountant",
+		):
+			deny()
+		return
+	if not client_role(user):
+		return
 	if not isinstance(method, str) or method in NATIVE:
 		deny()
 	if method.startswith("frappe.flow."):
@@ -137,10 +152,17 @@ def check_job(context, company):
 
 
 def before_job(method, kwargs, transaction_type=None):
-	if method in (
-		"frappe.desk.query_report.run_export_query_job",
-		"frappe.core.doctype.prepared_report.prepared_report.generate_report",
-	) and client_role(frappe.session.user):
+	if method == "frappe.desk.query_report.run_export_query_job":
+		recipient = kwargs.get("user_email")
+	elif method == "frappe.core.doctype.prepared_report.prepared_report.generate_report":
+		report = kwargs.get("prepared_report")
+		if not isinstance(report, str) or not report:
+			deny()
+		recipient = frappe.db.get_value("Prepared Report", report, "owner")
+	else:
+		return
+	# A worker may run as Administrator on behalf of the original requester.
+	if not recipient or client_role(frappe.session.user) or client_role(recipient):
 		deny()
 
 

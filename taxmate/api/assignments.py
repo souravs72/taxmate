@@ -7,20 +7,61 @@ from frappe import _
 from frappe.permissions import add_user_permission
 from frappe.utils import escape_html
 
-from taxmate.api.users import _require_provider
 from taxmate.setup.access import CA_FIELD, client_role, company_grants, principals
-from taxmate.setup.spa_roles import MARKER
+from taxmate.setup.spa_roles import ASSIGNMENT_ROLE, MARKER
 from taxmate.utils.company import get_default_company
 
 
+def delegated_companies(user):
+	if (
+		user in ("Administrator", "Guest")
+		or ASSIGNMENT_ROLE not in frappe.get_roles(user)
+		or client_role(user)
+	):
+		return []
+	platform = frappe.db.get_single_value("TaxMate Settings", "platform_company")
+	return sorted(
+		set(
+			frappe.get_all(
+				"User Permission",
+				filters={"user": user, "allow": "Company", "apply_to_all_doctypes": 1, "hide_descendants": 1},
+				pluck="for_value",
+			)
+		)
+		- {platform}
+	)
+
+
 def _company(company, lock=False):
-	_require_provider()
-	if not company or company != get_default_company():
-		frappe.throw(_("Select the client company first."), frappe.PermissionError)
+	user = frappe.session.user
+	if user == "Administrator":
+		if not company or company != get_default_company():
+			frappe.throw(_("Select the client company first."), frappe.PermissionError)
+	else:
+		# Delegation grants only this action, never unrestricted books or team management.
+		frappe.only_for(ASSIGNMENT_ROLE)
+		if (
+			not company
+			or client_role(user)
+			or not frappe.db.get_value(
+				"User Permission",
+				{
+					"user": user,
+					"allow": "Company",
+					"for_value": company,
+					"apply_to_all_doctypes": 1,
+					"hide_descendants": 1,
+				},
+				"name",
+				for_update=lock,
+			)
+		):
+			raise frappe.PermissionError
 	if company == frappe.db.get_single_value("TaxMate Settings", "platform_company"):
 		frappe.throw(_("Platform companies do not have client assignments."), frappe.PermissionError)
 	doc = frappe.get_doc("Company", company, for_update=lock)
-	doc.check_permission("write")
+	if user == "Administrator":
+		doc.check_permission("write")
 	return doc
 
 

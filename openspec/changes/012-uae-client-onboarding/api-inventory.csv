@@ -1,210 +1,210 @@
 Entry,Target,Owner,Test status
 list_my_companies,taxmate.api.company.list_my_companies,taxmate.api.company,HTTP portfolio and unassigned users
 switch_company,taxmate.api.company.switch_company,taxmate.api.company,service scope and stale defaults
-list_plans,taxmate.api.billing.list_plans,taxmate.api.billing,review
-get_billing_status,taxmate.api.billing.get_billing_status,taxmate.api.billing,review
-start_checkout,taxmate.api.billing.start_checkout,taxmate.api.billing,review
-list_company_addresses,taxmate.api.company.list_company_addresses,taxmate.api.company,review
-upload_company_logo,taxmate.api.company.upload_company_logo,taxmate.api.company,review
+list_plans,taxmate.api.billing.list_plans,taxmate.api.billing,Guest denied (403) - role workflows pending
+get_billing_status,taxmate.api.billing.get_billing_status,taxmate.api.billing,Guest denied (403) - role workflows pending
+start_checkout,taxmate.api.billing.start_checkout,taxmate.api.billing,Guest denied (403) - role workflows pending
+list_company_addresses,taxmate.api.company.list_company_addresses,taxmate.api.company,Guest denied (403) - role workflows pending
+upload_company_logo,taxmate.api.company.upload_company_logo,taxmate.api.company,Guest denied (403) - role workflows pending
 get_uae_tax_settings,taxmate.api.tax_settings.get_uae_tax_settings,taxmate.api.tax_settings,HTTP operator and client denial
-save_uae_tax_settings,taxmate.api.tax_settings.save_uae_tax_settings,taxmate.api.tax_settings,review
+save_uae_tax_settings,taxmate.api.tax_settings.save_uae_tax_settings,taxmate.api.tax_settings,Guest denied (403) - role workflows pending
 get_list,taxmate.api.resource.get_list,taxmate.api.resource,HTTP sales orders and restricted filings
 get,taxmate.api.resource.get,taxmate.api.resource,HTTP company and account boundaries
-insert,taxmate.api.resource.insert,taxmate.api.resource,review
-save,taxmate.api.resource.save,taxmate.api.resource,review
-delete,taxmate.api.resource.delete,taxmate.api.resource,review
-bulk_delete,taxmate.api.resource.bulk_delete,taxmate.api.resource,review
-get_count,taxmate.api.resource.get_count,taxmate.api.resource,review
-group_by_count,taxmate.api.resource.group_by_count,taxmate.api.resource,review
-get_meta,taxmate.api.resource.get_meta,taxmate.api.resource,review
-list_view_spec,taxmate.api.list_view.list_view_spec,taxmate.api.list_view,review
-search_link,taxmate.api.resource.search_link,taxmate.api.resource,review
-get_versions,taxmate.api.resource.get_versions,taxmate.api.resource,review
-submit,taxmate.api.workflow.submit,taxmate.api.workflow,review
-cancel,taxmate.api.workflow.cancel,taxmate.api.workflow,review
-amend,taxmate.api.workflow.amend,taxmate.api.workflow,review
-get_party_details,taxmate.api.accounts.get_party_details,taxmate.api.accounts,review
-get_item_details,taxmate.api.accounts.get_item_details,taxmate.api.accounts,review
-apply_price_list,taxmate.api.accounts.apply_price_list,taxmate.api.accounts,review
-apply_pricing_rule,taxmate.api.accounts.apply_pricing_rule,taxmate.api.accounts,review
-get_taxes_and_charges,taxmate.api.accounts.get_taxes_and_charges,taxmate.api.accounts,review
-get_conversion_factor,taxmate.api.accounts.get_conversion_factor,taxmate.api.accounts,review
-get_exchange_rate,taxmate.api.accounts.get_exchange_rate,taxmate.api.accounts,review
-get_payment_terms,taxmate.api.accounts.get_payment_terms,taxmate.api.accounts,review
-get_credit_balance,taxmate.api.accounts.get_credit_balance,taxmate.api.accounts,review
-preview_taxes_and_totals,taxmate.api.accounts.preview_taxes_and_totals,taxmate.api.accounts,review
-get_account_tree,taxmate.api.accounts.get_account_tree,taxmate.api.accounts,review
-get_defaults,taxmate.api.accounts.get_defaults,taxmate.api.accounts,review
-get_outstanding_invoices,taxmate.api.accounts.get_outstanding_invoices,taxmate.api.accounts,review
-get_payment_entry,taxmate.api.accounts.get_payment_entry,taxmate.api.accounts,review
-resolve_payment_accounts,taxmate.api.accounts.resolve_payment_accounts,taxmate.api.accounts,review
-resolve_internal_transfer_accounts,taxmate.api.accounts.resolve_internal_transfer_accounts,taxmate.api.accounts,review
-get_je_account_details,taxmate.api.accounts.get_je_account_details,taxmate.api.accounts,review
-get_je_party_account,taxmate.api.accounts.get_je_party_account,taxmate.api.accounts,review
-get_accounting_dimensions,taxmate.api.accounts.get_accounting_dimensions,taxmate.api.accounts,review
-make_sales_return,taxmate.api.accounts.make_sales_return,taxmate.api.accounts,review
-make_purchase_return,taxmate.api.accounts.make_purchase_return,taxmate.api.accounts,review
-run_report,taxmate.api.reports.run_report,taxmate.api.reports,review
-list_reports,taxmate.api.reports.list_reports,taxmate.api.reports,review
-get_report_badges,taxmate.api.report_badges.get_report_badges,taxmate.api.report_badges,review
-get_home,taxmate.api.dashboard.get_home,taxmate.api.dashboard,review
-fulfilment_summary,taxmate.api.sales_order.fulfilment_summary,taxmate.api.sales_order,review
-linked_documents,taxmate.api.sales_order.linked_documents,taxmate.api.sales_order,review
-make_delivery_note,taxmate.api.sales_order.make_delivery_note,taxmate.api.sales_order,review
-make_sales_invoice,taxmate.api.sales_order.make_sales_invoice,taxmate.api.sales_order,review
-make_sales_order_pick_list,taxmate.api.sales_order.make_pick_list,taxmate.api.sales_order,review
-make_sales_order_material_request,taxmate.api.sales_order.make_material_request,taxmate.api.sales_order,review
-make_sales_order_work_orders,taxmate.api.sales_order.make_work_orders,taxmate.api.sales_order,review
-sales_order_work_order_items,taxmate.api.sales_order.get_work_order_items,taxmate.api.sales_order,review
-set_sales_order_status,taxmate.api.sales_order.set_status,taxmate.api.sales_order,review
-make_purchase_receipt,taxmate.api.purchase_order.make_purchase_receipt,taxmate.api.purchase_order,review
-make_purchase_invoice,taxmate.api.purchase_order.make_purchase_invoice,taxmate.api.purchase_order,review
-set_purchase_order_status,taxmate.api.purchase_order.set_status,taxmate.api.purchase_order,review
-update_dropship_received_qty,taxmate.api.purchase_order.update_dropship_received_qty,taxmate.api.purchase_order,review
-set_purchase_receipt_status,taxmate.api.purchase_receipt.set_status,taxmate.api.purchase_receipt,review
-make_dn_sales_invoice,taxmate.api.delivery_note.make_sales_invoice,taxmate.api.delivery_note,review
-make_si_delivery_note,taxmate.api.delivery_note.make_from_sales_invoice,taxmate.api.delivery_note,review
-make_dn_return,taxmate.api.delivery_note.make_return,taxmate.api.delivery_note,review
-set_delivery_note_status,taxmate.api.delivery_note.set_status,taxmate.api.delivery_note,review
-make_pr_purchase_invoice,taxmate.api.purchase_receipt.make_purchase_invoice,taxmate.api.purchase_receipt,review
-make_pr_return,taxmate.api.purchase_receipt.make_return,taxmate.api.purchase_receipt,review
-make_pr_stock_entry,taxmate.api.purchase_receipt.make_stock_entry,taxmate.api.purchase_receipt,review
-item_qty,taxmate.api.stock.item_qty,taxmate.api.stock,review
-warehouse_stock,taxmate.api.stock.get_warehouse_stock,taxmate.api.stock,review
-stock_entry_item_details,taxmate.api.stock.stock_entry_item_details,taxmate.api.stock,review
-reconciliation_balance,taxmate.api.stock.reconciliation_balance,taxmate.api.stock,review
-make_quotation_so,taxmate.api.quotation.make_sales_order,taxmate.api.quotation,review
-declare_quotation_lost,taxmate.api.quotation.declare_lost,taxmate.api.quotation,review
-quotation_sales_order_allowed,taxmate.api.quotation.sales_order_allowed,taxmate.api.quotation,review
-make_customer_quotation,taxmate.api.quotation.make_from_customer,taxmate.api.quotation,review
-make_lead_quotation,taxmate.api.lead.make_quotation,taxmate.api.lead,review
-make_supplier_quotation_quotation,taxmate.api.supplier_quotation.make_quotation,taxmate.api.supplier_quotation,review
-make_mr_supplier_quotation,taxmate.api.material_request.make_supplier_quotation,taxmate.api.material_request,review
-make_mr_pick_list,taxmate.api.material_request.make_pick_list,taxmate.api.material_request,review
-make_mr_work_orders,taxmate.api.material_request.raise_work_orders,taxmate.api.material_request,review
-set_material_request_status,taxmate.api.material_request.set_status,taxmate.api.material_request,review
-update_items,taxmate.api.accounts.update_items,taxmate.api.accounts,review
-can_update_items,taxmate.api.accounts.can_update_items,taxmate.api.accounts,review
-make_opportunity_from_customer,taxmate.api.linked_docs.make_opportunity_from_customer,taxmate.api.linked_docs,review
-make_opportunity_from_lead,taxmate.api.linked_docs.make_opportunity_from_lead,taxmate.api.linked_docs,review
-make_quotation_from_opportunity,taxmate.api.linked_docs.make_quotation_from_opportunity,taxmate.api.linked_docs,review
-make_supplier_quotation_from_opportunity,taxmate.api.linked_docs.make_supplier_quotation_from_opportunity,taxmate.api.linked_docs,review
-make_rfq_from_opportunity,taxmate.api.linked_docs.make_rfq_from_opportunity,taxmate.api.linked_docs,review
-make_rfq_from_material_request,taxmate.api.linked_docs.make_rfq_from_material_request,taxmate.api.linked_docs,review
-make_supplier_rfq,taxmate.api.linked_docs.make_supplier_rfq,taxmate.api.linked_docs,review
-make_supplier_quotation_from_rfq,taxmate.api.linked_docs.make_supplier_quotation_from_rfq,taxmate.api.linked_docs,review
-make_shipment_from_delivery_note,taxmate.api.linked_docs.make_shipment_from_delivery_note,taxmate.api.linked_docs,review
-make_installation_note_from_delivery_note,taxmate.api.linked_docs.make_installation_note_from_delivery_note,taxmate.api.linked_docs,review
-make_delivery_trip_from_delivery_note,taxmate.api.linked_docs.make_delivery_trip_from_delivery_note,taxmate.api.linked_docs,review
-make_payment_request,taxmate.api.linked_docs.make_payment_request,taxmate.api.linked_docs,review
-make_payment_entry_from_request,taxmate.api.linked_docs.make_payment_entry_from_request,taxmate.api.linked_docs,review
-make_subcontracting_order,taxmate.api.linked_docs.make_subcontracting_order_from_purchase_order,taxmate.api.linked_docs,review
-make_subcontracting_inward_order,taxmate.api.linked_docs.make_subcontracting_inward_from_sales_order,taxmate.api.linked_docs,review
-make_mr_purchase_order,taxmate.api.material_request.make_purchase_order,taxmate.api.material_request,review
-mr_item_default_suppliers,taxmate.api.material_request.get_item_default_suppliers,taxmate.api.material_request,review
-make_mr_purchase_orders_by_supplier,taxmate.api.material_request.make_purchase_orders_by_supplier,taxmate.api.material_request,review
-make_mr_stock_entry,taxmate.api.material_request.make_stock_entry,taxmate.api.material_request,review
-get_uncleared_transactions,taxmate.api.bank_reconciliation.get_uncleared_transactions,taxmate.api.bank_reconciliation,review
-mark_cleared,taxmate.api.bank_reconciliation.mark_cleared,taxmate.api.bank_reconciliation,review
-make_supplier_quotation_po,taxmate.api.supplier_quotation.make_purchase_order,taxmate.api.supplier_quotation,review
-convert_lead_to_customer,taxmate.api.lead.convert_to_customer,taxmate.api.lead,review
-make_pick_list_from_dn,taxmate.api.pick_list.make_pick_list_from_dn,taxmate.api.pick_list,review
-set_pick_list_item_locations,taxmate.api.pick_list.set_item_locations,taxmate.api.pick_list,review
-get_feature_flags,taxmate.api.settings.get_feature_flags,taxmate.api.settings,review
-awesome_search,taxmate.api.search.awesome,taxmate.api.search,review
+insert,taxmate.api.resource.insert,taxmate.api.resource,Guest denied (403) - role workflows pending
+save,taxmate.api.resource.save,taxmate.api.resource,Guest denied (403) - role workflows pending
+delete,taxmate.api.resource.delete,taxmate.api.resource,Guest denied (403) - role workflows pending
+bulk_delete,taxmate.api.resource.bulk_delete,taxmate.api.resource,Guest denied (403) - role workflows pending
+get_count,taxmate.api.resource.get_count,taxmate.api.resource,Guest denied (403) - role workflows pending
+group_by_count,taxmate.api.resource.group_by_count,taxmate.api.resource,Guest denied (403) - role workflows pending
+get_meta,taxmate.api.resource.get_meta,taxmate.api.resource,Guest denied (403) - role workflows pending
+list_view_spec,taxmate.api.list_view.list_view_spec,taxmate.api.list_view,Guest denied (403) - role workflows pending
+search_link,taxmate.api.resource.search_link,taxmate.api.resource,Guest denied (403) - role workflows pending
+get_versions,taxmate.api.resource.get_versions,taxmate.api.resource,Guest denied (403) - role workflows pending
+submit,taxmate.api.workflow.submit,taxmate.api.workflow,Guest denied (403) - role workflows pending
+cancel,taxmate.api.workflow.cancel,taxmate.api.workflow,Guest denied (403) - role workflows pending
+amend,taxmate.api.workflow.amend,taxmate.api.workflow,Guest denied (403) - role workflows pending
+get_party_details,taxmate.api.accounts.get_party_details,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_item_details,taxmate.api.accounts.get_item_details,taxmate.api.accounts,Guest denied (403) - role workflows pending
+apply_price_list,taxmate.api.accounts.apply_price_list,taxmate.api.accounts,Guest denied (403) - role workflows pending
+apply_pricing_rule,taxmate.api.accounts.apply_pricing_rule,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_taxes_and_charges,taxmate.api.accounts.get_taxes_and_charges,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_conversion_factor,taxmate.api.accounts.get_conversion_factor,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_exchange_rate,taxmate.api.accounts.get_exchange_rate,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_payment_terms,taxmate.api.accounts.get_payment_terms,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_credit_balance,taxmate.api.accounts.get_credit_balance,taxmate.api.accounts,Guest denied (403) - role workflows pending
+preview_taxes_and_totals,taxmate.api.accounts.preview_taxes_and_totals,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_account_tree,taxmate.api.accounts.get_account_tree,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_defaults,taxmate.api.accounts.get_defaults,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_outstanding_invoices,taxmate.api.accounts.get_outstanding_invoices,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_payment_entry,taxmate.api.accounts.get_payment_entry,taxmate.api.accounts,Guest denied (403) - role workflows pending
+resolve_payment_accounts,taxmate.api.accounts.resolve_payment_accounts,taxmate.api.accounts,Guest denied (403) - role workflows pending
+resolve_internal_transfer_accounts,taxmate.api.accounts.resolve_internal_transfer_accounts,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_je_account_details,taxmate.api.accounts.get_je_account_details,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_je_party_account,taxmate.api.accounts.get_je_party_account,taxmate.api.accounts,Guest denied (403) - role workflows pending
+get_accounting_dimensions,taxmate.api.accounts.get_accounting_dimensions,taxmate.api.accounts,Guest denied (403) - role workflows pending
+make_sales_return,taxmate.api.accounts.make_sales_return,taxmate.api.accounts,Guest denied (403) - role workflows pending
+make_purchase_return,taxmate.api.accounts.make_purchase_return,taxmate.api.accounts,Guest denied (403) - role workflows pending
+run_report,taxmate.api.reports.run_report,taxmate.api.reports,Guest denied (403) - role workflows pending
+list_reports,taxmate.api.reports.list_reports,taxmate.api.reports,Guest denied (403) - role workflows pending
+get_report_badges,taxmate.api.report_badges.get_report_badges,taxmate.api.report_badges,Guest denied (403) - role workflows pending
+get_home,taxmate.api.dashboard.get_home,taxmate.api.dashboard,Guest denied (403) - role workflows pending
+fulfilment_summary,taxmate.api.sales_order.fulfilment_summary,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+linked_documents,taxmate.api.sales_order.linked_documents,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_delivery_note,taxmate.api.sales_order.make_delivery_note,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_sales_invoice,taxmate.api.sales_order.make_sales_invoice,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_sales_order_pick_list,taxmate.api.sales_order.make_pick_list,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_sales_order_material_request,taxmate.api.sales_order.make_material_request,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_sales_order_work_orders,taxmate.api.sales_order.make_work_orders,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+sales_order_work_order_items,taxmate.api.sales_order.get_work_order_items,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+set_sales_order_status,taxmate.api.sales_order.set_status,taxmate.api.sales_order,Guest denied (403) - role workflows pending
+make_purchase_receipt,taxmate.api.purchase_order.make_purchase_receipt,taxmate.api.purchase_order,Guest denied (403) - role workflows pending
+make_purchase_invoice,taxmate.api.purchase_order.make_purchase_invoice,taxmate.api.purchase_order,Guest denied (403) - role workflows pending
+set_purchase_order_status,taxmate.api.purchase_order.set_status,taxmate.api.purchase_order,Guest denied (403) - role workflows pending
+update_dropship_received_qty,taxmate.api.purchase_order.update_dropship_received_qty,taxmate.api.purchase_order,Guest denied (403) - role workflows pending
+set_purchase_receipt_status,taxmate.api.purchase_receipt.set_status,taxmate.api.purchase_receipt,Guest denied (403) - role workflows pending
+make_dn_sales_invoice,taxmate.api.delivery_note.make_sales_invoice,taxmate.api.delivery_note,Guest denied (403) - role workflows pending
+make_si_delivery_note,taxmate.api.delivery_note.make_from_sales_invoice,taxmate.api.delivery_note,Guest denied (403) - role workflows pending
+make_dn_return,taxmate.api.delivery_note.make_return,taxmate.api.delivery_note,Guest denied (403) - role workflows pending
+set_delivery_note_status,taxmate.api.delivery_note.set_status,taxmate.api.delivery_note,Guest denied (403) - role workflows pending
+make_pr_purchase_invoice,taxmate.api.purchase_receipt.make_purchase_invoice,taxmate.api.purchase_receipt,Guest denied (403) - role workflows pending
+make_pr_return,taxmate.api.purchase_receipt.make_return,taxmate.api.purchase_receipt,Guest denied (403) - role workflows pending
+make_pr_stock_entry,taxmate.api.purchase_receipt.make_stock_entry,taxmate.api.purchase_receipt,Guest denied (403) - role workflows pending
+item_qty,taxmate.api.stock.item_qty,taxmate.api.stock,Guest denied (403) - role workflows pending
+warehouse_stock,taxmate.api.stock.get_warehouse_stock,taxmate.api.stock,Guest denied (403) - role workflows pending
+stock_entry_item_details,taxmate.api.stock.stock_entry_item_details,taxmate.api.stock,Guest denied (403) - role workflows pending
+reconciliation_balance,taxmate.api.stock.reconciliation_balance,taxmate.api.stock,Guest denied (403) - role workflows pending
+make_quotation_so,taxmate.api.quotation.make_sales_order,taxmate.api.quotation,Guest denied (403) - role workflows pending
+declare_quotation_lost,taxmate.api.quotation.declare_lost,taxmate.api.quotation,Guest denied (403) - role workflows pending
+quotation_sales_order_allowed,taxmate.api.quotation.sales_order_allowed,taxmate.api.quotation,Guest denied (403) - role workflows pending
+make_customer_quotation,taxmate.api.quotation.make_from_customer,taxmate.api.quotation,Guest denied (403) - role workflows pending
+make_lead_quotation,taxmate.api.lead.make_quotation,taxmate.api.lead,Guest denied (403) - role workflows pending
+make_supplier_quotation_quotation,taxmate.api.supplier_quotation.make_quotation,taxmate.api.supplier_quotation,Guest denied (403) - role workflows pending
+make_mr_supplier_quotation,taxmate.api.material_request.make_supplier_quotation,taxmate.api.material_request,Guest denied (403) - role workflows pending
+make_mr_pick_list,taxmate.api.material_request.make_pick_list,taxmate.api.material_request,Guest denied (403) - role workflows pending
+make_mr_work_orders,taxmate.api.material_request.raise_work_orders,taxmate.api.material_request,Guest denied (403) - role workflows pending
+set_material_request_status,taxmate.api.material_request.set_status,taxmate.api.material_request,Guest denied (403) - role workflows pending
+update_items,taxmate.api.accounts.update_items,taxmate.api.accounts,Guest denied (403) - role workflows pending
+can_update_items,taxmate.api.accounts.can_update_items,taxmate.api.accounts,Guest denied (403) - role workflows pending
+make_opportunity_from_customer,taxmate.api.linked_docs.make_opportunity_from_customer,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_opportunity_from_lead,taxmate.api.linked_docs.make_opportunity_from_lead,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_quotation_from_opportunity,taxmate.api.linked_docs.make_quotation_from_opportunity,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_supplier_quotation_from_opportunity,taxmate.api.linked_docs.make_supplier_quotation_from_opportunity,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_rfq_from_opportunity,taxmate.api.linked_docs.make_rfq_from_opportunity,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_rfq_from_material_request,taxmate.api.linked_docs.make_rfq_from_material_request,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_supplier_rfq,taxmate.api.linked_docs.make_supplier_rfq,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_supplier_quotation_from_rfq,taxmate.api.linked_docs.make_supplier_quotation_from_rfq,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_shipment_from_delivery_note,taxmate.api.linked_docs.make_shipment_from_delivery_note,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_installation_note_from_delivery_note,taxmate.api.linked_docs.make_installation_note_from_delivery_note,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_delivery_trip_from_delivery_note,taxmate.api.linked_docs.make_delivery_trip_from_delivery_note,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_payment_request,taxmate.api.linked_docs.make_payment_request,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_payment_entry_from_request,taxmate.api.linked_docs.make_payment_entry_from_request,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_subcontracting_order,taxmate.api.linked_docs.make_subcontracting_order_from_purchase_order,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_subcontracting_inward_order,taxmate.api.linked_docs.make_subcontracting_inward_from_sales_order,taxmate.api.linked_docs,Guest denied (403) - role workflows pending
+make_mr_purchase_order,taxmate.api.material_request.make_purchase_order,taxmate.api.material_request,Guest denied (403) - role workflows pending
+mr_item_default_suppliers,taxmate.api.material_request.get_item_default_suppliers,taxmate.api.material_request,Guest denied (403) - role workflows pending
+make_mr_purchase_orders_by_supplier,taxmate.api.material_request.make_purchase_orders_by_supplier,taxmate.api.material_request,Guest denied (403) - role workflows pending
+make_mr_stock_entry,taxmate.api.material_request.make_stock_entry,taxmate.api.material_request,Guest denied (403) - role workflows pending
+get_uncleared_transactions,taxmate.api.bank_reconciliation.get_uncleared_transactions,taxmate.api.bank_reconciliation,Guest denied (403) - role workflows pending
+mark_cleared,taxmate.api.bank_reconciliation.mark_cleared,taxmate.api.bank_reconciliation,Guest denied (403) - role workflows pending
+make_supplier_quotation_po,taxmate.api.supplier_quotation.make_purchase_order,taxmate.api.supplier_quotation,Guest denied (403) - role workflows pending
+convert_lead_to_customer,taxmate.api.lead.convert_to_customer,taxmate.api.lead,Guest denied (403) - role workflows pending
+make_pick_list_from_dn,taxmate.api.pick_list.make_pick_list_from_dn,taxmate.api.pick_list,Guest denied (403) - role workflows pending
+set_pick_list_item_locations,taxmate.api.pick_list.set_item_locations,taxmate.api.pick_list,Guest denied (403) - role workflows pending
+get_feature_flags,taxmate.api.settings.get_feature_flags,taxmate.api.settings,Guest denied (403) - role workflows pending
+awesome_search,taxmate.api.search.awesome,taxmate.api.search,Guest denied (403) - role workflows pending
 list_users,taxmate.api.users.list_users,taxmate.api.users,HTTP team roles
-get_user,taxmate.api.users.get_user,taxmate.api.users,review
+get_user,taxmate.api.users.get_user,taxmate.api.users,Guest denied (403) - role workflows pending
 invite_user,taxmate.api.users.invite_user,taxmate.api.users,rollback prohibited roles
 get_assignment,taxmate.api.assignments.get_assignment,taxmate.api.assignments,HTTP platform only
 assign_accountant,taxmate.api.assignments.assign_accountant,taxmate.api.assignments,committed transfer and stale writes
-onboard_company_owner,taxmate.api.users.onboard_company_owner,taxmate.api.users,review
-update_user,taxmate.api.users.update_user,taxmate.api.users,review
+onboard_company_owner,taxmate.api.users.onboard_company_owner,taxmate.api.users,Guest denied (403) - role workflows pending
+update_user,taxmate.api.users.update_user,taxmate.api.users,Guest denied (403) - role workflows pending
 set_user_role,taxmate.api.users.set_user_role,taxmate.api.users,rollback staff changes and escalation denial
 set_user_enabled,taxmate.api.users.set_user_enabled,taxmate.api.users,rollback CA protection
-reset_user_password,taxmate.api.users.reset_user_password,taxmate.api.users,review
-get_profile,taxmate.api.users.get_profile,taxmate.api.users,review
-update_profile,taxmate.api.users.update_profile,taxmate.api.users,review
-change_password,taxmate.api.users.change_password,taxmate.api.users,review
-update_ui_preferences,taxmate.api.ui_prefs.update_ui_preferences,taxmate.api.ui_prefs,review
-get_session,taxmate.api.get_session,taxmate.api,review
-list_inbox,taxmate.api.notifications.list_inbox,taxmate.api.notifications,review
-mark_read,taxmate.api.notifications.mark_read,taxmate.api.notifications,review
-mark_all_read,taxmate.api.notifications.mark_all_read,taxmate.api.notifications,review
-get_catalog,taxmate.api.get_catalog,taxmate.api,review
-owner_dashboard,taxmate.api.owner_dashboard.get_owner_dashboard,taxmate.api.owner_dashboard,review
-accountant_dashboard,taxmate.api.accountant_dashboard.get_accountant_dashboard,taxmate.api.accountant_dashboard,review
-clients_dashboard,taxmate.api.clients_dashboard.get_clients_dashboard,taxmate.api.clients_dashboard,review
-idp_surface,taxmate.api.idp_desk.get_surface,taxmate.api.idp_desk,review
-idp_upload,taxmate.api.idp_desk.upload,taxmate.api.idp_desk,review
-idp_run,taxmate.api.idp_desk.run,taxmate.api.idp_desk,review
-idp_save,taxmate.api.idp_desk.save,taxmate.api.idp_desk,review
-idp_get_scan,taxmate.api.idp_desk.get_scan,taxmate.api.idp_desk,review
-idp_cancel_scan,taxmate.api.idp_desk.cancel_scan,taxmate.api.idp_desk,review
-idp_scan_create,taxmate.api.idp_scan.create_scan,taxmate.api.idp_scan,review
-idp_scan_get,taxmate.api.idp_scan.get_scan,taxmate.api.idp_scan,review
-idp_scan_save_edits,taxmate.api.idp_scan.save_edits,taxmate.api.idp_scan,review
-idp_scan_make_draft,taxmate.api.idp_scan.make_draft,taxmate.api.idp_scan,review
-idp_scan_cancel,taxmate.api.idp_scan.cancel_scan,taxmate.api.idp_scan,review
-print_formats,taxmate.api.printing.print_formats,taxmate.api.printing,review
-print_render,taxmate.api.printing.render,taxmate.api.printing,review
-form_layout,taxmate.api.form_layout.get,taxmate.api.form_layout,review
+reset_user_password,taxmate.api.users.reset_user_password,taxmate.api.users,Guest denied (403) - role workflows pending
+get_profile,taxmate.api.users.get_profile,taxmate.api.users,Guest denied (403) - role workflows pending
+update_profile,taxmate.api.users.update_profile,taxmate.api.users,Guest denied (403) - role workflows pending
+change_password,taxmate.api.users.change_password,taxmate.api.users,Guest denied (403) - role workflows pending
+update_ui_preferences,taxmate.api.ui_prefs.update_ui_preferences,taxmate.api.ui_prefs,Guest denied (403) - role workflows pending
+get_session,taxmate.api.get_session,taxmate.api,Guest denied (403) - role workflows pending
+list_inbox,taxmate.api.notifications.list_inbox,taxmate.api.notifications,Guest denied (403) - role workflows pending
+mark_read,taxmate.api.notifications.mark_read,taxmate.api.notifications,Guest denied (403) - role workflows pending
+mark_all_read,taxmate.api.notifications.mark_all_read,taxmate.api.notifications,Guest denied (403) - role workflows pending
+get_catalog,taxmate.api.get_catalog,taxmate.api,Guest denied (403) - role workflows pending
+owner_dashboard,taxmate.api.owner_dashboard.get_owner_dashboard,taxmate.api.owner_dashboard,Guest denied (403) - role workflows pending
+accountant_dashboard,taxmate.api.accountant_dashboard.get_accountant_dashboard,taxmate.api.accountant_dashboard,Guest denied (403) - role workflows pending
+clients_dashboard,taxmate.api.clients_dashboard.get_clients_dashboard,taxmate.api.clients_dashboard,Guest denied (403) - role workflows pending
+idp_surface,taxmate.api.idp_desk.get_surface,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_upload,taxmate.api.idp_desk.upload,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_run,taxmate.api.idp_desk.run,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_save,taxmate.api.idp_desk.save,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_get_scan,taxmate.api.idp_desk.get_scan,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_cancel_scan,taxmate.api.idp_desk.cancel_scan,taxmate.api.idp_desk,Guest denied (403) - role workflows pending
+idp_scan_create,taxmate.api.idp_scan.create_scan,taxmate.api.idp_scan,Guest denied (403) - role workflows pending
+idp_scan_get,taxmate.api.idp_scan.get_scan,taxmate.api.idp_scan,Guest denied (403) - role workflows pending
+idp_scan_save_edits,taxmate.api.idp_scan.save_edits,taxmate.api.idp_scan,Guest denied (403) - role workflows pending
+idp_scan_make_draft,taxmate.api.idp_scan.make_draft,taxmate.api.idp_scan,Guest denied (403) - role workflows pending
+idp_scan_cancel,taxmate.api.idp_scan.cancel_scan,taxmate.api.idp_scan,Guest denied (403) - role workflows pending
+print_formats,taxmate.api.printing.print_formats,taxmate.api.printing,Guest denied (403) - role workflows pending
+print_render,taxmate.api.printing.render,taxmate.api.printing,Guest denied (403) - role workflows pending
+form_layout,taxmate.api.form_layout.get,taxmate.api.form_layout,Guest denied (403) - role workflows pending
 attachments,taxmate.api.attachments.get,taxmate.api.attachments,HTTP foreign parent denied
-attachments_upload,taxmate.api.attachments.upload,taxmate.api.attachments,review
-attachments_remove,taxmate.api.attachments.remove,taxmate.api.attachments,review
-customer_overview,taxmate.api.customer.overview,taxmate.api.customer,review
-customer_receivables,taxmate.api.customer.receivables,taxmate.api.customer,review
-customer_transactions,taxmate.api.customer.transactions,taxmate.api.customer,review
-customer_items,taxmate.api.customer.items,taxmate.api.customer,review
-customer_change_item,taxmate.api.customer.change_item,taxmate.api.customer,review
-customer_link_supplier,taxmate.api.customer.link_supplier,taxmate.api.customer,review
-customer_defaults,taxmate.api.customer.defaults,taxmate.api.customer,review
-customer_commission,taxmate.api.customer.commission,taxmate.api.customer,review
-customer_lookup,taxmate.api.customer.lookup,taxmate.api.customer,review
-customer_print_selected,taxmate.api.customer.print_selected,taxmate.api.customer,review
-customer_change_link,taxmate.api.customer.change_link,taxmate.api.customer,review
-customer_attach_pdf,taxmate.api.customer.attach_pdf,taxmate.api.customer,review
-customer_batch,taxmate.api.customer.batch,taxmate.api.customer,review
-customer_activity,taxmate.api.customer.activity,taxmate.api.customer,review
-customer_annotate,taxmate.api.customer.annotate,taxmate.api.customer,review
-customer_collaborate,taxmate.api.customer.collaborate,taxmate.api.customer,review
-customer_rename,taxmate.api.customer.rename,taxmate.api.customer,review
-customer_duplicate,taxmate.api.customer.duplicate,taxmate.api.customer,review
-party_address_contact,taxmate.api.party_links.get,taxmate.api.party_links,review
-connections_open_count,taxmate.api.connections.open_count,taxmate.api.connections,review
-get_workflows,taxmate.api.workflow.get_workflows,taxmate.api.workflow,review
-get_workflow,taxmate.api.workflow.get_workflow,taxmate.api.workflow,review
-toggle_workflow_active,taxmate.api.workflow.toggle_active,taxmate.api.workflow,review
-create_workflow_template,taxmate.api.workflow.create_template_workflow,taxmate.api.workflow,review
-get_uae_readiness_checklist,taxmate.uae.readiness.get_uae_readiness_checklist,taxmate.uae.readiness,review
-get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate.get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate,review
-generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice.generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice,review
-sync_e_invoice_status,taxmate.uae_e_invoicing.utils.e_invoice.sync_status_from_asp,taxmate.uae_e_invoicing.utils.e_invoice,review
-fetch_e_invoice_documents,taxmate.uae_e_invoicing.utils.e_invoice.fetch_asp_documents,taxmate.uae_e_invoicing.utils.e_invoice,review
-bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice.bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice,review
-draft_purchase_invoice_from_incoming,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice.create_purchase_invoice,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice,review
-get_or_create_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.get_or_create,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,review
-generate_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.generate_filing,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,review
-get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax.get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax,review
-report,Balance Sheet,taxmate.api.reports,review
-report,Profit and Loss Statement,taxmate.api.reports,review
-report,Cash Flow,taxmate.api.reports,review
-report,Trial Balance,taxmate.api.reports,review
-report,General Ledger,taxmate.api.reports,review
-report,Accounts Receivable,taxmate.api.reports,review
-report,Accounts Payable,taxmate.api.reports,review
-report,Customer Ledger Summary,taxmate.api.reports,review
-report,Supplier Ledger Summary,taxmate.api.reports,review
-report,UAE VAT 201,taxmate.api.reports,review
-report,Stock Balance,taxmate.api.reports,review
-report,Stock Ledger,taxmate.api.reports,review
-report,UAE Late Filing Status,taxmate.api.reports,review
-report,UAE Group VAT Status,taxmate.api.reports,review
-report,UAE Import VAT Explanation,taxmate.api.reports,review
-report,UAE E-Invoice Status,taxmate.api.reports,review
-report,UAE E-Invoice VAT 201 Reconciliation,taxmate.api.reports,review
-report,EmaraTax Export,taxmate.api.reports,review
-report,UAE Corporate Tax Worksheet,taxmate.api.reports,review
-report,UAE Compliance Status,taxmate.api.reports,review
+attachments_upload,taxmate.api.attachments.upload,taxmate.api.attachments,Guest denied (403) - role workflows pending
+attachments_remove,taxmate.api.attachments.remove,taxmate.api.attachments,Guest denied (403) - role workflows pending
+customer_overview,taxmate.api.customer.overview,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_receivables,taxmate.api.customer.receivables,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_transactions,taxmate.api.customer.transactions,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_items,taxmate.api.customer.items,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_change_item,taxmate.api.customer.change_item,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_link_supplier,taxmate.api.customer.link_supplier,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_defaults,taxmate.api.customer.defaults,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_commission,taxmate.api.customer.commission,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_lookup,taxmate.api.customer.lookup,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_print_selected,taxmate.api.customer.print_selected,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_change_link,taxmate.api.customer.change_link,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_attach_pdf,taxmate.api.customer.attach_pdf,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_batch,taxmate.api.customer.batch,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_activity,taxmate.api.customer.activity,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_annotate,taxmate.api.customer.annotate,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_collaborate,taxmate.api.customer.collaborate,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_rename,taxmate.api.customer.rename,taxmate.api.customer,Guest denied (403) - role workflows pending
+customer_duplicate,taxmate.api.customer.duplicate,taxmate.api.customer,Guest denied (403) - role workflows pending
+party_address_contact,taxmate.api.party_links.get,taxmate.api.party_links,Guest denied (403) - role workflows pending
+connections_open_count,taxmate.api.connections.open_count,taxmate.api.connections,Guest denied (403) - role workflows pending
+get_workflows,taxmate.api.workflow.get_workflows,taxmate.api.workflow,Guest denied (403) - role workflows pending
+get_workflow,taxmate.api.workflow.get_workflow,taxmate.api.workflow,Guest denied (403) - role workflows pending
+toggle_workflow_active,taxmate.api.workflow.toggle_active,taxmate.api.workflow,Guest denied (403) - role workflows pending
+create_workflow_template,taxmate.api.workflow.create_template_workflow,taxmate.api.workflow,Guest denied (403) - role workflows pending
+get_uae_readiness_checklist,taxmate.uae.readiness.get_uae_readiness_checklist,taxmate.uae.readiness,Guest denied (403) - role workflows pending
+get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate.get_e_invoice_mandate_status,taxmate.uae_e_invoicing.utils.mandate,Guest denied (403) - role workflows pending
+generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice.generate_e_invoice,taxmate.uae_e_invoicing.utils.e_invoice,Guest denied (403) - role workflows pending
+sync_e_invoice_status,taxmate.uae_e_invoicing.utils.e_invoice.sync_status_from_asp,taxmate.uae_e_invoicing.utils.e_invoice,Guest denied (403) - role workflows pending
+fetch_e_invoice_documents,taxmate.uae_e_invoicing.utils.e_invoice.fetch_asp_documents,taxmate.uae_e_invoicing.utils.e_invoice,Guest denied (403) - role workflows pending
+bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice.bulk_generate_e_invoices,taxmate.uae_e_invoicing.utils.e_invoice,Guest denied (403) - role workflows pending
+draft_purchase_invoice_from_incoming,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice.create_purchase_invoice,taxmate.uae_e_invoicing.doctype.uae_incoming_invoice.uae_incoming_invoice,Guest denied (403) - role workflows pending
+get_or_create_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.get_or_create,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,Guest denied (403) - role workflows pending
+generate_vat_201,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log.generate_filing,taxmate.uae_vat.doctype.uae_vat_201_filing_log.uae_vat_201_filing_log,Guest denied (403) - role workflows pending
+get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax.get_ct_elections,taxmate.uae_corporate_tax.utils.corporate_tax,Guest denied (403) - role workflows pending
+report,Balance Sheet,taxmate.api.reports,HTTP five-role matrix
+report,Profit and Loss Statement,taxmate.api.reports,HTTP five-role matrix
+report,Cash Flow,taxmate.api.reports,HTTP five-role matrix
+report,Trial Balance,taxmate.api.reports,HTTP five-role matrix
+report,General Ledger,taxmate.api.reports,HTTP five-role matrix
+report,Accounts Receivable,taxmate.api.reports,HTTP five-role matrix
+report,Accounts Payable,taxmate.api.reports,HTTP five-role matrix
+report,Customer Ledger Summary,taxmate.api.reports,HTTP five-role matrix
+report,Supplier Ledger Summary,taxmate.api.reports,HTTP five-role matrix
+report,UAE VAT 201,taxmate.api.reports,HTTP five-role matrix
+report,Stock Balance,taxmate.api.reports,HTTP five-role matrix
+report,Stock Ledger,taxmate.api.reports,HTTP five-role matrix
+report,UAE Late Filing Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE Group VAT Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE Import VAT Explanation,taxmate.api.reports,HTTP five-role matrix
+report,UAE E-Invoice Status,taxmate.api.reports,HTTP five-role matrix
+report,UAE E-Invoice VAT 201 Reconciliation,taxmate.api.reports,HTTP five-role matrix
+report,EmaraTax Export,taxmate.api.reports,HTTP five-role matrix
+report,UAE Corporate Tax Worksheet,taxmate.api.reports,HTTP five-role matrix
+report,UAE Compliance Status,taxmate.api.reports,HTTP five-role matrix
 get_limits,taxmate.api.delegation.get_limits,taxmate.api.delegation,scoped channel tests
 set_limits,taxmate.api.delegation.set_limits,taxmate.api.delegation,scoped channel tests
 authorize,taxmate.api.exports.authorize,taxmate.api.exports,scoped channel tests

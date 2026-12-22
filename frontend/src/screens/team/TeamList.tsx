@@ -101,7 +101,7 @@ export default function TeamList() {
           ) : null
         }
       />
-      {provider && company && !session.billing?.is_operator_company && <Assignment key={company} company={company} reload={list.mutate} />}
+      {session.user === "Administrator" && company && !session.billing?.is_operator_company && <Assignment key={company} company={company} reload={list.mutate} />}
       {provider && (
         <p className="muted" style={{ margin: "0 0 12px" }}>
           {t("team.onboardOwnerHint")}

@@ -5,6 +5,8 @@ from __future__ import annotations
 import frappe
 from frappe.utils import cint
 
+ASSIGNMENT_ROLE = "TaxMate Assignment Operator"
+
 SPA_ROLES: tuple[str, ...] = ("owner", "accountant", "manager", "clerk", "viewer")
 
 MARKER: dict[str, str] = {
@@ -251,7 +253,7 @@ def _role_grants_desk(role: str) -> bool:
 def ensure_marker_roles() -> None:
 	"""Create TaxMate roles with desk_access=0. Zero desk on known SPA add-ons too."""
 	_rename_legacy_markers()
-	for name in MARKER.values():
+	for name in (*MARKER.values(), ASSIGNMENT_ROLE):
 		if frappe.db.exists("Role", name):
 			if cint(frappe.db.get_value("Role", name, "desk_access")):
 				frappe.db.set_value("Role", name, "desk_access", 0)

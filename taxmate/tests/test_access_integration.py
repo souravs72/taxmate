@@ -254,3 +254,35 @@ class TestCompanyBoundary(unittest.TestCase):
 		):
 			self.assertRaises(frappe.PermissionError, process_queued, "qa", "Sales Invoice", context)
 			send.assert_not_called()
+
+	def test_delegation_requires_both_role_and_direct_grant(self):
+		from taxmate.setup.spa_roles import ASSIGNMENT_ROLE
+
+		email = f"tm-operator-{uuid.uuid4().hex}@example.com"
+		self.identities.add(email)
+		doc = frappe.get_doc(
+			doctype="User", email=email, first_name="Operator", send_welcome_email=0
+		).insert()
+		doc.add_roles(ASSIGNMENT_ROLE)
+		frappe.set_user(email)
+		self.assertRaises(frappe.PermissionError, assignments.get_assignment, self.company)
+		frappe.set_user("Administrator")
+		add_user_permission("Company", self.company, email, ignore_permissions=True, hide_descendants=1)
+		frappe.set_user(email)
+		self.assertEqual(assignments.delegated_companies(email), [self.company])
+		self.assertIn("modified", assignments.get_assignment(self.company))
+		self.assertRaises(frappe.PermissionError, assignments.get_assignment, self.other)
+		self.assertRaises(frappe.PermissionError, users._require_provider)
+
+	def test_staff_cannot_run_filing_reports(self):
+		from taxmate.api import catalog_reports
+		from taxmate.api.reports import assert_allowed_report
+
+		for role in ("clerk", "manager", "viewer"):
+			user = self.identity(role)
+			add_user_permission("Company", self.company, user, ignore_permissions=True)
+			frappe.set_user(user)
+			names = {row["report"] for row in catalog_reports()}
+			self.assertFalse(any(name.startswith("UAE ") for name in names))
+			self.assertNotIn("EmaraTax Export", names)
+			self.assertRaises(frappe.PermissionError, assert_allowed_report, "UAE VAT 201")

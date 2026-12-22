@@ -2,15 +2,30 @@
 
 Local checkpoint on taxmate.site, port 8001. No production rollout.
 
-- [x] Record the 142 DocTypes in the local catalog and SPA routes, 192 catalog actions and 20 reports. See [company scope](company-scope.csv) and [API inventory](api-inventory.csv). A role ceiling is an upper bound subject to native permissions. Entries marked review still need endpoint tests.
+- [x] Record the 142 DocTypes in the local catalog and SPA routes, 192 catalog actions and 20 reports. See [company scope](company-scope.csv) and [API inventory](api-inventory.csv). A role ceiling is an upper bound subject to native permissions. The guest checks do not establish signed-in workflow coverage.
 - [x] Require a single client role and a direct company grant. Require a unique CA per company and a single company for business staff. Guard company identity links and limit staff grants to the owner.
 - [x] Lock the current company, compare assignment and company revision, revoke the old grant and devices, withdraw affected draft approvals and retain other clients. Preserve filed returns. Record old CA, new CA and reason in the Company timeline.
 - [x] Exercise two CA portfolios, stale writes, lock contention, unassigned accounts, explicit switching, staff document permissions and Manager, Member and Viewer restrictions locally.
 - [x] Reconcile the five UAE demo clients. Separate the platform company from the billing entity and the owner from the assigned accountant. Confirm exact grants and record ownership decisions.
 - [x] Exercise a committed assignment, transfer and handback with disposable local accounts, a mobile token, a private file and an open support session. Reject stale writes and stale job contexts. Verify browser exports and direct native export restrictions.
 - [x] Record assignments and owner decisions in restricted access events. Support owner-defined manager ceilings for sales, purchases and stock.
-- [ ] Exercise simultaneous filing approval and transfer, previously queued report delivery, external OCR and ASP callbacks, Flow model completion and end-to-end billing callbacks on isolated fixtures.
-- [ ] Complete the remaining catalog review, resolve operator privileges, review mobile findings independently and obtain isolation sign-off before starting subscription entitlements.
+- [x] Exercise simultaneous filing review and transfer on separate connections, legacy queued report delivery, the live local Flow model, a synthetic OCR worker, signed ASP callbacks and payment callback replay.
+- [x] Provide a company-scoped assignment operator, restrict the operator API and validate staff report permissions. Verify catalog registration and guest rejection.
+- [ ] Obtain independent review for the mobile authentication paths and the public ASP endpoint. Finish authenticated action permutations, provider sandbox validation and isolation sign-off before moving to Phase 2.
+
+## 22 December 2026 local verification
+
+[HTTP results](phase-one-http.csv) show 810 requests on port 8001 across five active roles. For each role, the runner requested each of 142 DocTypes via the list API, using a foreign company filter where the catalog specified a company column. It checked the returned company column against the active company when present. The other 20 requests ran reports with a foreign company filter. The report API pins the selected company. The runner checked for foreign company names in the response. A 200 may represent an empty or filtered result. A 403 represents a refusal. These checks do not exercise every mutation, every report filter or every row.
+
+The [active company control](phase-one-active-company.csv) repeats the list checks against the selected company for all five roles, adding 710 requests. Both roles responsible for the books received successful list responses on 117 DocTypes. The 25 blocked or platform-only DocTypes remained unavailable.
+
+All 192 catalog actions resolved to authenticated methods. A guest GET returned 403 for each. EmaraTax Export now uses the module path derived by Frappe. UAE statutory reports were visible to the owner and CA and refused for all three staff roles. Browser checks covered the restricted assignment operator at widths of 390 and 1280 pixels. An operator without a direct grant could not assign a CA. The transfer test used disposable users and removed them after testing.
+
+Two database connections tested CT and VAT approval attempts while a transfer held the Company lock. A queued report for a client user was rejected before delivery even under an Administrator worker. Both local Flow agents returned AED 535 for an AED 735 invoice less an AED 200 payment. The local OCR job reached Review with simulated extraction. No external files were submitted.
+
+The signed callback test used a temporary secret in a rollback transaction with simulated XML and PDF responses. The replay scheduled no duplicate downloads. The HTTP endpoint rejected an unsigned request with 401. The Frappe Semgrep guest whitelist finding remains open for independent review. A provider callback arrives without a browser session. The handler restricts requests to POST and validates the configured secret before processing. Never disable signature checks to test delivery.
+
+Payment checks used a local subscription with simulated invoice, request and payment evidence. A partial payment left the subscription on trial, full settlement activated it and replay preserved the end date. These checks do not confirm provider delivery or perform a real charge. Before deployment, migrate the subscription schema and reconcile unpaid checkouts created before the pending checkout field existed.
 
 ## Local evidence
 
@@ -22,7 +37,7 @@ The automated access suite consists of test_company_isolation, test_company_swit
 
 ## Operational constraints
 
-A transfer signs the former accountant out across devices. Remaining companies still belong to that accountant after sign-in. Never select a replacement based on a blank field alone. Unconfirmed legacy access stays available only when the direct unrestricted grant is unambiguous. The platform is still represented by Administrator or a System Manager without a client marker. A dedicated least-privilege operator and audited support path remain release work.
+A transfer signs the former accountant out across devices. Remaining companies still belong to that accountant after sign-in. Never select a replacement based on a blank field alone. Unconfirmed legacy access stays available only when the direct unrestricted grant is unambiguous. Administrator may assign for the selected company. For delegation, create a separate non-client identity with only the TaxMate Assignment Operator role and a direct Company User Permission per client. Enable Apply To All DocTypes and Hide Descendants. The operator opens the assignment screen directly and cannot access the client books through the TaxMate APIs. Each change records the actor and reason. System Manager alone no longer grants assignment authority. Other administrative functions still use the existing provider identity.
 
 Direct client access to unscoped records such as Item Price, raw ToDo, IDP Message and Salary Component is held back pending a company-specific data model. The filtered notification inbox is separate. Shared reference data is read-only for clients. A manager can submit only eligible documents within a positive owner-defined limit in company currency. Missing values and zero limits require owner approval. Stock entries use the greater absolute incoming or outgoing value.
 

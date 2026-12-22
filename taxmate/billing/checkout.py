@@ -31,6 +31,10 @@ def _settings() -> dict[str, Any]:
 		frappe.throw(frappe._("Billing Company is not configured in TaxMate Settings"))
 	if not pga:
 		frappe.throw(frappe._("Payment Gateway Account is not configured in TaxMate Settings"))
+	from taxmate.billing.setup_gateway import status
+
+	if not status()["ready"]:
+		frappe.throw(frappe._("The billing gateway is not ready. Contact the platform team."))
 	return {"billing_company": op, "payment_gateway_account": pga}
 
 
@@ -51,11 +55,13 @@ def _ensure_billing_customer(company: str, operator: str) -> str:
 	sub_name = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, {"company": company}, "name")
 	if sub_name:
 		existing = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, sub_name, "billing_customer")
-		if existing and frappe.db.exists("Customer", existing):
+		if existing and frappe.db.exists("Customer", {"name": existing, "custom_company": operator}):
 			return existing
 
 	# Prefer a Customer named after the company on the operator site
-	customer_name = frappe.db.get_value("Customer", {"customer_name": company}, "name")
+	customer_name = frappe.db.get_value(
+		"Customer", {"customer_name": company, "custom_company": operator}, "name"
+	)
 	if not customer_name:
 		doc = frappe.get_doc(
 			{
@@ -79,11 +85,17 @@ def _income_item(operator: str) -> str:
 	"""Non-stock item for SaaS plan lines; create once if missing."""
 	code = "TAXMATE-PLAN"
 	if frappe.db.exists("Item", code):
+		item = frappe.db.get_value(
+			"Item", code, ["custom_company", "disabled", "is_stock_item", "is_sales_item"], as_dict=True
+		)
+		if item.custom_company != operator or item.disabled or item.is_stock_item or not item.is_sales_item:
+			frappe.throw(frappe._("Review the subscription item on the billing company."))
 		return code
 	item = frappe.get_doc(
 		{
 			"doctype": "Item",
 			"item_code": code,
+			"custom_company": operator,
 			"item_name": "TaxMate Subscription",
 			"item_group": frappe.db.get_value("Item Group", {"name": ["like", "%Service%"]}, "name")
 			or frappe.db.get_value("Item Group", {}, "name"),
@@ -109,6 +121,8 @@ def start_checkout(company: str, plan: str, billing_cycle: str) -> dict[str, Any
 	if not frappe.db.exists(PLAN_DOCTYPE, plan):
 		frappe.throw(frappe._("Unknown plan"))
 	plan_doc = frappe.get_cached_doc(PLAN_DOCTYPE, plan)
+	if plan_doc.currency and plan_doc.currency != "AED":
+		frappe.throw(frappe._("Choose a plan in the billing currency."))
 	if not plan_doc.is_active:
 		frappe.throw(frappe._("This plan is not available"))
 
@@ -116,7 +130,29 @@ def start_checkout(company: str, plan: str, billing_cycle: str) -> dict[str, Any
 	if amount <= 0:
 		frappe.throw(frappe._("Plan amount is not configured"))
 
-	ensure_company_trial(company)
+	sub_name = ensure_company_trial(company)
+	if not sub_name:
+		frappe.throw(frappe._("No subscription for this company."))
+	pending = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, sub_name, "pending_checkout", for_update=True)
+	if pending:
+		previous = frappe.parse_json(pending)
+		request = frappe.get_doc("Payment Request", previous["request"])
+		if request.docstatus != 2:
+			if previous["plan"] != plan or previous["cycle"] != billing_cycle:
+				frappe.throw(frappe._("Cancel the existing payment request before changing plans."))
+			if (
+				previous.get("company") != company
+				or previous.get("operator") != cfg["billing_company"]
+				or request.reference_doctype != "Sales Invoice"
+				or request.currency != previous.get("currency")
+				or request.docstatus != 1
+				or request.company != cfg["billing_company"]
+				or request.reference_name != previous["invoice"]
+				or request.party != previous["customer"]
+				or request.payment_gateway_account != cfg["payment_gateway_account"]
+			):
+				frappe.throw(frappe._("Review the pending payment with the platform team."))
+			return _checkout_result(previous, request)
 	operator = cfg["billing_company"]
 	customer = _ensure_billing_customer(company, operator)
 	item = _income_item(operator)
@@ -185,21 +221,29 @@ def start_checkout(company: str, plan: str, billing_cycle: str) -> dict[str, Any
 	pr_doc.submit()
 	pr_name = pr_doc.name
 
-	sub_name = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, {"company": company}, "name")
-	if sub_name:
-		frappe.db.set_value(
-			SUBSCRIPTION_DOCTYPE,
-			sub_name,
-			{"last_sales_invoice": si.name, "last_payment_request": pr_name, "plan": plan, "billing_cycle": billing_cycle},
-		)
-
-	payment_url = pr_doc.get_payment_url()
-	return {
-		"sales_invoice": si.name,
-		"payment_request": pr_name,
-		"payment_url": payment_url,
-		"amount": amount,
-		"currency": plan_doc.currency or "AED",
+	pending = {
+		"invoice": si.name,
+		"company": company,
+		"operator": operator,
+		"request": pr_name,
 		"plan": plan,
-		"billing_cycle": billing_cycle,
+		"cycle": billing_cycle,
+		"customer": customer,
+		"currency": si.currency,
+		"amount": str(si.grand_total),
+		"gateway": gateway.name,
+	}
+	frappe.db.set_value(SUBSCRIPTION_DOCTYPE, sub_name, "pending_checkout", frappe.as_json(pending))
+	return _checkout_result(pending, pr_doc)
+
+
+def _checkout_result(pending, request):
+	return {
+		"sales_invoice": pending["invoice"],
+		"payment_request": pending["request"],
+		"payment_url": request.get_payment_url(),
+		"amount": flt(pending["amount"]),
+		"currency": pending["currency"],
+		"plan": pending["plan"],
+		"billing_cycle": pending["cycle"],
 	}

@@ -250,17 +250,41 @@ def sync_status_from_asp(log_name: str) -> str | None:
 	return mapped
 
 
-def apply_status_update(asp_document_id: str, asp_status: str, response: dict | None = None) -> str | None:
-	"""Update log + invoice from an ASP status event (webhook / polling)."""
-	log_name = frappe.db.get_value("UAE E-Invoice Log", {"asp_document_id": asp_document_id}, "name")
-	if not log_name:
-		return None
+def _valid_reference(log):
+	return bool(
+		log.company
+		and log.reference_doctype in ("Sales Invoice", "Purchase Invoice")
+		and log.reference_name
+		and frappe.db.get_value(log.reference_doctype, log.reference_name, "company") == log.company
+	)
 
+
+def apply_status_update(
+	asp_document_id: str, asp_status: str, response: dict | None = None, *, verified_callback=False
+) -> str | None:
+	"""Resolve exactly one provider ID. Never select an arbitrary tenant on a collision."""
+	if not asp_document_id:
+		return None
+	matches = frappe.db.get_values(
+		"UAE E-Invoice Log",
+		{"asp_document_id": asp_document_id},
+		"name",
+		limit=2,
+		for_update=True,
+		pluck=True,
+	)
+	if len(matches) != 1:
+		return None
+	log_name = matches[0]
 	status = map_asp_status(asp_status)
 	if not status:
 		return None
 
-	log = frappe.get_doc("UAE E-Invoice Log", log_name)
+	log = frappe.get_doc("UAE E-Invoice Log", log_name, for_update=True)
+	if not _valid_reference(log):
+		return None
+	if log.status == status:
+		return log_name
 
 	# Do not weaken a terminal Accepted status via webhook replay
 	if log.status == "Accepted" and status in ("Rejected", "Failed", "Submitted", "Queued"):
@@ -283,7 +307,19 @@ def apply_status_update(asp_document_id: str, asp_status: str, response: dict | 
 	if status == "Accepted":
 		if not log.get("accepted_on"):
 			log.db_set("accepted_on", now_datetime(), update_modified=False)
-		_enqueue_fetch_documents(log_name)
+		if verified_callback:
+			frappe.enqueue(
+				"taxmate.uae_e_invoicing.utils.e_invoice._fetch_verified_callback",
+				queue="short",
+				enqueue_after_commit=True,
+				log_name=log_name,
+				company=log.company,
+				document_id=asp_document_id,
+				reference_doctype=log.reference_doctype,
+				reference_name=log.reference_name,
+			)
+		else:
+			_enqueue_fetch_documents(log_name)
 
 	return log_name
 
@@ -295,11 +331,24 @@ def fetch_asp_documents(log_name: str):
 	if frappe.session.user == "Guest":
 		frappe.only_for("System Manager")
 	log.check_permission("read")
-	if (
-		log.reference_doctype not in ("Sales Invoice", "Purchase Invoice")
-		or not log.company
-		or frappe.db.get_value(log.reference_doctype, log.reference_name, "company") != log.company
-	):
+	return _fetch_documents(log)
+
+
+def _fetch_verified_callback(log_name, company, document_id, reference_doctype, reference_name):
+	"""A signed ASP event has no browser session. Bind the queued work to its original invoice."""
+	log = frappe.get_doc("UAE E-Invoice Log", log_name, for_update=True)
+	if log.status != "Accepted" or (
+		log.company,
+		log.asp_document_id,
+		log.reference_doctype,
+		log.reference_name,
+	) != (company, document_id, reference_doctype, reference_name):
+		raise frappe.PermissionError
+	return _fetch_documents(log)
+
+
+def _fetch_documents(log):
+	if not _valid_reference(log):
 		raise frappe.PermissionError
 	if not log.asp_document_id:
 		return
@@ -326,6 +375,7 @@ def fetch_asp_documents(log_name: str):
 			title=f"UAE e-invoice document fetch failed for {log.name}",
 			message=frappe.get_traceback(),
 		)
+		raise
 
 
 @frappe.whitelist(methods=["POST"])

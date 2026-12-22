@@ -13,6 +13,7 @@ import BillingGate from "./components/BillingGate";
 import { ErrorBox, Loading } from "./components/ui";
 import { DT, hasCsrfToken } from "./lib/frappe";
 import { LangProvider } from "./lib/i18n";
+import AssignmentGate from "./screens/team/AssignmentGate";
 import { SessionProvider } from "./lib/session";
 import { isAuthLost, isNative, signalMobile } from "./mobile/platform";
 import SalesOrderList from "./screens/sales-order/SalesOrderList";
@@ -254,6 +255,7 @@ export default function App() {
 
   const tree = (
     <SessionProvider>
+      <AssignmentGate>
       <BillingGate>
       <AppShell>
         {!isNative() && !hasCsrfToken() && (
@@ -641,6 +643,7 @@ export default function App() {
         </Routes>
       </AppShell>
       </BillingGate>
+      </AssignmentGate>
     </SessionProvider>
   );
   return isNative() ? tree : <LangProvider>{tree}</LangProvider>;

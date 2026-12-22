@@ -145,12 +145,39 @@ def verify(doc):
 	return old
 
 
+def _locked_filing(doctype, name):
+	"""Use transfer lock order. Never trust a mandate read before the lock wait."""
+	from taxmate.setup.access import CA_FIELD, OWNER_FIELD, client_role
+	from taxmate.utils.company import get_default_company
+
+	company = get_default_company()
+	if not company:
+		raise frappe.PermissionError
+	mandate = frappe.db.get_value("Company", company, [CA_FIELD, OWNER_FIELD], as_dict=True, for_update=True)
+	user = frappe.session.user
+	role = client_role(user)
+	if role:
+		field = {"owner": OWNER_FIELD, "accountant": CA_FIELD}.get(role)
+		if not field or not mandate or mandate.get(field) != user:
+			raise frappe.PermissionError
+		if not frappe.db.get_value(
+			"User Permission",
+			{"user": user, "allow": "Company", "for_value": company, "apply_to_all_doctypes": 1},
+			"name",
+			for_update=True,
+		):
+			raise frappe.PermissionError
+	if not frappe.db.get_value(doctype, {"name": name, "company": company}, "name", for_update=True):
+		raise frappe.PermissionError
+	return frappe.get_doc(doctype, name, for_update=True)
+
+
 @frappe.whitelist(methods=["POST"])
 def review(doctype: str, name: str, modified: str) -> str:
 	check_filing_role()
 	if doctype not in (CT, VAT):
 		frappe.throw(_("Unsupported filing."))
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = _locked_filing(doctype, name)
 	doc.check_permission("write")
 	doc.check_permission("submit")
 	check_action_company(doc)
@@ -255,7 +282,7 @@ def act(doctype: str, name: str, modified: str, action: str) -> str:
 	check_filing_role()
 	if doctype not in (CT, VAT) or action not in ("generate", "confirm", "export"):
 		frappe.throw(_("Unsupported filing action."))
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = _locked_filing(doctype, name)
 	doc.check_permission("write")
 	check_action_company(doc)
 	if str(doc.modified) != modified or doc.docstatus:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import frappe
-from frappe.utils import add_days, add_months, add_years, getdate, today
+from frappe.utils import add_months, add_years, getdate, today
 
 from taxmate.billing.constants import (
 	CYCLE_ANNUAL,
@@ -35,7 +35,7 @@ def activate_subscription(
 	if not company or not plan or billing_cycle not in (CYCLE_MONTHLY, CYCLE_ANNUAL):
 		frappe.throw(frappe._("Invalid subscription activation"))
 
-	name = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, {"company": company}, "name")
+	name = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, {"company": company}, "name", for_update=True)
 	if not name:
 		from taxmate.billing.trial import ensure_company_trial
 
@@ -48,7 +48,10 @@ def activate_subscription(
 	existing_end = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "current_period_end")
 	existing_status = frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "status")
 	# Idempotent: same SI already linked
-	if sales_invoice and frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "last_sales_invoice") == sales_invoice:
+	if (
+		sales_invoice
+		and frappe.db.get_value(SUBSCRIPTION_DOCTYPE, name, "last_sales_invoice") == sales_invoice
+	):
 		return name
 	# Already active covering today with same plan/cycle — extend from current end if renewing same invoice not set
 	values = {
@@ -71,32 +74,80 @@ def activate_subscription(
 
 
 def on_payment_entry_submit(doc, method=None):
-	"""Payment Entry.on_submit — activate when PE clears a TaxMate SaaS invoice."""
-	if doc.docstatus != 1:
+	"""Only a settled operator invoice can consume a server-issued checkout."""
+	from taxmate.billing.entitlement import billing_company
+	from taxmate.billing.settlement import settled
+
+	if doc.docstatus != 1 or doc.payment_type != "Receive" or doc.party_type != "Customer":
+		return
+	operator = billing_company()
+	if not operator or doc.company != operator:
 		return
 	for ref in doc.get("references") or []:
-		if ref.reference_doctype != "Sales Invoice" or not ref.reference_name:
+		if (
+			ref.reference_doctype != "Sales Invoice"
+			or not ref.reference_name
+			or (ref.allocated_amount or 0) <= 0
+		):
 			continue
-		si = frappe.db.get_value(
+		invoice = frappe.db.get_value(
 			"Sales Invoice",
 			ref.reference_name,
-			[SI_COMPANY_FIELD, SI_PLAN_FIELD, SI_CYCLE_FIELD, "status"],
+			[
+				"name",
+				"company",
+				"customer",
+				"status",
+				"docstatus",
+				"currency",
+				"grand_total",
+				"outstanding_amount",
+				SI_COMPANY_FIELD,
+				SI_PLAN_FIELD,
+				SI_CYCLE_FIELD,
+			],
 			as_dict=True,
+			for_update=True,
 		)
-		if not si or not si.get(SI_COMPANY_FIELD) or not si.get(SI_PLAN_FIELD):
+		if not invoice or invoice.customer != doc.party or not invoice.get(SI_COMPANY_FIELD):
 			continue
-		if si.status not in ("Paid", "Partly Paid"):
-			# PE just submitted — status may update after; still activate when amount allocated
-			pass
-		pr = frappe.db.get_value(
+		company = invoice.get(SI_COMPANY_FIELD)
+		sub = frappe.db.get_value(
+			SUBSCRIPTION_DOCTYPE,
+			{"company": company},
+			["name", "pending_checkout", "billing_customer"],
+			as_dict=True,
+			for_update=True,
+		)
+		if not sub or not sub.pending_checkout or sub.billing_customer != doc.party:
+			continue
+		pending = frappe.parse_json(sub.pending_checkout)
+		if pending.get("invoice") != invoice.name:
+			continue
+		request = frappe.db.get_value(
 			"Payment Request",
-			{"reference_doctype": "Sales Invoice", "reference_name": ref.reference_name, "docstatus": 1},
-			"name",
+			pending["request"],
+			[
+				"name",
+				"docstatus",
+				"company",
+				"party",
+				"reference_name",
+				"reference_doctype",
+				"payment_gateway_account",
+				"currency",
+				"grand_total",
+			],
+			as_dict=True,
+			for_update=True,
 		)
+		if not settled(pending, invoice, request, operator):
+			continue
 		activate_subscription(
-			si.get(SI_COMPANY_FIELD),
-			si.get(SI_PLAN_FIELD),
-			si.get(SI_CYCLE_FIELD) or CYCLE_ANNUAL,
-			sales_invoice=ref.reference_name,
-			payment_request=pr,
+			company,
+			pending["plan"],
+			pending["cycle"],
+			sales_invoice=invoice.name,
+			payment_request=request.name,
 		)
+		frappe.db.set_value(SUBSCRIPTION_DOCTYPE, sub.name, "pending_checkout", None)

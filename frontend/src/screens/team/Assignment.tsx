@@ -11,7 +11,7 @@ type AssignmentData = {
   choices: { name: string; full_name: string }[];
 };
 
-export default function Assignment({ company, reload }: { company: string; reload: () => Promise<unknown> }) {
+export default function Assignment({ company, reload }: { company: string; reload?: () => Promise<unknown> }) {
   const query = useFrappeGetCall<{ message: AssignmentData }>(
     METHOD.getAssignment, { company }, `ca-assignment-${company}`, { revalidateOnFocus: false },
   );
@@ -32,7 +32,7 @@ export default function Assignment({ company, reload }: { company: string; reloa
       choose("");
       explain("");
       setSaved(true);
-      await Promise.all([query.mutate(), reload()]);
+      await Promise.all([query.mutate(), reload?.()]);
     } catch {
       // The SDK exposes the server error below. Refresh before retrying a stale transfer.
       await query.mutate();

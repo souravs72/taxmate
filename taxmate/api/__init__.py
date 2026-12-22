@@ -188,9 +188,14 @@ def catalog_doctypes() -> list[str]:
 
 
 def catalog_reports() -> list[dict[str, str]]:
+	from taxmate.setup.access import client_role
+
+	role = client_role(frappe.session.user)
 	out: list[dict[str, str]] = []
 	seen: set[str] = set()
 	for label, report in (*CORE_REPORT_LINKS, *TAXMATE_REPORT_LINKS):
+		if role and role not in ("owner", "accountant") and (report.startswith("UAE ") or report == "EmaraTax Export"):
+			continue
 		if report in seen:
 			continue
 		if not frappe.db.exists("Report", report):
@@ -202,7 +207,7 @@ def catalog_reports() -> list[dict[str, str]]:
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_catalog() -> dict[str, Any]:
 	require_login()
 
@@ -451,9 +456,15 @@ def get_catalog() -> dict[str, Any]:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_session() -> dict[str, Any]:
 	require_login()
+	from taxmate.api.assignments import delegated_companies
+	from taxmate.setup.spa_roles import ASSIGNMENT_ROLE
+
+	user = frappe.session.user
+	if user != "Administrator" and ASSIGNMENT_ROLE in frappe.get_roles(user):
+		return {"user": user, "assignment_companies": delegated_companies(user), "language": frappe.local.lang}
 
 	company = get_default_company()
 	currency = None

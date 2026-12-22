@@ -16,19 +16,21 @@ WEBHOOK_METHOD_PATH = "/api/method/taxmate.uae_e_invoicing.utils.webhook.uae_e_i
 
 # ASP callbacks are unauthenticated at the Frappe session layer; auth is HMAC
 # over the request body using the configured webhook secret (see _verify_signature).
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def uae_e_invoice_webhook():
 	"""Receive ASP status callbacks, verify the secret, update statuses."""
 	if frappe.request.method != "POST":
 		frappe.throw(_("Method not allowed"), frappe.PermissionError)
 
 	raw_body = frappe.request.get_data() or b""
-	payload = frappe.request.get_json(silent=True) or {}
 	signature_valid = _verify_signature(raw_body)
 	if not signature_valid:
 		frappe.local.response.http_status_code = 401
 		return {"ok": False, "message": "Invalid webhook signature"}
 
+	payload = frappe.request.get_json(silent=True)
+	if not isinstance(payload, dict) or not isinstance(payload.get("data") or {}, dict):
+		frappe.throw(_("Invalid webhook payload."))
 	event_type = payload.get("event") or payload.get("event_type") or "unknown"
 	document_id = (
 		payload.get("document_id")
@@ -39,6 +41,8 @@ def uae_e_invoice_webhook():
 		payload.get("status") or (payload.get("data") or {}).get("status") or _status_from_event(event_type)
 	)
 
+	if not all(isinstance(value, str) for value in (event_type, document_id or "", asp_status or "")):
+		frappe.throw(_("Invalid document status."))
 	webhook_log = frappe.get_doc(
 		{
 			"doctype": "UAE E-Invoice Webhook Log",
@@ -61,7 +65,7 @@ def uae_e_invoice_webhook():
 
 		incoming_name = create_from_webhook(payload)
 	elif document_id and asp_status:
-		log_name = apply_status_update(document_id, asp_status, response=payload)
+		log_name = apply_status_update(document_id, asp_status, response=payload, verified_callback=True)
 
 	webhook_log.db_set(
 		{"processed": int(bool(log_name or incoming_name)), "e_invoice_log": log_name},
@@ -75,6 +79,7 @@ def uae_e_invoice_webhook():
 def register_webhook():
 	"""Register this site's callback URL with the configured ASP."""
 	from taxmate.api.users import _require_provider
+
 	_require_provider()
 
 	from taxmate.uae_e_invoicing.utils.e_invoice import get_api
@@ -102,6 +107,7 @@ def register_webhook():
 def get_webhook_subscription():
 	"""Inspect the registered subscription and its recent deliveries at the ASP."""
 	from taxmate.api.users import _require_provider
+
 	_require_provider()
 
 	from taxmate.uae_e_invoicing.utils.e_invoice import get_api

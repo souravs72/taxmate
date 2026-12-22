@@ -19,25 +19,31 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from taxmate.api import mobile, mobile_auth
-from taxmate.api.users import change_password, invite_user
-from taxmate.setup.spa_roles import ensure_spa_roles
+from taxmate.api.users import change_password
+from taxmate.setup.spa_roles import apply_spa_role
+from taxmate.utils.company import get_default_company
 
 PASSWORD = "Tm-Mobile-Test-9!xQ"
 
 
 class TestMobileAuth(FrappeTestCase):
+	def _identity(self, email, role):
+		from frappe.permissions import add_user_permission
+
+		frappe.get_doc(doctype="User", email=email, first_name="Mobile", send_welcome_email=0).insert()
+		apply_spa_role(email, role)
+		add_user_permission("Company", self.company, email, ignore_permissions=True, hide_descendants=1)
+
 	def setUp(self):
-		ensure_spa_roles()
+		# The Frappe login/session helpers commit during authentication. Keep test
+		# accounts, password changes and device cleanup inside the test transaction.
+		self.enterContext(mock.patch.object(frappe.db, "commit"))
 		frappe.set_user("Administrator")
 		frappe.local.request_ip = "127.0.0.1"
 		self.email = f"tm-mobile-{uuid.uuid4().hex[:8]}@example.com"
-		invite_user(
-			email=self.email,
-			first_name="Mobile",
-			last_name="Tester",
-			spa_role="clerk",
-			send_welcome_email=0,
-		)
+		self.company = get_default_company() or frappe.db.get_value("Company", {}, "name")
+		self.assertTrue(self.company)
+		self._identity(self.email, "clerk")
 		update_password(self.email, PASSWORD)
 		self.mail = []
 		patcher = mock.patch("frappe.sendmail", side_effect=lambda **kw: self.mail.append(kw))
@@ -251,7 +257,7 @@ class TestMobileAuth(FrappeTestCase):
 		name = frappe.db.get_value(mobile_auth.DEVICE_DOCTYPE, {"user": self.email}, "name")
 		other = f"tm-mobile-other-{uuid.uuid4().hex[:8]}@example.com"
 		frappe.set_user("Administrator")
-		invite_user(email=other, first_name="Other", spa_role="viewer", send_welcome_email=0)
+		self._identity(other, "viewer")
 		try:
 			frappe.set_user(other)
 			with self.assertRaises(frappe.DoesNotExistError):
