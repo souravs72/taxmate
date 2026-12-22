@@ -6,7 +6,7 @@
  * Data: [{doctype, name, date:"YYYY-MM-DD", party, amount, reference, type}]
  */
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useFrappePostCall } from "frappe-react-sdk";
 
 import { DT, METHOD } from "../../lib/frappe";
@@ -41,6 +41,7 @@ export default function BankReconciliation() {
   const nav = useNavigate();
   const session = useSession();
   const company = session.company || "";
+  const [params] = useSearchParams();
 
   const banks = useDocList<BankRow>(
     DT.bankAccount,
@@ -52,7 +53,10 @@ export default function BankReconciliation() {
     company ? `bank-accounts-${company}` : null,
   );
 
-  const [bankAccount, setBankAccount] = useState("");
+  const bankOptions = banks.data ?? [];
+  const [selectedBank, setBankAccount] = useState<string | null>(null);
+  const suggestedBank = params.get("bank");
+  const bankAccount = selectedBank ?? (bankOptions.find(bank => bank.name === suggestedBank)?.name ?? "");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [rows, setRows] = useState<TxRow[]>([]);
@@ -122,7 +126,6 @@ export default function BankReconciliation() {
         : new Set(rows.map((r) => `${r.doctype}::${r.name}`)),
     );
 
-  const bankOptions = banks.data ?? [];
 
   return (
     <>

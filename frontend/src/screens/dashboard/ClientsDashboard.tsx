@@ -1,3 +1,4 @@
+import DashboardLoading from "./DashboardLoading";
 /**
  * All-clients dashboard — the CA / practice view.
  * Design v1.3, claude/ca-my-clients-design.md.
@@ -25,11 +26,13 @@
 import { useMemo, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 
+import { portfolioCurrency } from "./financial";
+import { useSession } from "../../lib/session";
 import { METHOD } from "../../lib/frappe";
 import { hardNavigate } from "../../mobile/platform";
 import { date, money } from "../../lib/format";
 import { t } from "../../i18n/strings";
-import { ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
+import { ErrorBox, PageHead, Pill } from "../../components/ui";
 import { DataTable, type Column } from "../../components/DataTable";
 import { FilterBar, SearchFilter, SelectFilter } from "../../components/filters";
 import { DashSwitch } from "./DashSwitch";
@@ -225,12 +228,14 @@ function exportCsv(rows: Row[], th: Thresholds, filename: string): void {
 /* ── Screen ──────────────────────────────────────────────────────────── */
 
 export default function ClientsDashboard() {
+  const session = useSession();
   const res = useFrappeGetCall<{ message: Payload }>(
     METHOD.clientsDashboard,
     undefined,
-    "clients-dashboard",
+    session.user ? "clients-dashboard-"+session.user : null,
   );
   const d = res.data?.message;
+  const comparableCurrency = useMemo(() => portfolioCurrency(d?.rows ?? []), [d?.rows]);
 
   const [tile, setTile] = useState<TileKey | "">("");
   const [status, setStatus] = useState<Status | "">("");
@@ -269,14 +274,14 @@ export default function ClientsDashboard() {
     });
     /* "Most urgent" is the order the server gave us — it owns that rule.
        The rest are plain field sorts, which are presentation. */
-    if (sort === "urgency") return kept;
+    if (sort === "urgency" || (sort === "receivables" && !comparableCurrency)) return kept;
     const by: Record<string, (a: Row, b: Row) => number> = {
       name: (a, b) => a.label.localeCompare(b.label),
       vat: (a, b) => (a.vat?.days ?? Infinity) - (b.vat?.days ?? Infinity),
-      receivables: (a, b) => (b.receivable?.overdue ?? 0) - (a.receivable?.overdue ?? 0),
+      receivables: (a, b) => (b.receivable?.overdue ?? -1) - (a.receivable?.overdue ?? -1),
     };
     return by[sort] ? [...kept].sort(by[sort]) : kept;
-  }, [d?.rows, tile, status, staff, q, sort]);
+  }, [d?.rows, tile, status, staff, q, sort, comparableCurrency]);
 
   async function open(row: Row) {
     if (busy || row.error) return;
@@ -327,7 +332,7 @@ export default function ClientsDashboard() {
       />
 
       {res.error && <ErrorBox error={res.error} onRetry={() => res.mutate()} />}
-      {!d && res.isLoading && <Loading />}
+      {!d && res.isLoading && <DashboardLoading />}
       {failed && <ErrorBox error={t("company.switchFailed")} onRetry={() => setFailed(false)} />}
 
       {d && (
@@ -339,14 +344,25 @@ export default function ClientsDashboard() {
             </p>
           )}
 
-          <Tiles totals={d.totals} th={d.thresholds} month={d.month} active={tile}
+          <div className="fin-band fin-portfolio">
+            <div><span>{t("company.allClients")}</span><strong>{d.rows.length}</strong><small>{date(d.today)}</small></div>
+            {(["bad","warn","ok"] as const).map(key => (
+              <button key={key} type="button" aria-pressed={status===key}
+                onClick={()=>{setStatus(status===key ? "" : key);setTile("");}}>
+                <span>{t("cd.st."+key+"Short")}</span>
+                <strong>{d.totals.status[key]}</strong>
+                <span className="fin-track"><i className={key} style={{width:d.totals.status[key]/Math.max(1,d.rows.length)*100+"%"}} /></span>
+              </button>
+            ))}
+          </div>
+          <Tiles currency={comparableCurrency} totals={d.totals} th={d.thresholds} month={d.month} active={tile}
             onPick={(k) => { setTile(tile === k ? "" : k); setStatus(""); }} />
 
           <FilterBar>
             <SearchFilter value={q} onChange={setQ} placeholder={t("cd.find")} />
             <SelectFilter<Status>
               value={status}
-              onChange={(v) => setStatus(v)}
+              onChange={(v) => { setStatus(v); setTile(""); }}
               allLabel={fill(t("cd.allClients"), { n: d.companies })}
               label={t("cd.statusFilter")}
               options={[
@@ -363,13 +379,13 @@ export default function ClientsDashboard() {
               options={staffOptions}
             />
             <SelectFilter
-              value={sort}
+              value={sort === "receivables" && !comparableCurrency ? "urgency" : sort}
               onChange={(v) => setSort(v || "urgency")}
               allLabel={t("cd.sort.urgency")}
               label={t("cd.sortBy")}
               options={[
                 { value: "vat", label: t("cd.sort.vat") },
-                { value: "receivables", label: t("cd.sort.receivables") },
+                ...(comparableCurrency ? [{ value: "receivables", label: t("cd.sort.receivables") }] : []),
                 { value: "name", label: t("cd.sort.name") },
               ]}
             />
@@ -420,20 +436,20 @@ export default function ClientsDashboard() {
  * because it is a toggle, and the table is its live region.
  */
 function Tiles({
-  totals, th, month, active, onPick,
+  totals, th, month, active, onPick, currency,
 }: {
   totals: Payload["totals"];
+  currency: string | null;
   th: Thresholds;
   month: string;
   active: TileKey | "";
   onPick: (key: TileKey) => void;
 }) {
-  const tiles: { key: TileKey; label: string; big: React.ReactNode; sub: string }[] = [
+  const tiles: { key: TileKey; label: string; big: React.ReactNode; sub?: string }[] = [
     {
       key: "vat",
       label: fill(t("cd.tile.vat"), { n: th.vat_due_soon_days }),
-      big: totals.vat.clients,
-      sub: fill(t("cd.tile.clients"), { n: totals.vat.clients }),
+      big: fill(t("cd.tile.clients"), { n: totals.vat.clients }),
     },
     {
       key: "bank",
@@ -444,13 +460,12 @@ function Tiles({
     {
       key: "einvoice",
       label: t("cd.tile.einvoice"),
-      big: totals.einvoice.clients,
-      sub: fill(t("cd.tile.clients"), { n: totals.einvoice.clients }),
+      big: fill(t("cd.tile.clients"), { n: totals.einvoice.clients }),
     },
     {
       key: "receivables",
       label: t("cd.tile.receivables"),
-      big: money(totals.receivables.overdue),
+      big: currency ? <><small>{currency}</small> {money(totals.receivables.overdue)}</> : fill(t("cd.tile.clients"), { n: totals.receivables.clients }),
       sub: fill(t("cd.tile.sixtyPlus"), {
         n: totals.receivables.sixty_plus_invoices,
         d: th.receivable_late_days,
@@ -476,7 +491,7 @@ function Tiles({
         >
           <span className="cd-tile-lbl">{x.label}</span>
           <span className="cd-tile-big num">{x.big}</span>
-          <span className="cd-tile-sub">{x.sub}</span>
+          {x.sub && <span className="cd-tile-sub">{x.sub}</span>}
         </button>
       ))}
     </div>
@@ -622,7 +637,7 @@ function buildColumns(th: Thresholds): Column<Row>[] {
         if (!v) return <span className="cd-dash">{t("od.noAccess")}</span>;
         return (
           <span className="cd-stack cd-end">
-            <span className="cd-count num">{amt(v.overdue)}</span>
+            <span className="cd-count num">{v.overdue != null && r.currency} {amt(v.overdue)}</span>
             {v.sixty_plus_invoices
               ? (
                 <span className="cd-sub">

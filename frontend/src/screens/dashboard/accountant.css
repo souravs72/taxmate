@@ -1,10 +1,4 @@
-/* ─────────────────────────────────────────────────────────────────────
-   Accountant dashboard. Scoped under .adash, which always sits on the same
-   element as .odash, so the owner dashboard's shared bits (od-*, the ageing
-   ramp, the compliance strip) apply here unchanged. Every new class is ad-.
-   Colours come only from styles/tokens.css, so light and dark both work.
-   ───────────────────────────────────────────────────────────────────── */
-
+/* Accountant records share the dashboard surface, chart and theme tokens. */
 .adash .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 .adash .mono{font-family:var(--mono)}
 .ad-pad{padding-inline:16px}
@@ -14,71 +8,11 @@
 .ad-link{border:0; background:transparent; padding:0; color:var(--brand); font:inherit; font-size:12px; cursor:pointer; text-align:start}
 .ad-link:hover{text-decoration:underline}
 
-/* ── Queue tiles ── */
-.ad-queues{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px}
-@media (max-width:1280px){.ad-queues{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* 760px, not 640px, so the queue tiles step with the rest of the phone pass
-   (lib/useMedia.ts PHONE_QUERY). The 1280px step above is a desktop choice
-   and is deliberately left alone. */
-@media (max-width:760px){
-  .ad-queues{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
-  /* Number + label only — drop the caption and trailing CTA on a phone. */
-  .ad-q{padding:12px 13px; gap:2px}
-  .ad-q-n{font-size:22px; letter-spacing:-.04em}
-  .ad-q-l{font-size:12.5px; font-weight:600}
-  .ad-q-s{display:none}
-  .ad-month-note{display:none}
-  .ad-step-t > span{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden}
-}
-.ad-q{
-  display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px; min-height:44px;
-  border:1px solid var(--border); border-radius:var(--r); background:var(--surface);
-  color:inherit; font:inherit; text-align:start; cursor:pointer;
-}
-.ad-q:hover{background:var(--hover)}
-.ad-q:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
-.ad-q:disabled{cursor:default}
-.ad-q-n{font-size:26px; font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums; line-height:1.1}
-.ad-q-bad .ad-q-n{color:var(--bad)}
-.ad-q-warn .ad-q-n{color:var(--warn)}
-.ad-q-info .ad-q-n{color:var(--info)}
-.ad-q-l{font-size:13px; font-weight:600}
-.ad-q-s{font-size:12px; color:var(--muted); line-height:1.35}
-
-/* ── Accounting month ── */
-.ad-month{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:10px 16px}
-.ad-month-t{font-size:13px; font-weight:500}
-.ad-month-note{font-size:12px; color:var(--muted); flex:1 1 220px}
-.ad-dot{width:7px; height:7px; border-radius:50%; background:var(--brand)}
-.ad-dot-locked{background:var(--ok)}
-.ad-dot-unlocked{background:var(--warn)}
-/* Phones: the month picker takes the full row and its buttons share it (Arabic month names are long). */
-@media (max-width:760px){
-  .ad-month .seg{display:flex; width:100%}
-  .ad-month .seg button{flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; white-space:normal; text-align:center}
-}
-
-/* ── Three-up row ── */
-.ad-row3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start}
-@media (max-width:1200px){.ad-row3{grid-template-columns:repeat(2,minmax(0,1fr))} .ad-row3 > :first-child{grid-column:1 / -1}}
-@media (max-width:760px){.ad-row3{grid-template-columns:1fr}}
-
-/* ── Close checklist + health rows ── */
-.ad-count{font-size:12px; color:var(--muted)}
-.ad-close .od-cardsub{margin:10px 0 6px}
-.ad-count b{font-size:20px; color:var(--text); font-variant-numeric:tabular-nums}
-.ad-progress{height:6px; margin:12px 16px 0; border-radius:3px; background:var(--track); overflow:hidden}
-.ad-progress i{display:block; height:100%; border-radius:3px; background:var(--warn); transition:width .3s ease, background .3s ease}
-.ad-progress.done i{background:var(--ok)}
-.ad-step,.ad-hrow{display:flex; align-items:flex-start; gap:10px; padding:10px 16px; border-block-start:1px solid var(--border)}
-.ad-step .btn{margin-inline-start:auto; flex:none}
+.ad-hrow{display:flex; align-items:flex-start; gap:10px; padding:10px 16px; border-block-start:1px solid var(--border)}
 .ad-step-t{display:flex; flex-direction:column; gap:2px; min-width:0; font-size:13px}
 .ad-step-t b{font-weight:500}
 .ad-step-t > span{font-size:12px; color:var(--muted)}
 .ad-step-t > span.od-bad{color:var(--bad)}
-.ad-mark{flex:none; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; margin-top:1px}
-.ad-mark.ok{background:var(--ok-bg); color:var(--ok)}
-.ad-mark.todo{background:var(--warn-bg); color:var(--warn)}
 .ad-hdot{display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; margin-top:5px; margin-inline-end:6px; background:var(--muted)}
 .ad-hdot.ok{background:var(--ok)}
 .ad-hdot.bad{background:var(--bad)}
@@ -87,8 +21,6 @@
 
 /* ── Grid tables (VAT boxes, banks, ageing) ── */
 .ad-scroll{overflow-x:auto; position:relative} /* relative: keeps the absolutely positioned .sr header label inside the scroller, not widening the page */
-/* dashboard.css's one-column .od-row-1-1 (<=760px) is plain 1fr, whose auto minimum lets a wide table widen the card past the screen. */
-.adash .od-row > *{min-width:0}
 .ad-tbl{font-size:13px; min-width:100%}
 .ad-tbl .tr{display:grid; grid-template-columns:var(--cols); align-items:center; border-block-end:1px solid var(--border)}
 .ad-tbl .tr:last-child{border-block-end:0}
@@ -106,7 +38,6 @@
 .ad-rowlink{border:0; background:transparent; padding:0; color:inherit; font:inherit; text-align:start; cursor:pointer; max-width:100%}
 .ad-rowlink:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
 .ad-tbl-vat{--cols:minmax(0,2.1fr) minmax(0,1fr) minmax(0,.9fr)}
-.ad-tbl-age{--cols:minmax(120px,1fr) repeat(5,68px) 86px; min-width:560px}
 .ad-tbl-age .th,.ad-tbl-age .td{padding-inline:5px}
 
 /* ── VAT footer ── */
@@ -145,59 +76,348 @@
 .ad-einv-counts .od-muted{display:flex; align-items:center; font-size:12px}
 .ad-einv-counts .ad-hdot{margin-top:0}
 
-/* ── Activity ── */
-.ad-act{display:flex; align-items:flex-start; gap:12px; width:100%; padding:10px 16px; border:0; border-block-start:1px solid var(--border); background:transparent; color:inherit; font:inherit; text-align:start; cursor:pointer}
-.ad-act:hover{background:var(--hover)}
-.ad-act-when{flex:none; width:92px; font-size:11.5px; color:var(--muted); padding-top:2px}
-.ad-av{flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:10.5px; font-weight:700; background:var(--brand-soft); color:var(--brand)}
-.ad-verb.cancelled{color:var(--bad)}
-.ad-verb.amended{color:var(--warn)}
-
-/* ── Compliance calendar: five across ── */
-.ad-cal{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* Compliance calendar */
+.ad-cal{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
 @media (max-width:1100px){.ad-cal{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.ad-cal{grid-template-columns:minmax(0,1fr)}}
 
 @media (prefers-reduced-motion:reduce){.adash *{scroll-behavior:auto}}
 
-.ad-queues-clear{
-  display:flex; align-items:center; gap:10px; padding:12px 16px;
-  border:1px solid var(--border); border-radius:var(--r); background:var(--surface);
-  font-size:13px; color:var(--muted);
-}
-.ad-queues-clear-mark{
-  width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
-  background:var(--ok-bg); color:var(--ok); font-size:12px; font-weight:700;
-}
 .ad-bank-sum{display:flex; flex-direction:column; gap:8px; margin-block-start:12px}
 .ad-bank-sum > div{display:flex; justify-content:space-between; gap:12px; font-size:13px}
 .ad-bank-sum .num{font-variant-numeric:tabular-nums; font-weight:600}
-.ad-tbl-bank-lite{--cols:minmax(140px,2.2fr) minmax(88px,1fr) minmax(64px,.7fr) minmax(96px,1fr) minmax(88px,.8fr)}
-
-/* ─────────────────────────────────────────────────────────────────────
-   Phone pass (760px — the same step as lib/useMedia.ts and the rest of the
-   mobile work). Everything above this line is width-independent or steps at
-   900/1100, so nothing here is painted on a desktop dashboard.
-   ───────────────────────────────────────────────────────────────────── */
 @media (max-width:760px){
-  /* The grid tables are `nowrap` tabular numerals in fr tracks. At 390px a
-     six-figure VAT box (`2,810,400.25`) was 16px wider than its cell and bled
-     over the column beside it. Tighter padding, one step down in size, and a
-     re-weighted first column give the figures the room; anything still long
-     ellipsises inside its own cell instead of over its neighbour. */
   .ad-tbl .th,.ad-tbl .td{padding-inline:6px; font-size:12px; overflow:hidden; text-overflow:ellipsis}
   .ad-tbl .th:first-child,.ad-tbl .td:first-child{padding-inline-start:12px}
   .ad-tbl .th:last-child,.ad-tbl .td:last-child{padding-inline-end:12px}
   .ad-tbl-vat{--cols:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr)}
-
-  /* 44px tap targets. These are inline-styled buttons (a document number in a
-     sentence, a party name in a table row, an activity row), so the floor goes
-     on the target, not on the type. */
-  .ad-link{min-height:44px; display:inline-flex; align-items:center}
-  .ad-rowlink{min-height:44px; display:flex; align-items:center}
   .ad-tbl .tr{min-height:44px}
-  .ad-q{min-height:44px}
-  .ad-act{min-height:44px}
   .ad-einv-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ad-einv-counts > div:nth-child(2n){border-inline-end:0}
+}
+
+@font-face {
+  font-family: "TaxMate Inter";
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.odash:is(.adash, .odash-owner) {
+  font-family: "TaxMate Inter", var(--ui);
+  --ca-pad: clamp(16px, 2vw, 26px);
+  --ca-hover: color-mix(in srgb, var(--ca-accent) 6%, var(--surface));
+  gap: 10px;
+  container-type: inline-size;
+}
+:is(.adash, .odash-owner) .acts > .phead-views { order: -1; margin-inline-end: 10px; }
+:is(.adash, .odash-owner) .phead { align-items: center; }
+:is(.adash, .odash-owner) .ca-primary { background: var(--fin-panel); color: var(--fin-ink); border-color: var(--fin-divider); }
+:is(.adash, .odash-owner) .ca-primary:hover { background: var(--fin-divider); }
+:is(.adash, .odash-owner) .dash-seg { border: none; background: transparent; box-shadow: none; gap: 8px; }
+:is(.adash, .odash-owner) .dash-seg button { padding-inline: 10px; color: var(--muted); }
+:is(.adash, .odash-owner) .dash-seg button[aria-pressed=true] { background: var(--ca-hover); color: var(--ca-accent); box-shadow: none; }
+.ca-workspace {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 18px;
+  scroll-margin-block-start: 76px;
+  outline: none;
+}
+.ca-nav { display: flex; align-items: center; gap: clamp(10px, 2.2vw, 32px); border-bottom: 1px solid var(--border-2); }
+.ca-nav time { margin-inline-start: auto; font-size: 13px; color: var(--muted); }
+.ca-nav button, .ca-panel button, .ca-link, .ad-step-action {
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-block-size: 44px;
+  cursor: pointer;
+  text-align: start;
+}
+.ca-nav button {
+  margin-bottom: -1px;
+  border-block-end: 2px solid transparent;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.ca-nav button[aria-current], .ca-nav button:hover { color: var(--ca-accent); border-color: currentColor; }
+.ca-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0,1.5fr) minmax(365px,1fr);
+  align-items: start;
+}
+.ca-panel {
+  min-width: 0;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--fin-shadow) 55%, transparent);
+  padding: 14px var(--ca-pad) 16px;
+  overflow-wrap: anywhere;
+}
+.ca-panel header {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ca-panel h2 {
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -.035em;
+  margin: 0;
+}
+.ca-panel small { display: block; color: var(--muted); font-size: 12px; font-weight: 450; }
+.ca-panel h2 small { display: inline; font-size: 13px; letter-spacing: normal; }
+.ca-link, .ad-step-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 580;
+  color: var(--ca-accent);
+}
+.ca-link:hover, .ad-step-action:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ca-empty { color: var(--muted); font-size: 13px; }
+.ca-profile { align-self: stretch; display: flex; flex-direction: column; }
+.ca-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block: 5px 18px; }
+.ca-metrics button {
+  color: var(--muted);
+  font-size: 13px;
+  padding-block: 6px 13px;
+  border-bottom: 2px solid var(--border);
+  font-weight: 520;
+}
+.ca-metrics button:disabled { cursor: default; }
+.ca-metrics button:is([aria-pressed=true],:enabled:hover) { color: var(--ca-accent); border-color: currentColor; }
+.ca-metrics strong {
+  display: block;
+  margin-top: 3px;
+  color: var(--text);
+  font-size: clamp(22px, 2.55vw, 34px);
+  font-weight: 580;
+  letter-spacing: -.05em;
+  line-height: 1.25;
+}
+.ca-metrics button[aria-pressed=false] strong { color: var(--muted); }
+.ca-legend { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.ca-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ca-legend i { width: 9px; height: 9px; border-radius: 3px; }
+.ca-plot { display: grid; flex: 1; align-content: space-evenly; }
+.ca-plot:has(.ca-breakdown) { align-content: start; }
+.ca-plot > div { min-width: 0; }
+.ca-plot .ca-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(0,1.25fr) 98px 15px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 490;
+}
+.ca-bar > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; overflow: hidden; }
+.ca-bar[aria-expanded=true] > span:first-child { display: block; }
+.ca-bar b { font-weight: 610; text-align: end; }
+.ca-bar svg, .ca-issue svg { color: var(--muted); }
+.ca-bar[aria-expanded=true] svg, .ca-close details[open] summary svg { transform: rotate(180deg); }
+.ca-bar:is(:hover,[aria-expanded=true]), .ca-issue:hover, .ca-deadline:hover {
+  background: var(--ca-hover);
+  box-shadow: 8px 0 var(--ca-hover), -8px 0 var(--ca-hover);
+}
+.ca-track { display: block; background: var(--sunk); border-radius: 4px; }
+.ca-track > span { display: flex; block-size: 13px; border-radius: inherit; overflow: hidden; }
+.ca-track i + i { border-inline-start: 1px solid var(--surface); }
+.ca-breakdown { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; padding-block: 10px; justify-content: space-between; }
+.ca-breakdown dt { color: var(--muted); font-size: 11px; }
+.ca-breakdown dd { margin: 0; font-size: 12px; font-weight: 550; }
+
+/* Monthly controls. The dial represents the server's cleared-step count. */
+.ca-close {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  color: var(--fin-ink);
+  background: var(--fin-panel);
+  border-color: var(--fin-divider);
+  padding-bottom: 6px;
+}
+.ca-close small { color: var(--fin-caption); }
+.ca-month { display: inline-flex; position: relative; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 550; }
+.ca-month svg { pointer-events: none; position: absolute; inset-inline-start: 0; }
+.ca-month svg:last-child { inset-inline-start: auto; inset-inline-end: 0; }
+.ca-month select {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0 20px 0 23px;
+  text-align: center;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+.ca-month select:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ca-month option { color: var(--text); background: var(--surface); }
+.ca-progress {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: clamp(14px, 2vw, 26px);
+  padding-block: 18px 24px;
+}
+.ca-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(98px,9vw,124px);
+  aspect-ratio: 1;
+  color: var(--fin-caption);
+}
+.ca-dial svg { position: absolute; inset: 0; width: 100%; }
+.ca-dial b { font-weight: 560; color: var(--fin-ink); font-size: 32px; }
+.ca-progress strong { display: block; font-size: 22px; letter-spacing: -.035em; font-weight: 570; margin-bottom: 3px; }
+.ca-close .ad-step, .ca-close summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  border-block-start: 1px solid var(--fin-divider);
+  padding-block: 10px;
+}
+.ca-close .ad-step svg { color: var(--fin-gold); flex: none; }
+.ca-close .ad-step svg:last-child { margin-inline-start: auto; color: var(--fin-ink); }
+.ca-close .ad-step b, .ca-issue b, .ca-deadline b { font-weight: 570; font-size: 13.5px; }
+.ca-close :is(button,summary):hover { background: color-mix(in srgb, var(--fin-divider) 44%, transparent); }
+.ca-close summary { color: var(--fin-caption); min-height: 48px; font-size: 13px; justify-content: space-between; list-style: none; cursor: pointer; }
+.ca-close summary::-webkit-details-marker { display: none; }
+.ca-close details .ad-step svg { color: var(--fin-mint); }
+.adash .ca-close :is(button,summary,select):focus-visible { outline: 2px solid var(--fin-mint); outline-offset: -2px; }
+
+.ca-panel .ca-issue, .ca-panel .ca-deadline {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding-block: 10px;
+}
+.ca-issue svg { flex: none; }
+.ca-issue strong { margin-inline-start: auto; font-size: 18px; font-weight: 580; }
+.ca-issue + .ca-issue, .ca-deadline + .ca-deadline { border-top: 1px solid var(--border); }
+.ca-deadline { justify-content: space-between; }
+.ca-deadline > :last-child { text-align: end; }
+.ca-deadline .ca-late { color: var(--ca-alert); font-weight: 580; }
+.ad-vat-empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ad-vat-empty p { margin: 0; color: var(--muted); }
+.ad-statement-date { color: var(--muted); }
+.adash :is(.ad-link,.ad-rowlink) { min-height: 44px; }
+.adash .ad-link { color: var(--ca-accent); }
+[dir=rtl] .ca-panel svg.lucide-arrow-up-right, [dir=rtl] .ca-issue svg:last-child { transform: scaleX(-1); }
+
+@container (max-width: 930px) {
+  .ca-grid { grid-template-columns: minmax(0,1fr) minmax(315px,.85fr); gap: 12px; }
+  .ca-panel { --ca-pad: 16px; }
+  .ca-plot .ca-bar { grid-template-columns: minmax(0,1fr) auto 15px; gap: 3px 8px; padding-block: 5px; }
+  .ca-bar[aria-expanded=false] > span:first-child { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .ca-track { grid-row: 2; grid-column: 1 / 3; }
+  .ca-track > span { block-size: 8px; }
+  .ca-nav { gap: 14px; }
+  .ca-nav time { font-size: 12px; }
+  .ca-close header { gap: 4px; }
+  .ca-panel h2 { font-size: 15px; }
+  :is(.adash, .odash-owner) .phead .acts { gap: 8px; }
+  :is(.adash, .odash-owner) .acts > .phead-views { margin: 0; }
+  :is(.adash, .odash-owner) .phead .acts button { padding-inline: 7px; font-size: 12px; }
+}
+@container (max-width: 710px) {
+  .ca-grid { grid-template-columns: minmax(0,1fr); }
+  .ca-nav { flex-wrap: wrap; gap: 0 14px; }
+  .ca-nav button { font-size: 12px; }
+  .ca-legend { gap: 5px 10px; font-size: 11px; }
+  .ca-profile { padding-top: 8px; }
+  .ca-metrics strong { font-size: clamp(17px, 5vw, 24px); }
+  .ca-progress { justify-content: start; }
+  .ca-panel header { gap: 4px; }
+  .ca-nav time { display: block; font-size: 12px; }
+  .ca-link { font-size: 12px; }
+  :is(.adash, .odash-owner) .phead .acts { justify-content: flex-start; }
+}
+.ca-view-select { display: none; }
+.ca-legend > span:first-child { font-weight: 560; }
+.ca-plot .ca-bar b { overflow-wrap: anywhere; }
+[dir=rtl] .ca-legend span:nth-child(n+3),
+[dir=rtl] .ca-breakdown div:not(:first-child) dt,
+[dir=rtl] .ad-tbl-age .th:nth-child(n+3):not(:last-child),
+[dir=rtl] .ad-tbl-age .td:nth-child(n+3):not(:last-child)::before { direction: ltr; unicode-bidi: isolate; }
+.adash .ad-tbl .th { white-space: normal; }
+:is(.adash, .odash-owner) .ca-nav { flex-wrap: wrap; }
+:is(.adash, .odash-owner) .ca-nav button { min-width: 44px; }
+.adash .ca-month { color: var(--muted); }
+.adash .ca-close .ca-month { color: var(--fin-ink); }
+.adash .ad-tbl-age .od-bad, .adash .ad-tbl-bank-lite .od-bad { color: var(--ca-alert); }
+.adash .card .chead { flex-wrap: wrap; }
+.adash .card .chead h2 { font-size: 15px; font-weight: 630; letter-spacing: -.02em; }
+.adash .ad-hrow { padding-block: 15px; }
+.adash .ad-step-t { gap: 6px; }
+.adash .ad-step-t b { font-weight: 600; }
+.adash .ad-step-t .od-bad { color: var(--ca-alert); }
+.adash .ad-tbl-bank-lite { --cols:minmax(180px,2fr) minmax(114px,1fr) minmax(120px,1fr) minmax(162px,1.4fr) minmax(112px,1fr); }
+.adash .ad-tbl .td { white-space: normal; overflow-wrap: anywhere; }
+.adash .ad-rowlink { white-space: normal; }
+.adash .ad-tbl-age { --cols:minmax(160px,2fr) repeat(5,minmax(82px,1fr)) minmax(102px,1.1fr); }
+.adash .ca-workspace section[tabindex]:focus-visible { outline: 2px solid var(--ca-accent); outline-offset: -2px; }
+@container (max-width: 840px) {
+  :is(.adash, .odash-owner) .phead h1 { font-size: 21px; }
+  .ca-legend > span:first-child { flex-basis: 100%; }
+}
+@container (max-width: 750px) {
+  .adash .ad-tbl:is(.ad-tbl-bank-lite,.ad-tbl-age) { min-width: 0; }
+  .adash :is(.ad-tbl-bank-lite,.ad-tbl-age) .tr:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .adash :is(.ad-tbl-bank-lite,.ad-tbl-age) .tr {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    padding: 12px 16px;
+    gap: 8px 12px;
+  }
+  .adash :is(.ad-tbl-bank-lite,.ad-tbl-age) .td {
+    padding: 0;
+    text-align: start;
+    overflow: visible;
+    font-size: 13px;
+  }
+  .adash :is(.ad-tbl-bank-lite,.ad-tbl-age) .td:first-child { grid-column: 1/-1; }
+  .adash .ad-tbl .td[data-col]::before {
+    display: block;
+    content: attr(data-col);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .adash .ad-tbl .ad-ellip { white-space: normal; font-weight: 600; }
+  .adash .ad-tbl-bank-lite .td:last-child { text-align: end; }
+  .adash .ad-li { flex-wrap: wrap; }
+  .adash .ad-li-t { flex: 1 1 180px; overflow-wrap: anywhere; }
+  .adash .ad-cal .od-cmp-i { border-inline-end: none; border-block-end: 1px solid var(--border); }
+  .ca-nav button { display: none; }
+  .ca-workspace, .adash .ca-workspace section[id] { scroll-margin-block-start: 118px; }
+  .ca-view-select {
+    display: block;
+    color: var(--ca-accent);
+    font-size: 14px;
+    font-weight: 620;
+    max-width: 65%;
+    min-height: 44px;
+    border: none;
+    background: transparent;
+  }
+  .ca-view-select option { background: var(--surface); }
 }
