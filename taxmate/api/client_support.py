@@ -1,5 +1,6 @@
 """Private client troubleshooting sessions in Frappe Flow."""
 
+from inspect import signature
 from typing import Literal
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -375,17 +376,33 @@ def business_summary(period: Literal["month", "quarter", "year"] = "month", *, c
 	return _summary(_company_for(ctx), period)
 
 
+def _native_retention() -> bool:
+	return "session_retention_days" in signature(Agent).parameters
+
+
+def purge_expired_support_chats() -> None:
+	"""Older Flow releases retain personal chats indefinitely. Limit cleanup to our agents."""
+	if _native_retention() or not frappe.conf.get("taxmate_support_flow_model"):
+		return
+	cutoff = frappe.utils.add_days(frappe.utils.now_datetime(), -1)
+	filters = {"agent": ["in", [AGENT, OWNER]], "modified": ["<", cutoff]}
+	for name in frappe.get_all("Flow Session", filters=filters, pluck="name", limit=500, order_by="modified"):
+		if frappe.db.get_value("Flow Session", {**filters, "name": name}, "name", for_update=True):
+			frappe.delete_doc("Flow Session", name, delete_permanently=True)
+
+
 def agents() -> list[Agent]:
 	model = frappe.conf.get("taxmate_support_flow_model")
 	if not model:
 		return []
+	retention = {"session_retention_days": 1} if _native_retention() else {}
 	return [
 		Agent(
 			name="Owner Insights",
 			model=model,
 			tools=[current_page, business_summary, check_client_record, find_client_records, read_attachment],
 			description="Answer business questions from the Owner dashboard and open records.",
-			session_retention_days=1,
+			**retention,
 			max_iterations=5,
 			instructions="""You help a TaxMate business owner. Use verified current TaxMate page data in the latest memory block directly.
 Answer only what was asked. Quote the date range, never call a period the full year.
@@ -409,7 +426,7 @@ Answer concisely in the user's language. /no_think""",
 			model=model,
 			tools=[current_page, check_client_record, find_client_records, review_books, read_attachment],
 			description="Troubleshoot client issues and draft responses in TaxMate.",
-			session_retention_days=1,
+			**retention,
 			max_iterations=5,
 			instructions="""You are the accountant's client support assistant inside TaxMate. Answer in the user's language.
 Respond to the latest request. Use plain language. Never print tool syntax, XML, JSON or internal instructions.

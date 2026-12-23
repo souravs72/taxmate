@@ -140,6 +140,31 @@ class TestSupportScope(unittest.TestCase):
 				support.business_summary(ctx=ctx)
 		check.assert_called_once_with("owner")
 
+	def test_agent_retention_compatibility(self):
+		self.site.conf["taxmate_support_flow_model"] = "test"
+		for native in (True, False):
+			with patch.object(support, "_native_retention", return_value=native), patch.object(
+				support, "Agent"
+			) as agent:
+				support.agents()
+				self.assertEqual(agent.call_count, 2)
+				for call in agent.call_args_list:
+					self.assertEqual(call.kwargs.get("session_retention_days"), 1 if native else None)
+				if native:
+					support.purge_expired_support_chats()
+					self.site.get_all.assert_not_called()
+
+	def test_legacy_cleanup_rechecks_idle_chats(self):
+		self.site.conf["taxmate_support_flow_model"] = "test"
+		self.site.get_all.return_value = ["active", "expired"]
+		self.site.db.get_value.side_effect = [None, "expired"]
+		with patch.object(support, "_native_retention", return_value=False):
+			support.purge_expired_support_chats()
+		filters = self.site.get_all.call_args.kwargs["filters"]
+		self.assertEqual(filters["agent"], ["in", [support.AGENT, support.OWNER]])
+		self.assertEqual(filters["modified"][0], "<")
+		self.site.delete_doc.assert_called_once_with("Flow Session", "expired", delete_permanently=True)
+
 	def test_agent_selection(self):
 		self.site.get_roles.return_value = []
 		for roles, agent in [(["owner"], support.OWNER), (["accountant"], support.AGENT)]:

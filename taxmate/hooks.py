@@ -309,6 +309,7 @@ for _retained in (
 
 scheduler_events = {
 	"hourly": [
+		"taxmate.api.client_support.purge_expired_support_chats",
 		"taxmate.uae_e_invoicing.background_jobs.retry.retry_failed_e_invoices",
 		"taxmate.uae_e_invoicing.background_jobs.status_poll.poll_submitted_e_invoices",
 	],
