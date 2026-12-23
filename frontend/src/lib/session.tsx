@@ -13,8 +13,8 @@ export type Session = {
   currency?: string | null;
   country?: string | null;
   roles?: string[];
-  spa_role?: "owner" | "accountant" | "clerk" | "viewer" | null;
-  spa_roles?: Array<"owner" | "accountant" | "clerk" | "viewer">;
+  spa_role?: "owner" | "accountant" | "manager" | "clerk" | "viewer" | null;
+  spa_roles?: Array<"owner" | "accountant" | "manager" | "clerk" | "viewer">;
   is_app_provider?: boolean;
   client_support?: boolean;
   extra_roles?: string[];

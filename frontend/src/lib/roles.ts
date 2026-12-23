@@ -1,8 +1,8 @@
 /** Spec §2 — SPA roles mapped to Frappe markers. Multiple markers → DocPerm union. */
 
-export type SpaRole = "owner" | "accountant" | "clerk" | "viewer";
+export type SpaRole = "owner" | "accountant" | "manager" | "clerk" | "viewer";
 
-export const SPA_ROLES: SpaRole[] = ["owner", "accountant", "clerk", "viewer"];
+export const SPA_ROLES: SpaRole[] = ["owner", "accountant", "manager", "clerk", "viewer"];
 
 export const POS_ADDON_ROLES = ["POSNext Cashier", "Nexus POS Manager"] as const;
 export type PosAddonRole = (typeof POS_ADDON_ROLES)[number];
@@ -29,6 +29,7 @@ export function isAppProvider(session: {
   const hasTaxMateRole = roles.some((r) =>
     [
       "TaxMate Owner",
+      "TaxMate Manager",
       "TaxMate Accountant",
       "TaxMate Accounts User",
       "TaxMate Accounts Officer",
@@ -42,7 +43,7 @@ export function isAppProvider(session: {
 }
 
 /** Standard Frappe role each frontend role requires. Viewer has none. */
-const STANDARD_ROLE: Record<Exclude<SpaRole, "viewer">, string> = {
+const STANDARD_ROLE: Record<Exclude<SpaRole, "viewer" | "manager">, string> = {
   owner: "Accounts Manager",
   accountant: "Accounts Manager",
   clerk: "Accounts User",
@@ -50,7 +51,7 @@ const STANDARD_ROLE: Record<Exclude<SpaRole, "viewer">, string> = {
 
 function holdsStandardRole(roles: string[], spa: SpaRole): boolean {
   if (roles.includes("System Manager")) return true;
-  if (spa === "viewer") return true;
+  if (spa === "viewer" || spa === "manager") return true;
   if (spa === "accountant" && roles.includes("UAE Tax Manager")) return true;
   return roles.includes(STANDARD_ROLE[spa]);
 }
@@ -66,6 +67,7 @@ export function spaRolesOf(session: {
   if (roles.includes("System Manager") && !roles.some((role) => role.startsWith("TaxMate"))) return [];
 
   const found: SpaRole[] = [];
+  if (roles.includes("TaxMate Manager")) return ["manager"];
   if (roles.includes("TaxMate Owner") && holdsStandardRole(roles, "owner")) found.push("owner");
   if (roles.includes("TaxMate Accountant") && holdsStandardRole(roles, "accountant")) found.push("accountant");
   if (
@@ -249,8 +251,15 @@ const SUBMIT_ROLES = ["Accounts User", "Accounts Manager", "UAE Tax Manager", "S
 const CANCEL_ROLES = ["Accounts Manager", "UAE Tax Manager", "System Manager"];
 const DELETE_ROLES = ["Accounts Manager", "Sales Manager", "Purchase Manager", "System Manager"];
 
-/** Submit is shown only when a standard role that can submit is on the user. */
-export function canSubmitSales(roles: string[] | undefined): boolean {
+const operations = new Set([
+  "Quotation", "Sales Order", "Delivery Note", "Material Request", "Request for Quotation",
+  "Supplier Quotation", "Purchase Order", "Purchase Receipt", "Pick List", "Stock Entry",
+]);
+
+export function canSubmitSales(roles: string[] | undefined, doctype = ""): boolean {
+  if (roles?.includes("TaxMate Manager")) return operations.has(doctype);
+  if (operations.has(doctype) && roles?.includes("TaxMate Accounts User")
+      && !roles.some(role => role === "TaxMate Owner" || role === "TaxMate Accountant")) return false;
   return (roles ?? []).some((r) => SUBMIT_ROLES.includes(r));
 }
 

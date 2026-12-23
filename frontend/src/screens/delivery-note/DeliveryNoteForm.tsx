@@ -33,7 +33,7 @@ export default function DeliveryNoteForm() {
   const nav = useNavigate();
   const location = useLocation();
   const session = useSession();
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, "Delivery Note");
   const company = session.company;
 
   const existing = useDoc<{

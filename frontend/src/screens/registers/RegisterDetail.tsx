@@ -72,7 +72,7 @@ export default function RegisterDetail({ specKey }: { specKey: string }) {
 
   const data = doc.data;
   const writable = canWrite(session);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, spec.doctype);
   const canCancel = canCancelSales(session.roles);
   const lost = data?.status === "Lost";
   const hasItems = (data?.items?.length ?? 0) > 0;

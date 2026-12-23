@@ -1,10 +1,10 @@
-"""Four TaxMate SPA roles. Each one requires a standard Frappe role.
+"""TaxMate SPA markers and Frappe permissions.
 
-spa_role is owner, accountant, clerk, or viewer. Marker Roles have desk_access=0.
-The frontend role is only active when the user also holds the standard role
+spa_role is owner, accountant, manager, clerk, or viewer. Marker Roles have desk_access=0.
+Owner, accountant and clerk also hold a standard role
 that already carries those permissions: Accounts Manager for owner and
-accountant, Accounts User for clerk. Viewer has no standard write role.
-Display names: Owner, Accountant, Accounts User (clerk), Auditor (viewer).
+accountant, Accounts User for clerk. Manager and viewer use marker grants only.
+Display names: Owner, Accountant, Manager, Accounts User (clerk), Auditor (viewer).
 """
 
 from __future__ import annotations
@@ -12,11 +12,12 @@ from __future__ import annotations
 import frappe
 from frappe.utils import cint
 
-SPA_ROLES: tuple[str, ...] = ("owner", "accountant", "clerk", "viewer")
+SPA_ROLES: tuple[str, ...] = ("owner", "accountant", "manager", "clerk", "viewer")
 
 MARKER: dict[str, str] = {
 	"owner": "TaxMate Owner",
 	"accountant": "TaxMate Accountant",
+	"manager": "TaxMate Manager",
 	"clerk": "TaxMate Accounts User",
 	"viewer": "TaxMate Auditor",
 }
@@ -63,6 +64,7 @@ LEGACY_DESK_ROLES: frozenset[str] = frozenset(
 STANDARD_ROLE_FOR_SPA: dict[str, str | None] = {
 	"owner": "Accounts Manager",
 	"accountant": "Accounts Manager",
+	"manager": None,
 	"clerk": "Accounts User",
 	"viewer": None,
 }
@@ -348,6 +350,8 @@ def spa_roles_of(user: str | None = None) -> list[str]:
 	for legacy, spa in _LEGACY_SPA_KEYS.items():
 		if legacy in roles and spa not in found:
 			found.append(spa)
+	if "manager" in found:
+		return ["manager"]
 	if found:
 		# Keep SPA_ROLES priority order.
 		return [key for key in SPA_ROLES if key in found]
@@ -405,6 +409,8 @@ def apply_spa_roles(
 			frappe.throw(frappe._("Unknown role"))
 		if spa_role not in normalized:
 			normalized.append(spa_role)
+	if "manager" in normalized and len(normalized) != 1:
+		frappe.throw(frappe._("Assign Manager separately from other company roles."), frappe.PermissionError)
 	if user in ("Administrator", "Guest"):
 		frappe.throw(frappe._("That user cannot be changed from TaxMate"))
 	if "System Manager" in frappe.get_roles(user):
@@ -420,6 +426,8 @@ def apply_spa_roles(
 		# Accounts User only when this save no longer includes the frontend
 		# role that requires them. Other standard roles stay untouched.
 		if role in ("Accounts Manager", "Accounts User") and role not in required_standard:
+			continue
+		if "manager" in normalized and role in LEGACY_DESK_ROLES:
 			continue
 		if role in LEGACY_DESK_ROLES or role == "Desk User":
 			keep.append(role)
@@ -496,6 +504,10 @@ def _perm_values(spa: str, doctype: str) -> dict[str, int]:
 		"amend": 0,
 		"delete": 0,
 	}
+	if spa == "manager":
+		from taxmate.setup.manager import manager_allows
+
+		return {key: int(manager_allows(doctype, key)) for key in read}
 	if spa == "viewer":
 		return read
 	settings = doctype in SETTINGS_DOCTYPES or doctype.endswith(" Settings")
@@ -618,6 +630,7 @@ def _ensure_books_perms() -> None:
 					# DocType is marked read-only for SPA markers (IDP templates).
 					needs_update = (
 						refresh_flags
+						or spa == "manager"
 						or doctype in READ_ONLY_DOCTYPES
 						or not cint(frappe.db.get_value("Custom DocPerm", existing, "read"))
 					)
@@ -791,7 +804,7 @@ def _allow_reports() -> None:
 	from taxmate.setup.financial_reports import CORE_REPORT_LINKS, TAXMATE_REPORT_LINKS
 
 	names = [name for _, name in (*CORE_REPORT_LINKS, *TAXMATE_REPORT_LINKS)]
-	marker_roles = tuple(MARKER.values())
+	marker_roles = tuple(role for spa, role in MARKER.items() if spa != "manager")
 	for report in names:
 		if not frappe.db.exists("Report", report):
 			continue

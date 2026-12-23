@@ -16,7 +16,7 @@ import { confirmCancel } from "../../lib/workflow";
 import { useDeleteDraftAction } from "../../lib/useDraftDelete";
 import { useDoc, useInsert } from "../../lib/resource";
 import { useSession } from "../../lib/session";
-import { canCancelSales, canSubmitSales } from "../../lib/roles";
+import { canCancelSales, canSubmitSales, canWrite } from "../../lib/roles";
 import { date, qty } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
 import { Card, ErrorBox, Field, Loading, PageHead, Pill, ReadRow } from "../../components/ui";
@@ -82,7 +82,7 @@ export default function MaterialRequestDetail() {
   const [busy, setBusy] = useState<"" | "po" | "se" | "sq" | "pick" | "wo">("");
   const [mapError, setMapError] = useState<unknown>(null);
   const [poRows, setPoRows] = useState<PendingRow[] | null>(null);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, "Material Request");
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;
@@ -93,7 +93,7 @@ export default function MaterialRequestDetail() {
   const submitted = data.docstatus === 1;
   const isPurchase = data.material_request_type === "Purchase" || data.material_request_type === "Subcontracting";
   const openOrder = submitted && data.status !== "Stopped" && (data.per_ordered ?? 0) < 100;
-  const canStop = submitted && data.status !== "Stopped" && (data.per_received ?? 0) < 100;
+  const canStop = canCancel && submitted && data.status !== "Stopped" && (data.per_received ?? 0) < 100;
   const canPick = openOrder && data.material_request_type === "Material Transfer"
     && (data.items ?? []).some((row) => Number(row.stock_qty) > Number(row.picked_qty || 0));
   const canManufacture = openOrder && data.material_request_type === "Manufacture";
@@ -287,14 +287,16 @@ export default function MaterialRequestDetail() {
               ]}
             />
             <DocHistory doctype={DT.materialRequest} name={name} />
-            {draft ? (
+            {draft && canWrite(session) ? (
               <>
                 <button type="button" className="btn ghost"
                   onClick={() => nav(`/material-requests/${encodeURIComponent(name)}/edit`)}>{t("inv.edit")}</button>
-                <button type="button" className="btn quiet" disabled={deleteAction.loading}
-                  onClick={deleteAction.onDelete}>
-                  {deleteAction.loading ? t("soc.saving") : t("inv.delete")}
-                </button>
+                {canCancel && (
+                  <button type="button" className="btn quiet" disabled={deleteAction.loading}
+                    onClick={deleteAction.onDelete}>
+                    {deleteAction.loading ? t("soc.saving") : t("inv.delete")}
+                  </button>
+                )}
               </>
             ) : null}
             {draft && canSubmit ? (
@@ -323,7 +325,7 @@ export default function MaterialRequestDetail() {
                 {t("inv.cancel")}
               </button>
             ) : null}
-            {data.docstatus === 2 && canSubmit ? (
+            {data.docstatus === 2 && canCancel ? (
               <button type="button" className="btn ghost" disabled={amendCall.loading}
                 onClick={() => void amendCall.call({ doctype: DT.materialRequest, name }).then((res) => {
                   const next = res?.message?.name;

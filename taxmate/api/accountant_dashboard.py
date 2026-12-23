@@ -145,7 +145,7 @@ def activity_verb(docstatus: int, amended_from: str | None) -> str:
 @frappe.whitelist()
 def get_accountant_dashboard(month: str | None = None, company: str | None = None) -> dict[str, Any]:
 	require_login()
-	require_spa_role("accountant", "clerk", "viewer")
+	require_spa_role("accountant", "manager", "clerk", "viewer")
 	company = company or get_default_company()
 	if not company:
 		frappe.throw(_("Set a default Company to see the dashboard."))
@@ -206,7 +206,9 @@ class _Ctx:
 		cache = self.__dict__.setdefault("_perm", {})
 		for d in doctypes:
 			if d not in cache:
-				cache[d] = bool(frappe.db.exists("DocType", d) and frappe.has_permission(d, "read"))
+				cache[d] = False
+				if frappe.db.exists("DocType", d) and frappe.has_permission(d, "read"):
+					cache[d] = True
 			if not cache[d]:
 				return False
 		return True

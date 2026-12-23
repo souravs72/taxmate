@@ -138,7 +138,7 @@ export default function DetailActions({
           {busy ? t("soc.saving") : t("inv.cancel")}
         </button>
       )}
-      {cancelled && canSubmit && onAmend && (
+      {cancelled && canCancel && onAmend && (
         <button type="button" className="btn ghost" disabled={busy} onClick={() => run(onAmend)}>
           {t("inv.amend")}
         </button>
