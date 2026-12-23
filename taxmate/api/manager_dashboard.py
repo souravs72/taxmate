@@ -11,6 +11,7 @@ from frappe.model.workflow import (
 )
 from frappe.utils import cint
 
+from taxmate.api.draft_review import HELD, guard_submission, review_states
 from taxmate.api.resource import assert_allowed_doctype, assert_company_read, require_login
 from taxmate.billing.entitlement import require_company_entitlement
 from taxmate.setup.manager import OPERATIONS
@@ -84,7 +85,13 @@ def pending(company: str) -> list[dict]:
 				limit_start=start,
 				limit_page_length=100,
 			)
+			reviews = review_states(company, dt, rows)
 			for row in rows:
+				review = reviews.get((row.name, row.creation))
+				if review and review.decision in HELD:
+					continue
+				if review:
+					row.previous_remarks = review.remarks
 				actions = ["Submit"]
 				if workflow:
 					doc = frappe.get_doc(dt, row.name)
@@ -115,6 +122,7 @@ def approve(company: str, doctype: str, name: str, modified: str, action: str) -
 	if doc.docstatus != 0 or str(doc.modified) != modified:
 		frappe.throw(_("This draft changed. Refresh the queue and review it again."))
 	workflow = get_workflow(doctype) if get_workflow_name(doctype) else None
+	guard_submission(doc)
 	if action not in _actions(doc, workflow):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if workflow:

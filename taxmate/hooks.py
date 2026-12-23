@@ -163,6 +163,7 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"*": {"before_submit": "taxmate.api.draft_review.guard_submission"},
 	"Flow Session": {"after_insert": "taxmate.api.client_support.bind_support_session"},
 	"Payment Entry": {
 		"on_submit": "taxmate.billing.payment.on_payment_entry_submit",

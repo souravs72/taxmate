@@ -1,3 +1,4 @@
+import { useReviewHold } from "../../components/ReviewBoundary";
 /**
  * Material Request detail.
  * Importers: App.tsx route /material-requests/:name.
@@ -82,7 +83,7 @@ export default function MaterialRequestDetail() {
   const [busy, setBusy] = useState<"" | "po" | "se" | "sq" | "pick" | "wo">("");
   const [mapError, setMapError] = useState<unknown>(null);
   const [poRows, setPoRows] = useState<PendingRow[] | null>(null);
-  const canSubmit = canSubmitSales(session.roles, "Material Request");
+  const canSubmit = !useReviewHold() && canSubmitSales(session.roles, "Material Request");
   const canCancel = canCancelSales(session.roles);
 
   if (isLoading) return <Loading />;

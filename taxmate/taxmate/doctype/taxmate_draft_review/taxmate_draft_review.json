@@ -1,0 +1,83 @@
+{
+ "doctype": "DocType",
+ "name": "TaxMate Draft Review",
+ "module": "TaxMate",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "document_type",
+  "document_name",
+  "draft_created",
+  "draft_modified",
+  "decision",
+  "remarks",
+  "revision_digest"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "Company",
+   "fieldtype": "Link",
+   "reqd": 1,
+   "read_only": 1,
+   "options": "Company"
+  },
+  {
+   "fieldname": "document_type",
+   "label": "Document Type",
+   "fieldtype": "Link",
+   "reqd": 1,
+   "read_only": 1,
+   "options": "DocType"
+  },
+  {
+   "fieldname": "document_name",
+   "label": "Document Name",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "draft_created",
+   "label": "Draft Created",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "draft_modified",
+   "label": "Draft Modified",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision",
+   "label": "Decision",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "read_only": 1,
+   "options": "Returned\nRejected\nResubmitted"
+  },
+  {
+   "fieldname": "remarks",
+   "label": "Remarks",
+   "fieldtype": "Small Text",
+   "reqd": 0,
+   "read_only": 1
+  },
+  {
+   "fieldname": "revision_digest",
+   "label": "Revision Digest",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "read_only": 1
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "modified": "2026-12-23 00:00:00.000000"
+}

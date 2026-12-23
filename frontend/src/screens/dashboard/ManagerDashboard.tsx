@@ -19,20 +19,9 @@ import { METHOD } from "../../lib/frappe";
 import { getLang, getLocale } from "../../lib/i18n";
 import { useDoc } from "../../lib/resource";
 import { useSession } from "../../lib/session";
+import { operations as types } from "../../lib/operations";
 import "./manager.css";
 
-const types = {
-  Quotation: ["sales", "quotations", "عرض سعر"],
-  "Sales Order": ["sales", "orders", "أمر بيع"],
-  "Delivery Note": ["sales", "delivery-notes", "إذن تسليم"],
-  "Material Request": ["buy", "material-requests", "طلب مواد"],
-  "Request for Quotation": ["buy", "request-for-quotations", "طلب عرض سعر"],
-  "Supplier Quotation": ["buy", "supplier-quotations", "عرض سعر المورد"],
-  "Purchase Order": ["buy", "purchase-orders", "أمر شراء"],
-  "Purchase Receipt": ["buy", "purchase-receipts", "إيصال شراء"],
-  "Pick List": ["stock", "pick-lists", "قائمة الالتقاط"],
-  "Stock Entry": ["stock", "stock-entries", "قيد مخزون"],
-} as const;
 const icons = { sales: Truck, buy: ShoppingBag, stock: Package };
 type Row = {
   doctype: keyof typeof types;
@@ -40,6 +29,7 @@ type Row = {
   creation: string;
   modified: string;
   actions: string[];
+  previous_remarks?: string;
   total_incoming_value?: number;
   total_outgoing_value?: number;
   grand_total?: number;
@@ -239,7 +229,12 @@ function Queue({ company, user }: { company: string; user: string }) {
                       <Icon size={18} />
                     </span>
                     <span className="mq-info">
-                      <strong>{title(r)}</strong>
+                      <strong>
+                        {title(r)}
+                        {r.previous_remarks && (
+                          <small className="mq-returned">{tr("Resubmitted", "أعيد الإرسال")}</small>
+                        )}
+                      </strong>
                       <span>{party(r) || r.name}</span>
                       <small>{party(r) ? r.name : date(r.creation)}</small>
                     </span>
@@ -319,15 +314,18 @@ type Props = {
 };
 function Review({ row, company, user, busy, setBusy, back, refresh, done }: Props) {
   const detail = useDoc<Detail>(row.doctype, row.name, "approval-" + user + company + id(row) + row.modified);
+  const decide = useFrappePostCall(METHOD.managerDecide);
+  const [decision, setDecision] = useState<"Returned" | "Rejected" | null>(null);
+  const [remarks, setRemarks] = useState("");
   const approve = useFrappePostCall<{ message: { docstatus: number } }>(METHOD.managerApprove);
   const lock = useRef(false);
   const [confirm, setConfirm] = useState("");
   const confirmation = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!confirm || !confirmation.current) return;
-    confirmation.current.focus({ preventScroll: true });
-    confirmation.current.scrollIntoView({ block: "nearest" });
-  }, [confirm]);
+    if ((!confirm && !decision) || !confirmation.current) return;
+    (confirmation.current.querySelector("textarea") ?? confirmation.current).focus({ preventScroll: true });
+    confirmation.current.scrollIntoView({ block: decision ? "center" : "nearest" });
+  }, [confirm, decision]);
   const [failure, setFailure] = useState<unknown>();
   const { currency } = useSession();
   const d = detail.data;
@@ -335,11 +333,31 @@ function Review({ row, company, user, busy, setBusy, back, refresh, done }: Prop
   const due = row.delivery_date || row.schedule_date || row.valid_till;
   const stale = d && (d.docstatus !== 0 || d.company !== company || d.modified !== row.modified);
   async function send() {
-    if (!d || stale || lock.current || !confirm) return;
+    if (!d || stale || lock.current || (!confirm && !decision) || (decision && !remarks.trim())) return;
     lock.current = true;
     setBusy(true);
     setFailure(undefined);
     try {
+      if (decision) {
+        await decide.call({
+          company,
+          doctype: row.doctype,
+          name: row.name,
+          modified: row.modified,
+          decision,
+          remarks: remarks.trim(),
+        });
+        done(
+          row.name +
+            " · " +
+            (decision === "Returned"
+              ? tr("Sent back for corrections", "أُعيد للتصحيح")
+              : tr("Rejected", "مرفوض")) +
+            " · " +
+            tr("Creator notified", "تم إشعار المنشئ")
+        );
+        return;
+      }
       const response = await approve.call({
         company,
         doctype: row.doctype,
@@ -491,9 +509,68 @@ function Review({ row, company, user, busy, setBusy, back, refresh, done }: Prop
               )}
             </dl>
           )}
+          {row.previous_remarks && (
+            <div className="mq-revision">
+              <strong>{tr("Resubmitted · Previous remarks", "أعيد الإرسال · الملاحظات السابقة")}</strong>
+              <p>{row.previous_remarks}</p>
+            </div>
+          )}
           {d.remarks && <p className="mq-note">{d.remarks}</p>}
           {failure != null && <ErrorBox error={failure} />}
-          {confirm ? (
+          {decision ? (
+            <form
+              className="mq-feedback"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && !busy) setDecision(null);
+              }}
+            >
+              <div ref={confirmation}>
+                <label htmlFor="review-reason">
+                  {decision === "Returned"
+                    ? tr("What needs correcting?", "ما المطلوب تصحيحه؟")
+                    : tr("Why are you rejecting this draft?", "ما سبب رفض المسودة؟")}
+                </label>
+                <p>
+                  {tr(
+                    "The creator will see your remarks and can resubmit after editing.",
+                    "سيتمكن المنشئ من قراءة ملاحظاتك وإعادة الإرسال بعد التعديل."
+                  )}
+                </p>
+                <textarea
+                  id="review-reason"
+                  value={remarks}
+                  disabled={busy}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  maxLength={1000}
+                  required
+                  rows={4}
+                />
+                <div className="mq-actions">
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setDecision(null);
+                      setRemarks("");
+                      setFailure(undefined);
+                    }}
+                  >
+                    {tr("Cancel", "إلغاء")}
+                  </button>
+                  <button className="btn" type="submit" disabled={busy || !remarks.trim()}>
+                    {decision === "Returned"
+                      ? tr("Send to creator", "إرسال إلى المنشئ")
+                      : tr("Confirm rejection", "تأكيد الرفض")}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : confirm ? (
             <div
               className="mq-confirm"
               role="group"
@@ -526,6 +603,22 @@ function Review({ row, company, user, busy, setBusy, back, refresh, done }: Prop
                 {tr("Full document", "المستند الكامل")}
                 <ArrowUpRight size={16} />
               </Link>
+              <button
+                className="btn ghost"
+                type="button"
+                disabled={busy}
+                onClick={() => setDecision("Returned")}
+              >
+                {tr("Send back", "إعادة للتصحيح")}
+              </button>
+              <button
+                className="btn quiet mq-reject"
+                type="button"
+                disabled={busy}
+                onClick={() => setDecision("Rejected")}
+              >
+                {tr("Reject", "رفض")}
+              </button>
               {row.actions.map((action) => (
                 <button
                   key={action}

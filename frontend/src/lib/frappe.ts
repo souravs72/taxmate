@@ -223,6 +223,9 @@ export const METHOD = {
   makeSalesReturn: "taxmate.api.accounts.make_sales_return",
   // DebitNoteForm + catalog make_purchase_return. User: Implement the plan… complete all the to-dos.
   makePurchaseReturn: "taxmate.api.accounts.make_purchase_return",
+  managerDecide: "taxmate.api.draft_review.decide",
+  reviewStatus: "taxmate.api.draft_review.status",
+  reviewResubmit: "taxmate.api.draft_review.resubmit",
   managerQueue: "taxmate.api.manager_dashboard.pending",
   managerApprove: "taxmate.api.manager_dashboard.approve",
   submit: "taxmate.api.workflow.submit",

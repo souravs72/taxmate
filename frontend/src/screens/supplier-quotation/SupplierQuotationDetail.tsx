@@ -1,3 +1,4 @@
+import { useReviewHold } from "../../components/ReviewBoundary";
 /**
  * SupplierQuotationDetail — Phase 16.
  * Callers: App.tsx /supplier-quotations/:name
@@ -51,7 +52,7 @@ export default function SupplierQuotationDetail() {
   const nav = useNavigate();
   const session = useSession();
   const writable = canWrite(session);
-  const canSubmit = canSubmitSales(session.roles, "Supplier Quotation");
+  const canSubmit = !useReviewHold() && canSubmitSales(session.roles, "Supplier Quotation");
   const canCancel = canCancelSales(session.roles);
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.supplierQuotation, name);
   const makePo = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSupplierQuotationPO);

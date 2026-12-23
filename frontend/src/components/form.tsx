@@ -1,3 +1,4 @@
+import { useReviewHold } from "./ReviewBoundary";
 /**
  * Form-screen scaffolding.
  *
@@ -118,6 +119,7 @@ type ActionApi = {
  * when the header has not re-rendered since the last keystroke.
  */
 function ActionButtons({ api }: { api: React.RefObject<ActionApi | null> }) {
+  const held = useReviewHold();
   const a = api.current;
   if (!a) return null;
   const blocked = !!a.busy || a.ready === false;
@@ -130,7 +132,7 @@ function ActionButtons({ api }: { api: React.RefObject<ActionApi | null> }) {
           {a.busy ? t("soc.saving") : (a.saveLabel ?? t("soc.save"))}
         </button>
       )}
-      {a.onSubmit && (
+      {a.onSubmit && !held && (
         <button type="button" className="btn" disabled={blocked} onClick={() => api.current?.onSubmit?.()}>
           {a.submitLabel ?? t("inv.submit")}
         </button>
