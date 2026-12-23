@@ -31,6 +31,7 @@ from taxmate.setup.spa_roles import MARKER, ensure_spa_roles, spa_role_of
 
 class TestSpaUsers(FrappeTestCase):
 	def setUp(self):
+		frappe.set_user("Administrator")
 		ensure_spa_roles()
 		ensure_company_owner_field()
 		self._owner_names: list[str] = []
@@ -727,13 +728,13 @@ class TestSpaUsers(FrappeTestCase):
 			set_active_company(second)
 			invoice = get_permission_query_conditions(doctype="Sales Invoice")
 			self.assertIn(second, invoice)
-			self.assertNotIn(first, invoice)
+			self.assertNotIn(frappe.db.escape(first), invoice)
 			self.assertNotIn("IS NULL", invoice)
 			item = get_permission_query_conditions(doctype="Item")
 			self.assertIn("custom_company", item)
 			self.assertIn(second, item)
 			self.assertIn("IS NULL", item)
-			self.assertNotIn(first, item)
+			self.assertNotIn(frappe.db.escape(first), item)
 			group = get_permission_query_conditions(doctype="UAE VAT Group")
 			self.assertIn("representative_company", group)
 			self.assertIn(second, group)

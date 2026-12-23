@@ -1,3 +1,4 @@
+import { RegisterBack } from "../../components/UaeDocument";
 /**
  * New VAT 201 filing. Catalog get_or_create_vat_201.
  */
@@ -9,32 +10,28 @@ import TransactionTabs, { useExtraFields } from "../../components/TransactionTab
 import { useInsert } from "../../lib/resource";
 import { DT, METHOD } from "../../lib/frappe";
 import { useSession } from "../../lib/session";
-import { toIsoDate } from "../../lib/format";
+import { useVatSuggestion } from "../../components/UaeWorkspace";
+import { getLang } from "../../lib/i18n";
 import { t } from "../../i18n/strings";
 import { Card, ErrorBox, Field, PageHead } from "../../components/ui";
 import { FormLayout } from "../../components/form";
-
-function previousQuarter(): { start: string; end: string } {
-  const now = new Date();
-  const q = Math.floor(now.getMonth() / 3);
-  const end = new Date(now.getFullYear(), q * 3, 0);
-  const start = new Date(end.getFullYear(), end.getMonth() - 2, 1);
-  return { start: toIsoDate(start), end: toIsoDate(end) };
-}
 
 export default function Vat201Form() {
   const nav = useNavigate();
   const session = useSession();
   const extra = useExtraFields();
   const draft = useInsert();
-  const defaults = previousQuarter();
+  const defaults = useVatSuggestion();
   const create = useFrappePostCall<{ message: string }>(METHOD.getOrCreateVat201);
-  const [periodStart, setPeriodStart] = useState(defaults.start);
-  const [periodEnd, setPeriodEnd] = useState(defaults.end);
+  const [start, setPeriodStart] = useState<string>();
+  const [end, setPeriodEnd] = useState<string>();
+  const periodStart = start ?? (end == null ? defaults?.start : "") ?? "";
+  const periodEnd = end ?? (start == null ? defaults?.end : "") ?? "";
+  const invalid = !periodStart || !periodEnd || periodStart > periodEnd;
   const [busy, setBusy] = useState(false);
 
   async function prepare() {
-    if (busy || !session.company || !periodStart || !periodEnd) return;
+    if (busy || !session.company || invalid) return;
     setBusy(true);
     try {
       const period = {
@@ -58,16 +55,12 @@ export default function Vat201Form() {
   return (
     <>
       <PageHead
-        eyebrow={
-          <button type="button" className="btn quiet" onClick={() => nav("/vat-201")}>
-            {t("nav.vat201")}
-          </button>
-        }
+        eyebrow={<RegisterBack to="/vat-201" label={t("nav.vat201")} />}
         title={t("v201.new")}
         actions={
           <>
             <button type="button" className="btn ghost" onClick={() => nav("/vat-201")}>{t("soc.discard")}</button>
-            <button type="button" className="btn" disabled={busy || !session.company || create.loading}
+            <button type="button" className="btn" disabled={invalid || busy || !session.company || create.loading}
               onClick={() => void prepare()}>
               {busy || create.loading ? t("soc.saving") : t("v201.prepare")}
             </button>
@@ -76,21 +69,24 @@ export default function Vat201Form() {
       />
       {create.error && <ErrorBox error={create.error} />}
       {draft.error && <ErrorBox error={draft.error} />}
+      <p className="uae-note">{defaults && start == null && end == null
+        ? (getLang()==="ar" ? "آخر فترة مكتملة حسب إعداد الشركة. تأكد منها في إمارات تاكس." : "Latest complete period from company setup. Check the dates against EmaraTax before preparing.")
+        : (getLang()==="ar" ? "أدخل تواريخ الفترة المسجلة في إمارات تاكس." : "Use the period dates shown in EmaraTax.")}</p>
       <TransactionTabs doctype={DT.vat201} name="" extra={extra} busy={busy}
         doc={{ company: session.company, period_start: periodStart, period_end: periodEnd, status: "Draft" }}
         managed={["period_start", "period_end", "status"]}>
       <FormLayout>
-        <Card>
-          <Field label={t("coa.company")} required>
-            <input className="ctl" value={session.company || ""} readOnly />
+        <Card bodyClass="cbody uae-period">
+          <Field label={t("coa.company")} htmlFor="coa-company" required>
+            <input id="coa-company" className="ctl" value={session.company || ""} readOnly />
           </Field>
-          <Field label={t("v201.periodStart")} required>
-            <input className="ctl" type="date" value={periodStart}
-              onChange={(e) => setPeriodStart(e.target.value)} />
+          <Field label={t("v201.periodStart")} htmlFor="v201-periodStart" required>
+            <input id="v201-periodStart" className="ctl" type="date" value={periodStart}
+              onChange={(e) => { setPeriodEnd(periodEnd); setPeriodStart(e.target.value); }} />
           </Field>
-          <Field label={t("v201.periodEnd")} required>
-            <input className="ctl" type="date" value={periodEnd}
-              onChange={(e) => setPeriodEnd(e.target.value)} />
+          <Field label={t("v201.periodEnd")} htmlFor="v201-periodEnd" required>
+            <input id="v201-periodEnd" className="ctl" type="date" value={periodEnd}
+              onChange={(e) => { setPeriodStart(periodStart); setPeriodEnd(e.target.value); }} />
           </Field>
         </Card>
       </FormLayout>

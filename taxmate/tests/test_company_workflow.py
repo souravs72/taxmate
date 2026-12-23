@@ -17,17 +17,6 @@ from taxmate.workflow.company_workflow import get_workflow_name
 
 
 class TestCompanyWorkflow(FrappeTestCase):
-	def setUp(self):
-		super().setUp()
-		# Clear any test workflows
-		frappe.db.delete("Workflow", {"name": ["like", "TEST-%"]})
-		frappe.db.commit()
-
-	def tearDown(self):
-		frappe.db.delete("Workflow", {"name": ["like", "TEST-%"]})
-		frappe.db.commit()
-		super().tearDown()
-
 	def test_company_field_in_workflow_doctype(self):
 		"""Ensure Workflow DocType has the company link field."""
 		frappe.clear_cache(doctype="Workflow")
@@ -128,17 +117,19 @@ class TestCompanyWorkflow(FrappeTestCase):
 	def test_workflow_api_listing_and_detail(self):
 		"""Test API listing filtering by active company."""
 		frappe.set_user("Administrator")
-		workflows = get_workflows(company="Al Madina Hypermarket LLC")
+		company = frappe.db.get_value("Company", {}, "name")
+		self.assertTrue(company)
+		workflows = get_workflows(company=company)
 		self.assertIsInstance(workflows, list)
 
 		# Test template scaffolding
-		res = create_template_workflow("sales_invoice_two_tier", company="Al Madina Hypermarket LLC")
+		res = create_template_workflow("sales_invoice_two_tier", company=company)
 		self.assertIn("name", res)
 
 		# Test get_workflow detail
 		wf_detail = get_workflow(res["name"])
 		self.assertEqual(wf_detail["document_type"], "Sales Invoice")
-		self.assertEqual(wf_detail["company"], "Al Madina Hypermarket LLC")
+		self.assertEqual(wf_detail["company"], company)
 		self.assertGreaterEqual(len(wf_detail["states"]), 3)
 		self.assertGreaterEqual(len(wf_detail["transitions"]), 2)
 

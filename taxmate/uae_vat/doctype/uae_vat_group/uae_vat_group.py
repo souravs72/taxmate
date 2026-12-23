@@ -20,13 +20,14 @@ class UAEVATGroup(Document):
 			frappe.throw(_("VAT groups are only for UAE companies."))
 		trn = frappe.db.get_value("Company", self.representative_company, "tax_id")
 		self.group_trn = vat_group_tin(trn) or ""
-		if not self.members:
+		if len(self.members or []) < 2:
 			frappe.throw(_("Add at least two member companies, including the representative."))
 		seen = set()
 		rep_rows = 0
 		for row in self.members:
 			if row.to_date and getdate(row.to_date) < getdate(row.from_date):
 				frappe.throw(_("Row #{0}: Member To cannot be before Member From.").format(row.idx))
+			frappe.has_permission("Company", "read", doc=row.company, throw=True)
 			country = frappe.db.get_value("Company", row.company, "country")
 			if country != UAE_COUNTRY:
 				frappe.throw(_("Row #{0}: {1} is not a UAE company.").format(row.idx, row.company))

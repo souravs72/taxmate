@@ -7,7 +7,7 @@
  */
 
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
 import { DT, METHOD, readableError } from "../../lib/frappe";
@@ -163,7 +163,8 @@ export default function CompanySettings() {
   const { updateDoc, loading: saving } = useSave();
 
   const doc = res.data?.message;
-  const [tab, setTab] = useState<TabId>("identity");
+  const [query] = useSearchParams();
+  const [tab, setTab] = useState<TabId>(query.get("tab") === "uae" ? "uae" : "identity");
   const [form, setForm] = useState<Partial<CompanyDoc>>({});
   const [saved, setSaved] = useState(false);
   const [saveErr, setSaveErr] = useState<string[] | null>(null);
@@ -371,7 +372,7 @@ export default function CompanySettings() {
       <PageHead
         title={t("nav.companySettings")}
         sub={doc.company_name}
-        actions={<DocHistory doctype={DT.company} name={doc.name} />}
+        actions={<><DocHistory doctype={DT.company} name={doc.name} />{canAccounts && doc.country === "United Arab Emirates" && <Link className="btn" to="/uae-setup">{getLang()==="ar"?"إعداد الامتثال":"UAE compliance setup"}</Link>}</>}
       />
 
       <div className="ftabs" role="tablist" aria-label={t("nav.companySettings")}>
@@ -423,7 +424,7 @@ export default function CompanySettings() {
                     </div>
                   </Field>
                   <Field label={t("cs.taxId")}>
-                    <input className="ctl" value={val("tax_id")} onChange={setText("tax_id")} disabled={!canFull} placeholder="100XXXXXXXXX0003" />
+                    <input className="ctl" value={val("tax_id")} onChange={setText("tax_id")} disabled={!canFull} placeholder={val("country")==="United Arab Emirates" ? "100000000000003" : ""} />
                   </Field>
                   <Field label={t("cs.country")} required>
                     <LinkField doctype="Country" value={val("country")} disabled={!canFull} onChange={(v) => setLink("country", v)} />
@@ -627,6 +628,26 @@ export default function CompanySettings() {
             <section className="card">
               <div className="chead"><h2>{t("cs.uaeLegal")}</h2></div>
               <div className="cbody">
+                <p className="uae-note">{getLang()==="ar" ?
+                  "راجع بيانات الرخصة وشهادة التسجيل. تُستخدم هذه البيانات في السجلات الجديدة." :
+                  "Check these details against the trade licence and registration certificate. New records use the saved company details."}</p>
+                <div className="grid2">
+                  <Field label={t("cs.taxId")}>
+                    <input className="ctl" value={val("tax_id")} onChange={setText("tax_id")} disabled={!canFull} />
+                  </Field>
+                  <Field label={t("cs.vatFrequency")}>
+                    <select className="ctl" value={freq} onChange={setText("taxmate_vat_filing_frequency")} disabled={!canAccounts}>
+                      <option value="">—</option>
+                      <option value="Monthly">{t("co.vat.freqMonthly")}</option>
+                      <option value="Quarterly">{t("co.vat.freqQuarterly")}</option>
+                    </select>
+                  </Field>
+                  {freq==="Quarterly" && <Field label={t("cs.vatPeriodStart")} hint={getLang()==="ar"?"بداية فترة ربع سنوية عادية في إمارات تاكس":"Start of a regular three-month period shown in EmaraTax"}>
+                    <input className="ctl" type="date" value={val("taxmate_vat_first_period_start")} onChange={setText("taxmate_vat_first_period_start")} disabled={!canAccounts}/>
+                  </Field>}
+                </div>
+              </div>
+              <div className="cbody">
                 <div className="grid2">
                   <Field label={t("cs.tradeLicense")} required={einvOn}>
                     <input className="ctl" value={val("trade_license_number")} onChange={setText("trade_license_number")} disabled={!canFull} />
@@ -729,18 +750,6 @@ export default function CompanySettings() {
               <div className="chead"><h2>{t("cs.practice")}</h2></div>
               <div className="cbody">
                 <div className="grid2">
-                  <Field label={t("cs.vatFrequency")} hint={t("cs.vatFrequencyHelp")}>
-                    <select className="ctl" value={freq} onChange={setText("taxmate_vat_filing_frequency")} disabled={!canAccounts}>
-                      <option value="">—</option>
-                      <option value="Monthly">{t("co.vat.freqMonthly")}</option>
-                      <option value="Quarterly">{t("co.vat.freqQuarterly")}</option>
-                    </select>
-                  </Field>
-                  {freq === "Quarterly" && (
-                    <Field label={t("cs.vatPeriodStart")}>
-                      <input className="ctl" type="date" value={val("taxmate_vat_first_period_start")} onChange={setText("taxmate_vat_first_period_start")} disabled={!canAccounts} />
-                    </Field>
-                  )}
                   <Field label={t("cs.assignedAccountant")} hint={t("cs.assignedAccountantHelp")}>
                     <select
                       className="ctl"

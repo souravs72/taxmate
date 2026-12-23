@@ -1,3 +1,4 @@
+import UaeEvidence from "./UaeEvidence";
 /**
  * One Desk control: label + input, same fieldtypes as frappe.ui.form.Control.
  * Callers: DeskTabPanel. Link search: taxmate.api.resource.search_link.
@@ -66,7 +67,8 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
     || field.fieldtype === "Long Text" || field.fieldtype === "Text Editor"
     || field.fieldtype === "HTML Editor" || field.fieldtype === "Code"
     || field.fieldtype === "Markdown Editor";
-  const locked = disabled || (!!field.read_only_depends_on && fieldVisible(field.read_only_depends_on, doc)) || !!Number(field.read_only) || !!Number(field.is_virtual);
+  const boundCompany = doc.__taxmateScope === field.fieldname && !!raw;
+  const locked = boundCompany || disabled || (!!field.read_only_depends_on && fieldVisible(field.read_only_depends_on, doc)) || !!Number(field.read_only) || !!Number(field.is_virtual);
   const editable = !!onChange && !locked;
 
   if (!editable) {
@@ -131,6 +133,12 @@ export default function DeskControl({ field, doc, onChange, disabled }: Props) {
     </div>
   );
 
+  if (field.fieldtype==="Attach" && typeof doc.__uaeRegister==="string") {
+    return <div className="tm-control" data-fieldname={field.fieldname}>
+      {label}
+      <UaeEvidence doctype={doc.__uaeRegister} name={asStr(doc.name)} id={id} value={asStr(raw)} onChange={set}/>
+    </div>;
+  }
   if (field.fieldtype === "Link" && field.options) {
     return (
       <div className={`tm-control${reqd ? " reqd" : ""}`} data-fieldname={field.fieldname} data-fieldtype="Link">

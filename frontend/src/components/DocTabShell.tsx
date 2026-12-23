@@ -20,6 +20,7 @@ import { fieldVisible } from "../lib/dependsOn";
 import { ErrorBox, Loading } from "./ui";
 
 type Props = {
+  className?: string;
   doctype: string;
   name: string;
   doc?: Record<string, unknown> | null;
@@ -40,6 +41,7 @@ type Props = {
 };
 
 export default function DocTabShell({
+  className,
   doctype,
   name,
   doc,
@@ -75,7 +77,7 @@ export default function DocTabShell({
   if (error) return <><ErrorBox error={error} />{editor}</>;
 
   return (
-    <div className={`tm-form std-form-layout${doctype === "Customer" ? " customer-form" : ""}`}>
+    <div className={`tm-form std-form-layout${className ? " " + className : ""}${doctype === "Customer" ? " customer-form" : ""}`}>
       <DocTabs tabs={tabs} active={active} onChange={onTab ?? setActive} />
       <div className="tm-form-tab-content">
         {alerts ? <div className="tm-form-alerts">{alerts}</div> : null}

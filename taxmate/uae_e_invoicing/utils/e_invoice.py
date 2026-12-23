@@ -7,6 +7,7 @@ from frappe import _
 from frappe.utils import now_datetime
 from frappe.utils.file_manager import save_file
 
+from taxmate.uae.register_access import require_register
 from taxmate.uae_e_invoicing.utils.pint_ae import build_pint_ae_payload, payload_to_json
 
 # ASP status strings (lowercased) -> TaxMate status.
@@ -74,9 +75,10 @@ def _is_b2c_sales_invoice(doc) -> bool:
 	return is_b2c_party(tax_id)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_e_invoice(docname: str, doctype: str = "Sales Invoice", throw: bool = True):
 	"""Generate the PINT-AE payload, submit to the ASP, and log the result."""
+	require_register("UAE E-Invoice Log", "write")
 	if doctype not in ("Sales Invoice", "Purchase Invoice"):
 		frappe.throw(_("E-invoicing is only supported for Sales Invoice and Purchase Invoice."))
 	doc = frappe.get_doc(doctype, docname)
@@ -165,12 +167,13 @@ def generate_and_submit(doc) -> str:
 	return log.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_status_from_asp(log_name: str) -> str | None:
 	"""Poll ASP for current status and apply locally.
 
 	Returns the mapped TaxMate status string, or None if poll/mapping failed.
 	"""
+	require_register("UAE E-Invoice Log", "write")
 	log = frappe.get_doc("UAE E-Invoice Log", log_name)
 	# Scheduler runs as Administrator; Desk calls need read on the log
 	if frappe.session.user != "Administrator":
@@ -235,9 +238,10 @@ def apply_status_update(asp_document_id: str, asp_status: str, response: dict | 
 	return log_name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fetch_asp_documents(log_name: str):
 	"""Fetch signed XML + PDF from the ASP and attach to the invoice."""
+	require_register("UAE E-Invoice Log", "write")
 	log = frappe.get_doc("UAE E-Invoice Log", log_name)
 	if frappe.session.user == "Guest":
 		frappe.only_for("System Manager")
@@ -269,9 +273,10 @@ def fetch_asp_documents(log_name: str):
 		)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_generate_e_invoices(docnames: str | list, doctype: str = "Sales Invoice"):
 	"""Submit e-invoices for multiple invoices from the list view."""
+	require_register("UAE E-Invoice Log", "write")
 	if doctype not in ("Sales Invoice", "Purchase Invoice"):
 		frappe.throw(_("E-invoicing is only supported for Sales Invoice and Purchase Invoice."))
 	if isinstance(docnames, str):

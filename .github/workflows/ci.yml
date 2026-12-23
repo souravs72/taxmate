@@ -106,6 +106,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
+          bench --site test_site execute taxmate.tests.ci_setup.provision
           bench --site test_site run-tests --app taxmate
         env:
           TYPE: server

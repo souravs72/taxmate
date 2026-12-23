@@ -54,7 +54,7 @@ class UAEVAT201FilingLog(Document):
 	# filed_on / filed_by are deliberately left as-is, as history of what was
 	# originally filed; only the amended copy (docstatus 0) gets edited further.
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate(self):
 		"""(Re-)compute VAT 201 boxes from the ledger plus customs (or override) Box 6/7.
 
@@ -97,7 +97,7 @@ class UAEVAT201FilingLog(Document):
 		self._apply_compute_result(result)
 		return result
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def export_accountant_pack(self):
 		from taxmate.uae_vat.utils.vat_201_export import export_accountant_pack
 
@@ -291,8 +291,8 @@ def _close_filing_todos(name: str) -> None:
 		frappe.db.set_value("ToDo", todo, "status", "Closed")
 
 
-@frappe.whitelist()
-def get_or_create(company: str, period_start, period_end) -> str:
+@frappe.whitelist(methods=["POST"])
+def get_or_create(company: str, period_start: str, period_end: str) -> str:
 	"""Return the name of the filing log for this company/period, creating a Draft if needed."""
 	if not frappe.has_permission("UAE VAT 201 Filing Log", "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -321,7 +321,7 @@ def get_or_create(company: str, period_start, period_end) -> str:
 	return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_filing(name: str):
 	"""Recompute boxes on a Draft VAT 201. Catalog action generate_vat_201."""
 	if not name:

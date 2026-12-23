@@ -1,3 +1,4 @@
+import { registerFields } from "./uaeRegisters";
 /**
  * Desk-like list view spec + local column preferences.
  * API: taxmate.api.list_view.list_view_spec
@@ -62,9 +63,14 @@ export function saveColumnPref(doctype: string, fieldnames: string[]): void {
 /** Visible columns: preference ∩ available, else all; title/name always kept. */
 export function resolveVisibleColumns(spec: ListViewSpec, pref: string[] | null): ListColumn[] {
   const byName = new Map([...spec.columns, ...(spec.extra_columns ?? [])].map((c) => [c.fieldname, c]));
+  const layout = registerFields(spec.doctype, new Set(byName.keys()));
+  if (layout?.length && !pref?.length) return layout.map(field => byName.get(field)!);
   const locked = new Set<string>();
-  if (spec.title_field && byName.has(spec.title_field)) locked.add(spec.title_field);
-  locked.add("name");
+  if (layout?.length) locked.add(layout[0]);
+  else {
+    if (spec.title_field && byName.has(spec.title_field)) locked.add(spec.title_field);
+    locked.add("name");
+  }
 
   if (!pref || pref.length === 0) return spec.columns;
 

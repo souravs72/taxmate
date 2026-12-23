@@ -4,7 +4,7 @@ import { t } from "../../i18n/strings";
 
 export default function LateFilingList() {
   return (
-    <DocList
+    <DocList hideNew
       doctype={DT.lateFiling}
       routeBase="/late-filings"
       title={t("lf.title")}

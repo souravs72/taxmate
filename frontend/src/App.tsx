@@ -1,3 +1,4 @@
+import { t } from "./i18n/strings";
 /**
  * TaxMate SPA root router.
  * Callers: main.tsx mounts <App />. Routes DeliveryNoteForm at /delivery-notes/new and /:name/edit.
@@ -91,9 +92,7 @@ import Vat201Form from "./screens/vat-201/Vat201Form";
 import CtFilingList from "./screens/ct-filing/CtFilingList";
 import CtFilingDetail from "./screens/ct-filing/CtFilingDetail";
 import EsrFilingList from "./screens/esr/EsrFilingList";
-import EsrFilingDetail from "./screens/esr/EsrFilingDetail";
 import UboRegisterList from "./screens/ubo/UboRegisterList";
-import UboRegisterDetail from "./screens/ubo/UboRegisterDetail";
 import LateFilingList from "./screens/late-filing/LateFilingList";
 import LateFilingDetail from "./screens/late-filing/LateFilingDetail";
 import TeamList from "./screens/team/TeamList";
@@ -196,17 +195,13 @@ import AssetList from "./screens/asset/AssetList";
 import AssetForm from "./screens/asset/AssetForm";
 import AssetDetail from "./screens/asset/AssetDetail";
 import UaeRelatedPartyList from "./screens/uae-related-party/UaeRelatedPartyList";
-import UaeRelatedPartyForm from "./screens/uae-related-party/UaeRelatedPartyForm";
 import UaeVatGroupList from "./screens/uae-vat-group/UaeVatGroupList";
-import UaeVatGroupForm from "./screens/uae-vat-group/UaeVatGroupForm";
 import UaeBadDebtList from "./screens/uae-bad-debt/UaeBadDebtList";
-import UaeBadDebtForm from "./screens/uae-bad-debt/UaeBadDebtForm";
 import UaeCustomsList from "./screens/uae-customs/UaeCustomsList";
-import UaeCustomsForm from "./screens/uae-customs/UaeCustomsForm";
 import UaeCapitalGoodsList from "./screens/uae-capital-goods/UaeCapitalGoodsList";
-import UaeCapitalGoodsForm from "./screens/uae-capital-goods/UaeCapitalGoodsForm";
 import NotFound from "./screens/NotFound";
 import CompanySettings from "./screens/company/CompanySettings";
+import UaeSetup from "./screens/company/UaeSetup";
 import WorkflowList from "./screens/workflow/WorkflowList";
 import Billing from "./screens/billing/Billing";
 import BillingSuccess from "./screens/billing/BillingSuccess";
@@ -333,20 +328,20 @@ export default function App() {
           <Route path="/vat-201/new" element={<Vat201Form />} />
           <Route path="/vat-201/:name" element={<Vat201Detail />} />
           <Route path="/ct-filings" element={<CtFilingList />} />
-          <Route path="/ct-filings/new" element={<MasterDetail key="/ct-filings/new" doctype={DT.ctFiling} routeBase="/ct-filings" title="UAE CT Filing Log" />} />
+          <Route path="/ct-filings/new" element={<MasterDetail key="/ct-filings/new" doctype={DT.ctFiling} routeBase="/ct-filings" title={t("ct.title")} />} />
           <Route path="/ct-filings/:name" element={<CtFilingDetail />} />
           <Route path="/esr" element={<EsrFilingList />} />
-          <Route path="/esr/new" element={<MasterDetail key="/esr/new" doctype={DT.esrFiling} routeBase="/esr" title="UAE ESR Filing" />} />
-          <Route path="/esr/:name" element={<EsrFilingDetail />} />
+          <Route path="/esr/new" element={<MasterDetail key="/esr/new" doctype={DT.esrFiling} routeBase="/esr" title={t("esr.title")} />} />
+          <Route path="/esr/:name" element={<MasterDetail doctype={DT.esrFiling} routeBase="/esr" title={t("esr.title")} />} />
           <Route path="/ubo" element={<UboRegisterList />} />
-          <Route path="/ubo/new" element={<MasterDetail key="/ubo/new" doctype={DT.uboRegister} routeBase="/ubo" title="UAE UBO Register" />} />
-          <Route path="/ubo/:name" element={<UboRegisterDetail />} />
+          <Route path="/ubo/new" element={<MasterDetail key="/ubo/new" doctype={DT.uboRegister} routeBase="/ubo" title={t("ubo.title")} />} />
+          <Route path="/ubo/:name" element={<MasterDetail doctype={DT.uboRegister} routeBase="/ubo" title={t("ubo.title")} />} />
           <Route path="/late-filings" element={<LateFilingList />} />
-          <Route path="/late-filings/new" element={<MasterDetail key="/late-filings/new" doctype={DT.lateFiling} routeBase="/late-filings" title="UAE Late Filing Notice" />} />
+          <Route path="/late-filings/new" element={<Navigate replace to="/late-filings" />} />
           <Route path="/late-filings/:name" element={<LateFilingDetail />} />
           <Route path="/e-invoice-log" element={<EInvoiceLog />} />
-          <Route path="/e-invoice-log/new" element={<MasterDetail key="/e-invoice-log/new" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
-          <Route path="/e-invoice-log/:name" element={<MasterDetail key="/e-invoice-log/:name" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title="UAE E-Invoice Log" />} />
+          <Route path="/e-invoice-log/new" element={<Navigate replace to="/e-invoice-log" />} />
+          <Route path="/e-invoice-log/:name" element={<MasterDetail key="/e-invoice-log/:name" doctype={DT.eInvoiceLog} routeBase="/e-invoice-log" title={t("nav.eInvoiceLog")} />} />
           <Route path="/tax-settings" element={<TaxSettings />} />
           <Route path="/team" element={<TeamList />} />
           <Route path="/team/new" element={<TeamInvite />} />
@@ -470,25 +465,25 @@ export default function App() {
           <Route path="/work-orders/:name" element={<WorkOrderDetail />} />
           {/* Phase 22: UAE Compliance write screens */}
           <Route path="/uae-related-parties" element={<UaeRelatedPartyList />} />
-          <Route path="/uae-related-parties/new" element={<UaeRelatedPartyForm />} />
-          <Route path="/uae-related-parties/:name/edit" element={<UaeRelatedPartyForm />} />
-          <Route path="/uae-related-parties/:name" element={<UaeRelatedPartyForm />} />
+          <Route path="/uae-related-parties/new" element={<MasterDetail doctype={DT.uaeRelatedParty} routeBase="/uae-related-parties" title={t("urp.title")} />} />
+          <Route path="/uae-related-parties/:name/edit" element={<MasterDetail doctype={DT.uaeRelatedParty} routeBase="/uae-related-parties" title={t("urp.title")} />} />
+          <Route path="/uae-related-parties/:name" element={<MasterDetail doctype={DT.uaeRelatedParty} routeBase="/uae-related-parties" title={t("urp.title")} />} />
           <Route path="/uae-vat-groups" element={<UaeVatGroupList />} />
-          <Route path="/uae-vat-groups/new" element={<UaeVatGroupForm />} />
-          <Route path="/uae-vat-groups/:name/edit" element={<UaeVatGroupForm />} />
-          <Route path="/uae-vat-groups/:name" element={<UaeVatGroupForm />} />
+          <Route path="/uae-vat-groups/new" element={<MasterDetail doctype={DT.uaeVatGroup} routeBase="/uae-vat-groups" title={t("uvg.title")} />} />
+          <Route path="/uae-vat-groups/:name/edit" element={<MasterDetail doctype={DT.uaeVatGroup} routeBase="/uae-vat-groups" title={t("uvg.title")} />} />
+          <Route path="/uae-vat-groups/:name" element={<MasterDetail doctype={DT.uaeVatGroup} routeBase="/uae-vat-groups" title={t("uvg.title")} />} />
           <Route path="/uae-bad-debt-relief" element={<UaeBadDebtList />} />
-          <Route path="/uae-bad-debt-relief/new" element={<UaeBadDebtForm />} />
-          <Route path="/uae-bad-debt-relief/:name/edit" element={<UaeBadDebtForm />} />
-          <Route path="/uae-bad-debt-relief/:name" element={<UaeBadDebtForm />} />
+          <Route path="/uae-bad-debt-relief/new" element={<MasterDetail doctype={DT.uaeBadDebt} routeBase="/uae-bad-debt-relief" title={t("ubd.title")} />} />
+          <Route path="/uae-bad-debt-relief/:name/edit" element={<MasterDetail doctype={DT.uaeBadDebt} routeBase="/uae-bad-debt-relief" title={t("ubd.title")} />} />
+          <Route path="/uae-bad-debt-relief/:name" element={<MasterDetail doctype={DT.uaeBadDebt} routeBase="/uae-bad-debt-relief" title={t("ubd.title")} />} />
           <Route path="/uae-customs-declarations" element={<UaeCustomsList />} />
-          <Route path="/uae-customs-declarations/new" element={<UaeCustomsForm />} />
-          <Route path="/uae-customs-declarations/:name/edit" element={<UaeCustomsForm />} />
-          <Route path="/uae-customs-declarations/:name" element={<UaeCustomsForm />} />
+          <Route path="/uae-customs-declarations/new" element={<MasterDetail doctype={DT.uaeCustoms} routeBase="/uae-customs-declarations" title={t("ucd.title")} />} />
+          <Route path="/uae-customs-declarations/:name/edit" element={<MasterDetail doctype={DT.uaeCustoms} routeBase="/uae-customs-declarations" title={t("ucd.title")} />} />
+          <Route path="/uae-customs-declarations/:name" element={<MasterDetail doctype={DT.uaeCustoms} routeBase="/uae-customs-declarations" title={t("ucd.title")} />} />
           <Route path="/uae-capital-goods-adjustments" element={<UaeCapitalGoodsList />} />
-          <Route path="/uae-capital-goods-adjustments/new" element={<UaeCapitalGoodsForm />} />
-          <Route path="/uae-capital-goods-adjustments/:name/edit" element={<UaeCapitalGoodsForm />} />
-          <Route path="/uae-capital-goods-adjustments/:name" element={<UaeCapitalGoodsForm />} />
+          <Route path="/uae-capital-goods-adjustments/new" element={<MasterDetail doctype={DT.uaeCapitalGoods} routeBase="/uae-capital-goods-adjustments" title={t("ucg.title")} />} />
+          <Route path="/uae-capital-goods-adjustments/:name/edit" element={<MasterDetail doctype={DT.uaeCapitalGoods} routeBase="/uae-capital-goods-adjustments" title={t("ucg.title")} />} />
+          <Route path="/uae-capital-goods-adjustments/:name" element={<MasterDetail doctype={DT.uaeCapitalGoods} routeBase="/uae-capital-goods-adjustments" title={t("ucg.title")} />} />
           {/* Phase 21: Lead */}
           <Route path="/leads" element={<LeadList />} />
           <Route path="/leads/new" element={<LeadForm />} />
@@ -617,6 +612,7 @@ export default function App() {
           <Route path="/wps-refund-requests/:name" element={<WPSRefundRequestForm />} />
 
           <Route path="/company" element={<CompanySettings />} />
+          <Route path="/uae-setup" element={<UaeSetup />} />
           <Route path="/workflows" element={<WorkflowList />} />
           <Route path="/workflows/:name" element={<WorkflowDetail />} />
           <Route path="/print/:doctype/:name" element={<PrintPreview />} />

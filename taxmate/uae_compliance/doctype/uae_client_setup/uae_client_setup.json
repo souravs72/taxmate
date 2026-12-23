@@ -1,0 +1,23 @@
+{
+ "doctype": "DocType",
+ "name": "UAE Client Setup",
+ "module": "UAE Compliance",
+ "autoname": "field:company",
+ "engine": "InnoDB",
+ "creation": "2026-12-22 12:00:00",
+ "modified": "2026-12-22 12:00:00",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "track_changes": 1,
+ "field_order": ["company","stage","step","draft","profile","completed_by","completed_on"],
+ "fields": [
+  {"fieldname":"company","fieldtype":"Link","options":"Company","label":"Company","unique":1,"reqd":1},
+  {"fieldname":"stage","fieldtype":"Select","options":"Draft\nComplete","label":"Stage","default":"Draft"},
+  {"fieldname":"step","fieldtype":"Int","label":"Step"},
+  {"fieldname":"draft","fieldtype":"Long Text","label":"Pending edits"},
+  {"fieldname":"profile","fieldtype":"Long Text","label":"Reviewed details"},
+  {"fieldname":"completed_by","fieldtype":"Link","options":"User","label":"Completed by"},
+  {"fieldname":"completed_on","fieldtype":"Datetime","label":"Completed on"}
+ ],
+ "permissions": [{"role":"System Manager","read":1}]
+}

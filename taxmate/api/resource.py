@@ -43,6 +43,9 @@ def is_allowed_doctype(doctype: str) -> bool:
 
 
 def assert_allowed_doctype(doctype: str) -> None:
+	from taxmate.uae.register_access import require_register
+
+	require_register(doctype)
 	if not is_allowed_doctype(doctype):
 		frappe.throw(
 			_("DocType {0} is not part of the TaxMate accounts API").format(doctype),
@@ -345,11 +348,24 @@ def get(doctype: str, name: str | int | None = None, filters: Filters = None, pa
 	_adopt_active_company_for_doc(doctype, name)
 	if isinstance(name, str) and name:
 		_refuse_outside_active_company(doctype, name)
+	if doctype == "UAE VAT Group" and name:
+		# Avoid exposing another tenant's name in a child-row permission message.
+		if not frappe.get_list(doctype, filters={"name": name}, pluck="name", limit=1):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if doctype == "Mode of Payment" and name:
 		from taxmate.utils.mode_of_payment import mode_of_payment_for_active_company
 
 		return mode_of_payment_for_active_company(name)
-	return client_get(doctype, name=name, filters=filters, parent=parent)
+	result = client_get(doctype, name=name, filters=filters, parent=parent)
+	if doctype == "UAE CT Filing Log" and result and result.get("docstatus") == 0:
+		from taxmate.uae_corporate_tax.doctype.uae_ct_filing_log.uae_ct_filing_log import (
+			registration_for_period,
+		)
+
+		current = registration_for_period(result["company"], result["period_start"], result["period_end"])
+		if result.get("company_trn") != current:
+			result["company_trn"] = ""
+	return result
 
 
 def _apply_tax_template_rows(doc: dict) -> dict:
@@ -569,11 +585,20 @@ def _ensure_desk_price_list(doc: dict) -> dict:
 	return doc
 
 
+def _check_register_write(doctype: str) -> None:
+	from taxmate.uae.register_access import require_register
+
+	require_register(doctype, "write")
+	if doctype in ("UAE Late Filing Notice", "UAE E-Invoice Log"):
+		frappe.throw(_("This register is maintained by the source workflow."), frappe.PermissionError)
+
+
 @frappe.whitelist(methods=["POST", "PUT"])
 def insert(doc: str | dict | None = None):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_check_register_write(doc["doctype"])
 	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment":
@@ -588,6 +613,7 @@ def save(doc: str | dict):
 	require_login()
 	require_company_entitlement()
 	doc = _ensure_desk_price_list(_apply_tax_template_rows(_stamp_company_if_missing(_require_doc(doc))))
+	_check_register_write(doc["doctype"])
 	_drop_unknown_child_fields(doc)
 	_refuse_foreign_line_links(doc)
 	if doc.get("doctype") == "Mode of Payment" and doc.get("name"):
@@ -623,6 +649,7 @@ def _assert_deletable(doctype: str, name: str) -> None:
 
 
 def _delete_one(doctype: str, name: str) -> None:
+	_check_register_write(doctype)
 	assert_allowed_doctype(doctype)
 	if not name:
 		frappe.throw(_("name is required"))
@@ -650,6 +677,7 @@ def bulk_delete(doctype: str, names: str | list | tuple | None = None):
 	require_login()
 	require_company_entitlement()
 	assert_allowed_doctype(doctype)
+	_check_register_write(doctype)
 	names = _parse(names) or []
 	if isinstance(names, str):
 		names = [names]

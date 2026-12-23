@@ -1,15 +1,20 @@
+import { ReturnHeader } from "../../components/UaeDocument";
+import FilingActions from "../../components/FilingActions";
 /**
  * Corporate tax filing detail.
  */
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { getLang } from "../../lib/i18n";
+import { Link, useParams } from "react-router-dom";
 
 import { DT } from "../../lib/frappe";
 import { useDoc, useSave } from "../../lib/resource";
+import { useListViewSpec } from "../../lib/listMeta";
+import { canWrite } from "../../lib/roles";
 import { useSession } from "../../lib/session";
 import { date, money } from "../../lib/format";
 import { t, tStatus } from "../../i18n/strings";
-import { Card, CheckField, ErrorBox, Loading, PageHead, Pill, ReadRow, SumRow } from "../../components/ui";
+import { Card, CheckField, ErrorBox, Loading, Pill, ReadRow, SumRow } from "../../components/ui";
 import { PrintLangButtons } from "../../components/PrintLangButtons";
 import DocHistory from "../../components/DocHistory";
 import DocTabShell from "../../components/DocTabShell";
@@ -18,6 +23,7 @@ import LineItems, { type LineField } from "../../components/LineItems";
 
 type Adj = { name?: string; adjustment_type?: string; category?: string; amount?: number; notes?: string };
 type Doc = {
+  modified?: string;
   name: string; company?: string; period_start?: string; period_end?: string;
   filing_due_date?: string; deadline_status?: string; company_trn?: string;
   revenue?: number; expenses?: number; accounting_profit?: number; taxable_profit?: number;
@@ -34,10 +40,11 @@ function deadlinePill(status?: string): string {
 
 export default function CtFilingDetail() {
   const { name = "" } = useParams();
-  const nav = useNavigate();
   const session = useSession();
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.ctFiling, name);
   const update = useSave();
+  const {spec}=useListViewSpec(DT.ctFiling);
+  const editable = data?.docstatus===0 && canWrite(session) && !!spec?.permissions?.write;
   const [sbr, setSbr] = useState<0 | 1 | null>(null);
   const [qfzp, setQfzp] = useState<0 | 1 | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -48,34 +55,43 @@ export default function CtFilingDetail() {
   const rows = data.adjustments ?? [];
   return (
     <>
-      <PageHead
-        eyebrow={<button type="button" className="btn quiet" onClick={() => nav("/ct-filings")}>{t("nav.ct")}</button>}
-        title={data.name}
-        actions={
+      <ReturnHeader to="/ct-filings" title={t("nav.ct")} doc={data}
+        status={<>
+          {data.docstatus === 0 && <Pill cls="p-draft">{tStatus("Draft")}</Pill>}
+          {data.deadline_status && <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>}
+        </>}
+        tools={
           <>
             <DocHistory doctype={DT.ctFiling} name={name} />
-            <PrintLangButtons doctype={DT.ctFiling} name={name} format="UAE CT Worksheet" />
-            <button type="button" className="btn" disabled={update.loading} onClick={() => {
+            {(data.docstatus !== 0 || data.company_trn) && (
+              <PrintLangButtons doctype={DT.ctFiling} name={name} format="UAE CT Worksheet" />
+            )}
+            {editable && <button type="button" className="btn" disabled={update.loading || (sbr===null && qfzp===null)} onClick={() => {
             setSaveError(null);
             void update.updateDoc(DT.ctFiling, name, {
               elect_small_business_relief: sbr ?? (data.elect_small_business_relief ? 1 : 0),
               elect_qfzp: qfzp ?? (data.elect_qfzp ? 1 : 0),
-            }).then(() => mutate()).catch(setSaveError);
-          }}>{t("common.save")}</button>
+            }).then(async () => { await mutate(); setSbr(null); setQfzp(null); }).catch(setSaveError);
+          }}>{t("common.save")}</button>}
           </>
         }
       >
-        <p className="sub" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7 }}>
-          <Pill cls={deadlinePill(data.deadline_status)}>{tStatus(data.deadline_status)}</Pill>
+      {data.docstatus === 0 && !data.company_trn && (
+        <p className="sub" role="status">
+          {getLang() === "ar"
+            ? "راجع تسجيل ضريبة الشركات وأعد الحساب قبل استخدام هذه الأرقام. "
+            : "Review Corporate Tax registration and recalculate before using these figures. "}
+          <Link to="/uae-setup">{getLang() === "ar" ? "إعداد الشركة" : "Review UAE setup"}</Link>
         </p>
-      </PageHead>
-
+      )}
+      <FilingActions doctype={DT.ctFiling} doc={data} refresh={mutate} disabled={update.loading || sbr!==null || qfzp!==null} />
+      </ReturnHeader>
       <DocTabShell editDetails doctype={DT.ctFiling} name={name} doc={data as unknown as Record<string, unknown>}>
       {saveError ? <ErrorBox error={saveError} /> : null}
       <FormLayout aside={
         <Card title={t("ct.summary")}>
-          <SumRow k={t("ct.col.tax")} v={`${cur} ${money(data.tax_payable)}`} />
-          <ReadRow k={t("ct.col.profit")} v={`${cur} ${money(data.taxable_profit)}`} />
+          <SumRow k={t("ct.col.tax")} cls="total" currency={data.tax_payable == null ? "" : cur} v={data.tax_payable == null ? "—" : money(data.tax_payable)} />
+          <ReadRow k={t("ct.col.profit")} v={data.taxable_profit == null ? "—" : `${cur} ${money(data.taxable_profit)}`} />
           <ReadRow k={t("v201.col.due")} v={date(data.filing_due_date)} />
           <ReadRow k={t("v201.generated")} v={data.generated_on ? date(data.generated_on) : "—"} />
         </Card>
@@ -88,8 +104,8 @@ export default function CtFilingDetail() {
             <ReadRow k={t("ct.revenue")} v={money(data.revenue)} />
             <ReadRow k={t("ct.expenses")} v={money(data.expenses)} />
             <ReadRow k={t("ct.accounting")} v={money(data.accounting_profit)} />
-            <CheckField label={t("ct.sbr")} checked={!!(sbr ?? data.elect_small_business_relief)} onChange={(on) => setSbr(on ? 1 : 0)} />
-            <CheckField label={t("ct.qfzp")} checked={!!(qfzp ?? data.elect_qfzp)} onChange={(on) => setQfzp(on ? 1 : 0)} />
+            <CheckField disabled={!editable || update.loading} label={t("ct.sbr")} checked={!!(sbr ?? data.elect_small_business_relief)} onChange={(on) => setSbr(on ? 1 : 0)} />
+            <CheckField disabled={!editable || update.loading} label={t("ct.qfzp")} checked={!!(qfzp ?? data.elect_qfzp)} onChange={(on) => setQfzp(on ? 1 : 0)} />
           </div>
         </Card>
         {rows.length > 0 ? (

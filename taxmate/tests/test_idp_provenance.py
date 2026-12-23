@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from taxmate.tests.test_idp_desk import NAHAR_RECEIPT
 
@@ -122,6 +123,7 @@ class TestNoSilentFabrication(unittest.TestCase):
 
 
 class TestReviewShowsDerived(unittest.TestCase):
+	@patch("taxmate.idp.masters.link_readable", new=lambda *_: True)
 	def test_derived_lines_block_submit_and_are_named(self):
 		from taxmate.idp.desk import review_from_extract
 		from taxmate.idp.provenance import mark_derived
@@ -137,6 +139,7 @@ class TestReviewShowsDerived(unittest.TestCase):
 		self.assertFalse(review["can_submit"])
 		self.assertTrue(all(item.get("derived") for item in review["items"]))
 
+	@patch("taxmate.idp.masters.link_readable", new=lambda *_: True)
 	def test_read_document_has_no_derived_notice(self):
 		from taxmate.idp.desk import review_from_extract
 

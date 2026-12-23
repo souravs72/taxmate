@@ -14,6 +14,7 @@ from taxmate.uae_compliance.utils.deadlines import (
 	esr_filing_status,
 	esr_notification_due_date,
 	esr_report_due_date,
+	esr_reporting_ended,
 )
 from taxmate.uae_compliance.utils.substance import activity_substance_complete, board_minutes_attached
 
@@ -27,6 +28,8 @@ class UAEESRFiling(Document):
 			self.licence_authority = self.regulatory_authority
 
 	def validate(self):
+		if self.financial_year_end and esr_reporting_ended(getdate(self.financial_year_end)):
+			frappe.throw(_("ESR reporting ended for financial years ending after 31 December 2022."))
 		if getdate(self.financial_year_end) < getdate(self.financial_year_start):
 			frappe.throw(_("Financial Year End cannot be before Financial Year Start."))
 

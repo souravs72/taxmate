@@ -24,6 +24,9 @@ import { DataTable, ListFooter, type Column } from "./DataTable";
 import { FilterBar, LinkFilter, SearchFilter, SelectFilter } from "./filters";
 import { ColumnPicker } from "./ColumnPicker";
 import BulkDraftBar from "./BulkDraftBar";
+import { RegisterIntro, EmptyRegister } from "./UaeWorkspace";
+import { getLang } from "../lib/i18n";
+import { registerFields } from "../lib/uaeRegisters";
 import { IfCanWrite } from "./RoleGate";
 
 const PAGE = 20;
@@ -52,6 +55,9 @@ export function statusClass(status?: string): string {
       "active",
       "paid",
       "completed",
+      "filed",
+      "cleared",
+      "compliant",
       "closed",
       "submitted",
       "approved",
@@ -104,6 +110,7 @@ function formatCell(col: ListColumn, row: Row): ReactNode {
   const raw = row[col.fieldname];
   if (raw == null || raw === "") return "—";
   if (
+    col.fieldname === "deadline_status" ||
     col.fieldname === "status" ||
     (col.fieldtype === "Select" && col.fieldname.toLowerCase().includes("status"))
   ) {
@@ -167,6 +174,8 @@ export function DocList({
   } = useListViewSpec(doctype);
 
   const customer = doctype === "Customer";
+  const scope = doctype === "UAE VAT Group" ? "representative_company" : doctype.startsWith("UAE ") ? "company" : "";
+  const company = scope ? session.company : "";
   const prefKey = JSON.stringify(["taxmate.quick.Customer", session.user, session.company]);
   const [savedQuick, setSavedQuick] = useState<{ key: string; fields: string[] }>();
   const allFields = useMemo(() => (spec ? [...spec.columns, ...(spec.extra_columns ?? [])] : []), [spec]);
@@ -182,8 +191,8 @@ export function DocList({
     }
   }, [spec, customer, prefKey, savedQuick]);
   const quickFields = useMemo(
-    () => (customer ? allFields.filter((f) => quick.includes(f.fieldname)) : spec?.standard_filters ?? []),
-    [customer, quick, allFields, spec]
+    () => (customer ? allFields.filter((f) => quick.includes(f.fieldname)) : (spec?.standard_filters ?? []).filter(f => !company || f.fieldname !== scope)),
+    [customer, quick, allFields, spec, company, scope]
   );
   const advanced = customer
     ? conditions(
@@ -205,6 +214,7 @@ export function DocList({
   const filtersStable = useMemo(() => {
     const f: FilterTuple[] = [];
     if (!spec) return f;
+    if (company) f.push([scope,"=",company]);
     if (orderedItem) {
       f.push(["docstatus", "=", 1], ["Sales Order Item", "item_code", "=", orderedItem]);
     }
@@ -245,7 +255,7 @@ export function DocList({
     }
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec, filterKey]);
+  }, [spec, filterKey, scope, company]);
 
   const orFilters = useMemo(() => (spec ? searchOrFilters(spec, q) : []), [spec, q]);
 
@@ -286,7 +296,7 @@ export function DocList({
   const draftDelete = useDraftDelete({
     doctype,
     onDone: refreshList,
-    enabled: customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable && !!spec?.permissions?.delete,
+    enabled: doctype === "UAE Late Filing Notice" ? false : customer ? !!(spec?.permissions?.print || spec?.permissions?.export || writable) : writable && !!spec?.permissions?.delete,
     mode,
     clearDeps: [q, page, filterKey, sortField, sortOrder],
   });
@@ -302,12 +312,15 @@ export function DocList({
     [sortField, sortOrder, setMany]
   );
 
+  const layout = useMemo(() => registerFields(doctype, new Set(allFields.map(f => f.fieldname))), [doctype, allFields]);
   const locked = useMemo(() => {
+    if (layout?.length) return [layout[0]];
     const out = ["name"];
     if (spec?.title_field) out.unshift(spec.title_field);
     return out;
-  }, [spec]);
+  }, [spec, layout]);
 
+  const hasStatus = visibleColumns.some(f => f.fieldname === "status");
   const columns: Column<Row>[] = useMemo(
     () =>
       visibleColumns.map((c) => ({
@@ -315,19 +328,26 @@ export function DocList({
         header: c.label,
         className: numericClass(c.fieldtype),
         sortable: true,
-        role: roleFor(c, spec?.title_field),
-        cell: (row) =>
-          doctype === "Customer" &&
-          c.fieldname === (spec?.title_field || "name") &&
-          onHold(row, spec?.today || "") ? (
-            <>
-              {formatCell(c, row)} <Pill cls="p-cxl">{t("supp.onHold")}</Pill>
-            </>
-          ) : (
-            formatCell(c, row)
-          ),
+        role: layout && c.fieldname === layout[0] ? "title" :
+          c.fieldname === "deadline_status" ? "status" : roleFor(c, spec?.title_field),
+        cell: (row) => {
+          const value = formatCell(c, row);
+          if (layout) {
+            if (c.fieldname === "deadline_status" && hasStatus && row.status && row.status === row.deadline_status)
+              return <span className="uae-duplicate">—</span>;
+            if (c.fieldname === layout[0] && spec?.is_submittable && !hasStatus && row.docstatus != null)
+              return <span className="uae-record">{value}
+                <small>{tStatus(["Draft", "Submitted", "Cancelled"][row.docstatus])}</small>
+              </span>;
+            if (c.fieldtype === "Date" && c.fieldname !== layout[0])
+              return <><span className="uae-date-label">{c.label} </span>{value}</>;
+          }
+          if (doctype === "Customer" && c.fieldname === (spec?.title_field || "name") && onHold(row, spec?.today || ""))
+            return <>{value} <Pill cls="p-cxl">{t("supp.onHold")}</Pill></>;
+          return value;
+        },
       })),
-    [visibleColumns, spec, doctype]
+    [visibleColumns, spec, doctype, layout, hasStatus]
   );
 
   const standardFilterControls = useMemo(() => {
@@ -410,22 +430,37 @@ export function DocList({
 
   const loading = metaLoading || (!!spec && list.isLoading);
   const error = metaError || list.error;
+  const ar = getLang() === "ar";
+  const unfiltered = !q && !quickFields.some(f => get("f_" + f.fieldname)) && !start;
+  const vacant = layout && unfiltered && !loading && !error && list.data?.length === 0;
+  const single = doctype === "UAE UBO Register";
+  const existing = single && rows[0]?.name;
+  const createLabel = doctype === "UAE CT Filing Log" ? (ar ? "إعداد الإقرار" : "Prepare return")
+    : doctype === "UAE ESR Filing" ? (ar ? "تسجيل إقرار سابق" : "Record past filing")
+    : single ? (ar ? "إنشاء السجل" : "Create register") : newLabel ?? t("list.new");
 
   return (
     <>
       <PageHead
         title={title}
         actions={
-          !hideNew && spec?.permissions?.create ? (
+          existing ? (
+            <button className="btn" type="button" onClick={() => nav(routeBase + "/" + encodeURIComponent(existing))}>
+              {ar ? "فتح السجل" : "Open register"}
+            </button>
+          ) : !hideNew && spec?.permissions?.create && (!single || vacant) ? (
             <IfCanWrite>
               <button className="btn" type="button" onClick={() => nav(`${routeBase}/new`)}>
-                {newLabel ?? t("list.new")}
+                {createLabel}
               </button>
             </IfCanWrite>
           ) : undefined
         }
       />
-      <Card bodyClass={null as unknown as string}>
+      <RegisterIntro empty={!!vacant} />
+      {vacant ? (
+        <EmptyRegister />
+      ) : <Card bodyClass={null as unknown as string}>
         <div className={customer ? "list-toolbar customer-toolbar" : "list-toolbar"}>
           <FilterBar>
             <SearchFilter
@@ -507,8 +542,9 @@ export function DocList({
           sort={{ field: sortField, order: sortOrder, onChange: onSort }}
         />
 
-        <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />
-      </Card>
+        {(!layout || page > 0 || rows.length === PAGE || Number(total) > PAGE) &&
+          <ListFooter shown={rows.length} total={total} page={page} pageSize={PAGE} onPage={setPage} />}
+      </Card>}
     </>
   );
 }

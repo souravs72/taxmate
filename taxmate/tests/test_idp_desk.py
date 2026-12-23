@@ -6,6 +6,7 @@ Run: PYTHONPATH=apps/taxmate python -m unittest taxmate.tests.test_idp_desk
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 from taxmate.idp.desk import (
 	JOBS,
@@ -42,6 +43,12 @@ def _full_surface(*, llm_ready: bool = True):
 
 
 class TestIdpDeskSurface(unittest.TestCase):
+	def setUp(self):
+		# These are synthetic OCR inputs with a supplied validation result.
+		# Resolve links independently of the site's actual customers and stock.
+		self.enterContext(patch("taxmate.idp.masters.link_readable", return_value=True))
+		self.enterContext(patch("taxmate.idp.post_map.refresh_validation"))
+
 	def test_dashboard_surface_is_create_only(self):
 		surface = build_surface(can=_allow_all, llm_ready=True)
 		ids = [row["id"] for row in surface["actions"]]
@@ -1255,6 +1262,9 @@ class TestScanCreate(unittest.TestCase):
 	def test_clerk_who_can_create_the_invoice_can_store_the_scan(self):
 		import frappe
 
+		if "idp" not in frappe.get_installed_apps():
+			self.skipTest("Requires the IDP app")
+
 		from taxmate.idp.scan import persist_scan
 
 		email = self._clerk()
@@ -1325,6 +1335,10 @@ class TestScanCreate(unittest.TestCase):
 			frappe.set_user("Administrator")
 
 	def test_a_blank_page_is_read_from_the_image(self):
+		import frappe
+
+		if "idp" not in frappe.get_installed_apps():
+			self.skipTest("Requires the IDP app")
 		from idp.extractors import llm_vision
 		from idp.extractors.extractor import PDFExtractor
 
@@ -1340,6 +1354,10 @@ class TestScanCreate(unittest.TestCase):
 		self.assertIn("EMIRATES GOLD TRADING LLC", extraction.text)
 
 	def test_a_text_invoice_is_not_sent_to_the_model(self):
+		import frappe
+
+		if "idp" not in frappe.get_installed_apps():
+			self.skipTest("Requires the IDP app")
 		from idp.extractors import llm_vision
 		from idp.extractors.extractor import PDFExtractor
 
@@ -1357,6 +1375,10 @@ class TestScanCreate(unittest.TestCase):
 		self.assertIn("TAX INVOICE", extraction.text)
 
 	def test_claude_and_openai_receive_their_own_image_blocks(self):
+		import frappe
+
+		if "idp" not in frappe.get_installed_apps():
+			self.skipTest("Requires the IDP app")
 		from idp.extractors.llm_vision import image_content as _image_content
 
 		class AnthropicProvider:

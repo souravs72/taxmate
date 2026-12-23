@@ -27,18 +27,20 @@ class TestBillingRbac(unittest.TestCase):
 		frappe.set_user("Administrator")
 		frappe.db.set_single_value("TaxMate Settings", "billing_enabled", 1)
 		self.company = frappe.db.get_value("Company", {}, "name")
+		self.previous_owner = frappe.db.get_value("Company", self.company, OWNER_FIELD)
 		ensure_company_trial(self.company)
 		self._users: list[str] = []
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.set_single_value("TaxMate Settings", "billing_enabled", 0)
+		if self.company and frappe.db.get_value("Company", self.company, OWNER_FIELD) in self._users:
+			frappe.db.set_value("Company", self.company, OWNER_FIELD, self.previous_owner)
 		for name in self._users:
 			for up in frappe.get_all("User Permission", filters={"user": name}, pluck="name"):
 				frappe.delete_doc("User Permission", up, force=True, ignore_permissions=True)
 			if frappe.db.exists("User", name):
 				frappe.delete_doc("User", name, force=True, ignore_permissions=True)
-		frappe.db.commit()
 
 	def _user(self, role_key: str) -> str:
 		email = f"rbac_{role_key}_{uuid.uuid4().hex[:6]}@example.com"

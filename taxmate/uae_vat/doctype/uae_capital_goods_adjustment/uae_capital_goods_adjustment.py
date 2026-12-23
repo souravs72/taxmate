@@ -37,7 +37,10 @@ class UAECapitalGoodsAdjustment(Document):
 					)
 				)
 			seen.add(row.capital_goods_record)
+			if not 0 <= flt(row.actual_taxable_use_percent) <= 100:
+				frappe.throw(_("Actual taxable use must be between 0 and 100 percent."))
 			record = frappe.get_cached_doc("UAE Capital Goods Record", row.capital_goods_record)
+			record.check_permission("read")
 			if record.company != self.company:
 				frappe.throw(_("Row #{0}: record belongs to {1}.").format(row.idx, record.company))
 			if record.below_threshold:

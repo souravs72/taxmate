@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { canOpenRegister, UaeWorkspace } from "./UaeWorkspace";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 
@@ -120,6 +121,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return true;
     }
     if (n.type === "external") return true;
+    if (!canOpenRegister(n.to,session)) return false;
     if (n.to === "/company") return showCompany;
     if (n.to === "/team") return showTeam;
     return true;
@@ -298,7 +300,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={lang}>{children}</div>
+        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={lang}><UaeWorkspace path={location.pathname} nav={flagData?.message ? nav : []}>{children}</UaeWorkspace></div>
       </div>
 
       {mobile && <MobileNav top={top} groups={groups} />}

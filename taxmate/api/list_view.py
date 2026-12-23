@@ -15,6 +15,7 @@ from frappe.model import no_value_fields
 from frappe.utils import cint
 
 from taxmate.api.resource import _field_meta, assert_allowed_doctype, require_login
+from taxmate.uae.register_access import allowed as register_allowed
 
 
 def _is_list_view_field(df, readable_levels: set[int]) -> bool:
@@ -185,9 +186,12 @@ def list_view_spec(doctype: str) -> dict[str, Any]:
 		)
 	]
 	permissions = {}
-	for action in ("create", "write", "delete", "print", "export"):
+	actions = ["create", "write", "delete", "print", "export"]
+	if doctype.startswith("UAE ") and meta.is_submittable:
+		actions.extend(["submit", "cancel", "amend"])
+	for action in actions:
 		allowed = frappe.has_permission(doctype, action)
-		permissions[action] = bool(allowed)
+		permissions[action] = bool(allowed and register_allowed(doctype, action))
 	customer_tools = {}
 	if doctype == "Customer":
 		from taxmate.api.customer import BATCH_FIELDS

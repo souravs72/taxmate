@@ -29,7 +29,7 @@ from taxmate.api.resource import (
 
 
 class TestApiAllowlist(unittest.TestCase):
-	def test_accounts_doctypes_allowed_hr_denied(self):
+	def test_accounts_and_employee_catalog_excludes_user_credentials(self):
 		self.assertTrue(is_allowed_doctype("Sales Invoice"))
 		self.assertTrue(is_allowed_doctype("Customer"))
 		self.assertTrue(is_allowed_doctype("Supplier"))
@@ -46,7 +46,8 @@ class TestApiAllowlist(unittest.TestCase):
 		self.assertTrue(is_allowed_doctype("Warehouse"))
 		self.assertTrue(is_allowed_doctype("Buying Settings"))
 		self.assertTrue(is_allowed_doctype("ToDo"))
-		self.assertFalse(is_allowed_doctype("Employee"))
+		self.assertTrue(is_allowed_doctype("Employee"))
+		self.assertFalse(is_allowed_doctype("User"))
 		self.assertFalse(is_allowed_doctype(""))
 
 
@@ -70,7 +71,8 @@ class TestApiCatalog(FrappeTestCase):
 		self.assertIn("UAE UBO Register", doctypes)
 		self.assertIn("UAE Late Filing Notice", doctypes)
 		self.assertIn("UAE Incoming Invoice", doctypes)
-		self.assertNotIn("Employee", doctypes)
+		self.assertIn("Employee", doctypes)
+		self.assertNotIn("User Permission", doctypes)
 
 		methods = {row["method"] for row in catalog["actions"]}
 		self.assertIn("taxmate.api.resource.get_list", methods)
@@ -295,7 +297,7 @@ class TestApiResource(FrappeTestCase):
 
 	def test_denied_doctype_raises(self):
 		with self.assertRaises(frappe.PermissionError):
-			get_list("Employee")
+			get_list("User Permission")
 		self.assertFalse(is_allowed_doctype("Sales Invoice Item"))
 		with self.assertRaises(frappe.PermissionError):
 			get_list("Sales Invoice Item", parent="Sales Invoice")
@@ -1576,21 +1578,19 @@ class TestPhase2PaymentTermsTemplate(FrappeTestCase):
 		`invoice_portion` and `due_date_based_on` — the link is optional.
 		"""
 		uid = uuid.uuid4().hex[:8]
-		# Reuse an existing Payment Term master if available, else leave blank.
-		existing_pt = frappe.db.get_value("Payment Term", {}, "name")
 		doc = insert(
 			{
 				"doctype": "Payment Terms Template",
 				"template_name": f"TM Net 30 {uid}",
 				"terms": [
 					{
-						"payment_term": existing_pt or "",
+						"payment_term": "",
 						"due_date_based_on": "Day(s) after invoice date",
 						"invoice_portion": 30,
 						"credit_days": 0,
 					},
 					{
-						"payment_term": existing_pt or "",
+						"payment_term": "",
 						"due_date_based_on": "Day(s) after invoice date",
 						"invoice_portion": 70,
 						"credit_days": 30,
@@ -1794,9 +1794,9 @@ class TestPhase7SerialBatchMasters(FrappeTestCase):
 		self.assertIn("created_by", out)
 		self.assertIn("created_on", out)
 		self.assertIsInstance(out["versions"], list)
-		# Employee is outside the TaxMate catalog (see is_allowed_doctype).
+		# User Permission is outside the TaxMate catalog (see is_allowed_doctype).
 		with self.assertRaises(frappe.PermissionError):
-			get_versions("Employee", "x")
+			get_versions("User Permission", "x")
 
 	def test_serial_no_get_list(self):
 		rows = get_list("Serial No", fields=["name", "item_code"], limit_page_length=5, filters=[])
@@ -2249,7 +2249,6 @@ class TestUaeTaxSettingsApi(FrappeTestCase):
 			self.skipTest("UAE Tax Settings missing")
 		marker = f"tm-asp-{frappe.generate_hash(length=8)}"
 		set_encrypted_password("UAE Tax Settings", "UAE Tax Settings", marker, "auth_key")
-		frappe.db.commit()
 		before = get_uae_tax_settings()
 		self.assertTrue(before.get("has_auth_key"))
 		old_sla = before.get("sla_days") or 14

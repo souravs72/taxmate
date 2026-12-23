@@ -125,7 +125,7 @@ class TestIdpMastersApi(FrappeTestCase):
 		suffix = uuid.uuid4().hex[:8]
 		name = f"Scan Cust {suffix}"
 		digits = "".join(str(int(c, 16) % 10) for c in suffix)
-		trn = ("200" + digits + "000000000")[:15]
+		trn = ("100" + digits + "000000000")[:13] + "03"
 		made = create_confirmed(
 			[
 				{
@@ -201,6 +201,8 @@ class TestIdpMastersApi(FrappeTestCase):
 	def test_an_accounts_user_can_create_their_scan_log(self):
 		from taxmate.setup.spa_roles import _ensure_scan_perms
 
+		if not frappe.db.exists("DocType", "IDP Document Log"):
+			self.skipTest("Requires IDP Document Log")
 		_ensure_scan_perms()
 		email = f"scan-{uuid.uuid4().hex[:8]}@example.com"
 		user = frappe.get_doc(
@@ -296,6 +298,7 @@ class TestIdpMastersApi(FrappeTestCase):
 				"for_value": home,
 			}
 		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, frappe.session.user)
 		frappe.set_user(email)
 		set_active_company(home)
 		self.assertIsNone(party_by_trn("Supplier", trn))
@@ -308,7 +311,10 @@ class TestIdpMastersApi(FrappeTestCase):
 			},
 			"validation": {"missing_masters": []},
 		}
-		scope_extract_to_company(extracted)
+		from unittest.mock import patch
+
+		with patch("taxmate.idp.post_map.refresh_validation"):
+			scope_extract_to_company(extracted)
 		self.assertNotIn("supplier", extracted["extracted_data"]["header"])
 		made = create_confirmed(
 			[

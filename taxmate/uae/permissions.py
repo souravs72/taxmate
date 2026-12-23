@@ -10,9 +10,13 @@ from __future__ import annotations
 import frappe
 from frappe.utils import cstr
 
+from taxmate.uae.register_access import allowed
+
 
 def get_permission_query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
+	if not allowed(doctype, "read", user):
+		return "1=0"
 	if not user or user == "Administrator":
 		return ""
 	if "System Manager" in frappe.get_roles(user):
@@ -34,6 +38,17 @@ def get_permission_query_conditions(user=None, doctype=None):
 	column = f"`tab{doctype}`.`{fieldname}`"
 	from taxmate.setup.company_fields import STRICT_CUSTOM_COMPANY
 
+	if doctype == "UAE VAT Group":
+		# The representative follows the switcher. Members can span assignments,
+		# but Frappe denies the document if even one member is inaccessible.
+		members = ", ".join(frappe.db.escape(name) for name in companies)
+		return (
+			f"{column} in ({quoted}) and not exists ("
+			"select 1 from `tabUAE VAT Group Member` as member_row "
+			"where member_row.parent = `tabUAE VAT Group`.name "
+			"and member_row.parenttype = 'UAE VAT Group' "
+			f"and (member_row.company is null or member_row.company not in ({members})))"
+		)
 	if required or doctype in STRICT_CUSTOM_COMPANY:
 		return f"{column} in ({quoted})"
 	# Optional link: this company's rows, plus rows that were never tagged.
@@ -51,6 +66,8 @@ def _is_new_party_record(doc) -> bool:
 def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not doc:
 		return True
+	if not allowed(getattr(doc, "doctype", None), ptype, user):
+		return False
 	user = user or frappe.session.user
 	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):
 		return True
