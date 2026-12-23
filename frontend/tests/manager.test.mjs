@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   canSubmitSales,
+  allowedDashModes,
   canCancelSales,
   canManageUsers,
   spaRolesOf,
@@ -43,4 +44,15 @@ test("manager marker is sufficient for operations and grants no financial approv
   ]) {
     assert.equal(canSubmitSales(roles, dt), false);
   }
+});
+
+test("manager has an exclusive approvals dashboard", () => {
+  assert.deepEqual(
+    allowedDashModes({ user: "employee", roles: ["TaxMate Manager"] }),
+    ["manager"]
+  );
+  assert.deepEqual(
+    allowedDashModes({ user: "staff", roles: ["TaxMate Auditor"] }),
+    ["accountant"]
+  );
 });

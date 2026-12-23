@@ -100,7 +100,7 @@ export function spaRoleOf(session: {
   return spaRolesOf(session)[0] ?? "viewer";
 }
 
-export type HomeView = "owner" | "accountant" | "clients";
+export type HomeView = "manager" | "owner" | "accountant" | "clients";
 
 /** Home screens this person may open. Null until the session has loaded. */
 export function allowedDashModes(session: {
@@ -115,6 +115,7 @@ export function allowedDashModes(session: {
     return ["accountant", "owner", "clients"];
   }
   const allRoles = spaRolesOf(session);
+  if (allRoles.includes("manager")) return ["manager"];
   // An accountant manages compliance, filings, and books across clients.
   // They must be able to see: Accountant dashboard, Owner dashboard, and All Clients dashboard.
   if (allRoles.includes("accountant")) {

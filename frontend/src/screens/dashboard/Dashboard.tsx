@@ -22,6 +22,7 @@ import { getLocale } from "../../lib/i18n";
 import { t } from "../../i18n/strings";
 import { Card, Empty, ErrorBox, Loading, PageHead, Pill } from "../../components/ui";
 import { SplitBar, TrendChart, whole } from "../../components/charts";
+import ManagerDashboard from "./ManagerDashboard";
 import AccountantDashboard from "./AccountantDashboard";
 import ClientsDashboard from "./ClientsDashboard";
 import { DashSwitch, useDashMode } from "./DashSwitch";
@@ -145,6 +146,7 @@ function ownerFinding(d: Payload, cur: string): string | null {
 export default function Dashboard() {
   const mode = useDashMode();
   if (!mode) return <Loading />;
+  if (mode === "manager") return <ManagerDashboard />;
   if (mode === "clients") return <ClientsDashboard />;
   return mode === "accountant" ? <AccountantDashboard /> : <OwnerDashboard />;
 }
