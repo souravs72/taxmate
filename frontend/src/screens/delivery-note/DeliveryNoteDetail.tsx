@@ -92,7 +92,7 @@ export default function DeliveryNoteDetail() {
   const cur = data.currency || session.currency || "";
   const draft = data.docstatus === 0;
   const submitted = data.docstatus === 1;
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, "Delivery Note");
   const canCancel = canCancelSales(session.roles);
   const writable = canWrite(session);
   const closed = data.status === "Closed";

@@ -10,6 +10,7 @@ from __future__ import annotations
 import frappe
 from frappe.utils import cstr
 
+from taxmate.setup.manager import OPERATIONS, manager_allows
 from taxmate.uae.register_access import allowed
 
 
@@ -69,7 +70,25 @@ def has_permission(doc=None, ptype=None, user=None, debug=False):
 	if not allowed(getattr(doc, "doctype", None), ptype, user):
 		return False
 	user = user or frappe.session.user
-	if not user or user == "Administrator" or "System Manager" in frappe.get_roles(user):
+	roles = frappe.get_roles(user)
+	doctype = getattr(doc, "doctype", None)
+	if doctype in OPERATIONS and ptype == "submit" and "TaxMate Accounts User" in roles:
+		if not {"TaxMate Owner", "TaxMate Accountant"}.intersection(roles):
+			return False
+	if "TaxMate Manager" in roles and user != "Administrator":
+		if doctype == "Company" and getattr(doc, "name", None) not in (_user_companies(user) or []):
+			return False
+		if ptype == "write" and getattr(doc, "_action", None) == "update_after_submit":
+			return False
+		if ptype == "submit" or doctype in OPERATIONS:
+			if not manager_allows(doctype, ptype):
+				return False
+			companies = set(_user_companies(user) or [])
+			if len(companies) != 1 or _document_company(doc) not in companies:
+				return False
+		if ptype in ("cancel", "amend", "delete", "share"):
+			return False
+	if not user or user == "Administrator" or "System Manager" in roles:
 		return True
 	company = _document_company(doc)
 	if not company and _is_new_party_record(doc):
@@ -128,7 +147,10 @@ def _user_companies(user: str) -> list[str] | None:
 	)
 	# No rows means no company. Administrator and System Manager never reach
 	# this; they return earlier. An empty list must not fall open to every company.
-	return [cstr(v) for v in values if v]
+	companies = list(dict.fromkeys(cstr(v) for v in values if v))
+	if "TaxMate Manager" in frappe.get_roles(user) and len(companies) != 1:
+		return []
+	return companies
 
 
 def _companies_for_query(user: str, companies: list[str]) -> list[str]:

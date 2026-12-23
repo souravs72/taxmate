@@ -40,8 +40,16 @@ def _holds_standard_role(spa: str | None) -> bool:
 	return required in roles
 
 
-def _assert_can_submit() -> None:
+def _assert_can_submit(doctype: str = "") -> None:
+	from taxmate.setup.manager import OPERATIONS
+
 	spa = spa_role_of()
+	if spa == "clerk" and doctype in OPERATIONS:
+		frappe.throw(_("Ask a manager to approve this draft."), frappe.PermissionError)
+	if spa == "manager":
+		if doctype not in OPERATIONS:
+			frappe.throw(_("Managers can only approve operational documents."), frappe.PermissionError)
+		return
 	if spa == "viewer" or not _holds_standard_role(spa):
 		frappe.throw(_("Viewers cannot submit"), frappe.PermissionError)
 
@@ -57,16 +65,21 @@ def submit(doc: str | dict):
 	"""Submit by name. Reloads so clients need not send `modified`."""
 	require_login()
 	require_company_entitlement()
-	_assert_can_submit()
 	doc = _require_doc(doc)
+	_assert_can_submit(doc["doctype"])
 	name = doc.get("name")
 	if not name:
 		frappe.throw(_("name is required"))
+	manager = spa_role_of() == "manager"
+	if manager:
+		_refuse_outside_active_company(doc["doctype"], name)
 	if doc["doctype"].startswith("UAE "):
 		require_register(doc["doctype"], "submit")
 		_refuse_outside_active_company(doc["doctype"], name)
-	loaded = frappe.get_doc(doc["doctype"], name)
+	loaded = frappe.get_doc(doc["doctype"], name, for_update=manager)
 	loaded.check_permission("submit")
+	if manager and loaded.docstatus != 0:
+		frappe.throw(_("Only a draft can be approved."))
 	if doc["doctype"].startswith("UAE ") and doc.get("modified") and str(loaded.modified) != doc["modified"]:
 		frappe.throw(_("This record changed. Reload and review the latest version before submitting."))
 	loaded.submit()

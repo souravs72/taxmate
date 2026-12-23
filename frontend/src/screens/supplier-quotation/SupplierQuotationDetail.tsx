@@ -1,3 +1,4 @@
+import { useReviewHold } from "../../components/ReviewBoundary";
 /**
  * SupplierQuotationDetail — Phase 16.
  * Callers: App.tsx /supplier-quotations/:name
@@ -51,7 +52,7 @@ export default function SupplierQuotationDetail() {
   const nav = useNavigate();
   const session = useSession();
   const writable = canWrite(session);
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = !useReviewHold() && canSubmitSales(session.roles, "Supplier Quotation");
   const canCancel = canCancelSales(session.roles);
   const { data, error, isLoading, mutate } = useDoc<Doc>(DT.supplierQuotation, name);
   const makePo = useFrappePostCall<{ message: Record<string, unknown> }>(METHOD.makeSupplierQuotationPO);
@@ -160,10 +161,12 @@ export default function SupplierQuotationDetail() {
                 {canSubmit ? (
                   <button type="button" className="btn" onClick={() => void doSubmit()} disabled={busy}>{t("sq.submit")}</button>
                 ) : null}
-                <button type="button" className="btn quiet" disabled={deleteAction.loading || busy}
-                  onClick={deleteAction.onDelete}>
-                  {deleteAction.loading ? t("soc.saving") : t("inv.delete")}
-                </button>
+                {canCancel && (
+                  <button type="button" className="btn quiet" disabled={deleteAction.loading || busy}
+                    onClick={deleteAction.onDelete}>
+                    {deleteAction.loading ? t("soc.saving") : t("inv.delete")}
+                  </button>
+                )}
               </>
             ) : null}
             {writable && data.docstatus === 1 ? (
@@ -172,7 +175,7 @@ export default function SupplierQuotationDetail() {
             {data.docstatus === 1 && canCancel ? (
               <button type="button" className="btn quiet" onClick={() => void doCancel()} disabled={busy}>{t("sq.cancel")}</button>
             ) : null}
-            {canSubmit && data.docstatus === 2 ? (
+            {canCancel && data.docstatus === 2 ? (
               <button type="button" className="btn ghost" onClick={() => void doAmend()} disabled={busy}>{t("inv.amend")}</button>
             ) : null}
           </>

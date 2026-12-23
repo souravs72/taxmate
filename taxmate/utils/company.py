@@ -29,7 +29,10 @@ def _permitted(user: str) -> list[str]:
 	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
 
 	perms = get_user_permissions(user).get("Company") or []
-	return [p.get("doc") for p in perms if p.get("doc")]
+	companies = list(dict.fromkeys(p.get("doc") for p in perms if p.get("doc")))
+	if "TaxMate Manager" in frappe.get_roles(user) and len(companies) != 1:
+		return []
+	return companies
 
 
 def _unrestricted(user: str | None = None) -> bool:
@@ -85,6 +88,9 @@ def get_default_company(user: str | None = None) -> str | None:
 	active = get_active_company(user)
 	if active:
 		return active
+	if user != "Administrator" and "TaxMate Manager" in frappe.get_roles(user):
+		companies = _permitted(user)
+		return companies[0] if companies else None
 
 	company = frappe.defaults.get_user_default("Company", user=user)
 	if company:

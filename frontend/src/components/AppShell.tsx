@@ -1,3 +1,4 @@
+import { ReviewBoundary } from "./ReviewBoundary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canOpenRegister, UaeWorkspace } from "./UaeWorkspace";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -300,7 +301,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={lang}><UaeWorkspace path={location.pathname} nav={flagData?.message ? nav : []}>{children}</UaeWorkspace></div>
+        <div className={`page${mobile ? " mnav-pad" : ""}`} id="taxmate-main" tabIndex={-1} key={lang}><UaeWorkspace path={location.pathname} nav={flagData?.message ? nav : []}><ReviewBoundary path={location.pathname}>{children}</ReviewBoundary></UaeWorkspace></div>
       </div>
 
       {mobile && <MobileNav top={top} groups={groups} />}

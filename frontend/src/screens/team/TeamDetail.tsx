@@ -121,6 +121,7 @@ export default function TeamDetail() {
 
   function toggleSpa(role: SpaRole) {
     setSpaRoles((prev) => {
+      if (role === "manager" || prev.includes("manager")) return [role];
       const next = prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role];
       return next.length ? next : prev;
     });

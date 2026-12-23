@@ -31,7 +31,7 @@ export default function PurchaseOrderForm() {
   const nav = useNavigate();
   const location = useLocation();
   const session = useSession();
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, "Purchase Order");
   const { name: editName } = useParams<{ name?: string }>();
   const isEdit = !!editName;
   const company = session.company;

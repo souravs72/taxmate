@@ -1,3 +1,4 @@
+import { useReviewHold } from "./ReviewBoundary";
 /**
  * DetailActions — reusable submit/cancel/amend/delete action cluster for detail screens.
  *
@@ -87,6 +88,7 @@ export default function DetailActions({
   workflowTransitions,
   onWorkflowAction,
 }: DetailActionsProps) {
+  const held = useReviewHold();
   function run(action: () => void | Promise<unknown>) {
     void Promise.resolve(action()).catch(() => undefined);
   }
@@ -99,7 +101,7 @@ export default function DetailActions({
           {t("inv.edit")}
         </button>
       )}
-      {workflowTransitions && workflowTransitions.length > 0 ? (
+      {held ? null : workflowTransitions && workflowTransitions.length > 0 ? (
         workflowTransitions.map((wt) => (
           <button
             key={wt.action}
@@ -138,7 +140,7 @@ export default function DetailActions({
           {busy ? t("soc.saving") : t("inv.cancel")}
         </button>
       )}
-      {cancelled && canSubmit && onAmend && (
+      {cancelled && canCancel && onAmend && (
         <button type="button" className="btn ghost" disabled={busy} onClick={() => run(onAmend)}>
           {t("inv.amend")}
         </button>

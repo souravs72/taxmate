@@ -41,6 +41,7 @@ export default function TeamInvite() {
 
   function toggleSpa(role: SpaRole) {
     setRoles((prev) => {
+      if (role === "manager" || prev.includes("manager")) return [role];
       const next = prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role];
       return next.length ? next : prev;
     });

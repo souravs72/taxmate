@@ -17,6 +17,7 @@ def has_app_permission() -> bool:
 	if "System Manager" in roles or roles.intersection(
 		{
 			"TaxMate Owner",
+			"TaxMate Manager",
 			"TaxMate Accountant",
 			"TaxMate Accounts User",
 			"TaxMate Accounts Officer",

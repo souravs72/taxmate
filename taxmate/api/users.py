@@ -202,6 +202,8 @@ def _parse_spa_roles(
 			frappe.throw(_("Unknown role"))
 		if name not in out:
 			out.append(name)
+	if "manager" in out and len(out) != 1:
+		frappe.throw(_("Assign Manager separately from other company roles."), frappe.PermissionError)
 	if not out:
 		frappe.throw(_("At least one role is required"))
 	return out
@@ -391,7 +393,7 @@ def invite_user(
 		# An accountant can be mapped to another company the owner already has.
 		# Owner, clerk, and viewer stay on the one company they were given.
 		held = spa_roles_of(email)
-		if "accountant" in held and "owner" not in held:
+		if "manager" not in roles and "accountant" in held and "owner" not in held:
 			_grant_company(email, company, multi=True)
 			return _as_user_row(email, company=company)
 		frappe.throw(_("That user already exists"))
@@ -439,6 +441,8 @@ def set_user_role(
 
 	roles = _parse_spa_roles(spa_role=spa_role, spa_roles=spa_roles)
 	addons = _parse_extra_roles(extra_roles)
+	if "manager" in roles and set(_company_permissions(user)) != {_active_company()}:
+		frappe.throw(_("Managers require exactly one company."), frappe.PermissionError)
 	if "owner" in roles:
 		# An owner is one company. User Permission is the Frappe record of that,
 		# and a role change must not leave the extra companies in place.

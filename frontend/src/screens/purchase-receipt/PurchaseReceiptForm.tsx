@@ -30,7 +30,7 @@ export default function PurchaseReceiptForm() {
   const editing = !isNew;
   const nav = useNavigate();
   const session = useSession();
-  const canSubmit = canSubmitSales(session.roles);
+  const canSubmit = canSubmitSales(session.roles, "Purchase Receipt");
   const company = session.company;
 
   const existing = useDoc<{
